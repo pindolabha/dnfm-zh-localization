@@ -2,7 +2,7 @@
 
 这是《地下城与勇士 Mobile》韩服 Windows 客户端的本地化研究项目。目标是按游戏版本生成可验证、可还原的中文资源，更新后能复用译文。
 
-**当前进度：能离线读取和修改 Windows 原版文字表。游戏内加载和一键安装仍待验证。**
+**当前进度：能离线读取和修改 Windows 原版文字表，并生成一个只改「装备」的资源包样本。游戏内加载和一键安装仍待验证。**
 
 ## 从这里接手
 
@@ -25,3 +25,14 @@ pwsh -File ./tools/Inspect-TextTables.ps1 -GameRoot 'D:\DNFM'
 ## 安卓研究样本
 
 时风 APK 和原始 Android 2227 汉化资源包已放在 [GitHub Release](https://github.com/pindolabha/dnfm-zh-localization/releases/tag/research-android-2227)。查看 [恢复说明](docs/recovery.md) 可核对哈希和复现两端资源索引。Windows 游戏客户端、提取出的完整译文表和本机运行日志仍保留在本地。
+
+
+## 构建 Windows 单点样包
+
+```powershell
+pwsh -File ./tools/Build-WindowsTextSample.ps1 -GameRoot 'D:\DNFM'
+```
+
+输出为 `output/windows-inventory-equipment-offline.zip`。其中包含第 1 组文字分包、同步更新的索引和校验清单。从新索引读回时，「装备」是唯一变化。同组另外 59 条资源的压缩内容保持一致，8 条后续索引偏移随目标记录长度变化。
+
+这是离线验证样本，游戏内加载尚未验证。构建工具的输出路径必须位于游戏安装目录之外。

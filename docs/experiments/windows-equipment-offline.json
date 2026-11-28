@@ -1,0 +1,22 @@
+{
+  "format": "dnfm-windows-offline-text-sample-v1",
+  "logicalResource": "script/string/string.kor.str",
+  "key": "kUI_InventoryWindow_05",
+  "original": "장비",
+  "translation": "装备",
+  "originalRecordBytes": 964867,
+  "rebuiltRecordBytes": 1609678,
+  "recordOffset": 12041369,
+  "changedTextBytes": 6,
+  "unchangedGroupRecords": 59,
+  "shiftedIndexRecords": 8,
+  "launchTested": false,
+  "originalSha256": {
+    "script_compressed_kor_1_1_u_p.bytes": "D17DE83B0C9B2ACC00DAC7BECFE26487B9D65267FE72FF461731DA53245AC237",
+    "script_compressed_kor_sh.bytes": "905A3A3BC64CC5F3BCAF9AB175C788BD7E3135C14F4EE2323D4C3305374EE97F"
+  },
+  "outputSha256": {
+    "script_compressed_kor_1_1_u_p.bytes": "7227BD9F5B7D1950265BABC14DC0E70796F05DF19C27EE1CAA5203C009352F35",
+    "script_compressed_kor_sh.bytes": "AB33620CE6BDAB709B93C82FC8DE80F315D25E91D18DB6B4B9DFB7B44EC1E768"
+  }
+}

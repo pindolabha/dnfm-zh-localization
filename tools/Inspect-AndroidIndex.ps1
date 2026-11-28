@@ -28,6 +28,7 @@ if (-not ('AndroidIndexAudit' -as [type])) {
         (Join-Path $PSScriptRoot 'ScriptBlockReader.cs')
         (Join-Path $PSScriptRoot 'StrTable.cs')
         (Join-Path $PSScriptRoot 'AndroidIndexAudit.cs')
+        (Join-Path $PSScriptRoot 'WindowsTextSample.cs')
     )
     Add-Type -Path $source
 }

@@ -9,7 +9,7 @@ public static class StrTable
     private const int TextReaderFileOffset = 103137840;
     private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
-    private static string ReadTextMask(byte[] metadata, byte[] assembly)
+    internal static string ReadTextMask(byte[] metadata, byte[] assembly)
     {
         // The entry point checks the assembly digest before using these build-specific offsets.
         int pe = BitConverter.ToInt32(assembly, 60);
@@ -67,7 +67,7 @@ public static class StrTable
         throw new InvalidDataException("Address is outside the assembly sections.");
     }
 
-    private static byte[] Transform(byte[] bytes, string mask)
+    internal static byte[] Transform(byte[] bytes, string mask)
     {
         var output = new byte[bytes.Length];
         for (int i = 0; i < output.Length; i++)
@@ -82,7 +82,7 @@ public static class StrTable
         return ScriptBlockReader.Read(record);
     }
 
-    private static Dictionary<string, string> ReadPairs(string input)
+    internal static Dictionary<string, string> ReadPairs(string input)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         using (var reader = new StringReader(input))
