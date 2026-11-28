@@ -27,6 +27,7 @@ if (-not ('StrTable' -as [type])) {
     $source = @(
         (Join-Path $PSScriptRoot 'ScriptBlockReader.cs')
         (Join-Path $PSScriptRoot 'StrTable.cs')
+        (Join-Path $PSScriptRoot 'AndroidIndexAudit.cs')
     )
     Add-Type -Path $source
 }

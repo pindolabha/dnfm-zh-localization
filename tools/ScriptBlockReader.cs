@@ -11,7 +11,7 @@ internal static class ScriptBlockReader
 
         int end = packed.Length - 4;
         int size = BitConverter.ToInt32(packed, end);
-        if (size < 0 || size > 16 * 1024 * 1024)
+        if (size < 0 || size > 32 * 1024 * 1024)
             throw new InvalidDataException("Unexpected decoded script block size.");
 
         var decoded = new byte[size];
