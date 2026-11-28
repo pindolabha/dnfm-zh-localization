@@ -1,0 +1,18 @@
+# Local source material and generated files
+/local/
+/output/
+/backups/
+*.apk
+*.zip
+*.7z
+*.rar
+*.npk
+*.bytes
+*.bin
+*.dll
+*.exe
+*.etl
+*.log
+*.vhd
+*.vhdx
+*.db

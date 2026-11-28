@@ -1,0 +1,23 @@
+{
+  "format": "dnfm-offline-test-recipe-v1",
+  "target": "DNFM_Data/StreamingAssets/bundles/script_compressed_kor_60_60_u_p.bytes",
+  "originalSha256": "0c3dd0dbf1b1da14c8c4246e45c9a2e4cd03ca1b68a1ff05f269fe7336d67f47",
+  "testOutputSha256": "e6a4caddbd80a495f3ad48ac01f17e3da9c78999b0b12fb98cff3ff461d7bd32",
+  "change": {
+    "block": 3951,
+    "compressedBlockStart": 826402,
+    "compressedBlockEnd": 836734,
+    "decodedTextOffset": 66,
+    "expectedHex": "ebb680eba684",
+    "replacementHex": "e58face594a4"
+  },
+  "verification": {
+    "questMetadataId": 100,
+    "originalText": "부름",
+    "translatedText": "召唤",
+    "blocksCompared": 8244,
+    "originalSize": 2097115,
+    "rebuiltSize": 2112614,
+    "clientLaunchTested": false
+  }
+}

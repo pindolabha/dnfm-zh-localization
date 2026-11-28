@@ -1,0 +1,24 @@
+{
+  "original": "판매",
+  "replacement": "販賣",
+  "files": [
+    {
+      "name": "ui_scene_rinventorywindow.npk",
+      "expectedInstalledSha256": "bf90a8a97b36cb0fa0002102239b430f8dfba864b1374bef30dde723661a8ca6",
+      "originalSha256": "bf90a8a97b36cb0fa0002102239b430f8dfba864b1374bef30dde723661a8ca6",
+      "patchedSha256": "dddd9f6038395c0743fb5722e278f71568f7086289c01af2d74e4c125901d27f",
+      "labelOffset": 425996,
+      "originalSize": 281274,
+      "patchedSize": 296533
+    },
+    {
+      "name": "ui_scene_rinventorywindow.unity.npk",
+      "expectedInstalledSha256": "df20e29a38ebf5c7c1e9bf812b6f40064006f150eac7ea457ceab6bd3b3466d2",
+      "originalSha256": "ee6bacb53553bc19af4c97c96620372e00724a270b4bb69125933e708109479b",
+      "patchedSha256": "8f9f43e02d371ece89123f16d9b64fc46481d65b0aa244170c2c5b119952430d",
+      "labelOffset": 397420,
+      "originalSize": 79942,
+      "patchedSize": 87208
+    }
+  ]
+}
