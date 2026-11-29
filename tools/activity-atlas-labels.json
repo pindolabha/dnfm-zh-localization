@@ -5,7 +5,7 @@
       [
         "MainBG02",
         "阿拉德大陆签到",
-        "banner",
+        "preserve",
         [
           68,
           37,
@@ -140,7 +140,7 @@
       [
         "Title",
         "热腾腾的鲫鱼饼店",
-        "banner",
+        "preserve",
         [
           160,
           180,
@@ -289,7 +289,7 @@
       [
         "Title",
         "阻止白斯！\n消耗疲劳值，守住白斯想吞掉的奖励",
-        "clear",
+        "preserve",
         [
           40,
           120,
@@ -474,7 +474,7 @@
       [
         "Title",
         "追光的\n哥布林",
-        "clear",
+        "preserve",
         null,
         null,
         "#fff0b2"
@@ -539,7 +539,7 @@
       [
         "Title",
         "联盟之战！",
-        "clear",
+        "preserve",
         null,
         null,
         "#ffca9f"
@@ -617,7 +617,7 @@
       [
         "Title",
         "冒险家们\n无聊时玩的游戏",
-        "clear",
+        "preserve",
         null,
         null,
         "#d7ffac"
@@ -667,7 +667,7 @@
       [
         "BtnReward",
         "领奖",
-        "panel",
+        "preserve",
         [
           134,
           157,
@@ -709,7 +709,7 @@
       [
         "RewardTitle",
         "结果",
-        "clear",
+        "preserve",
         null,
         null,
         "#efff92"
@@ -754,7 +754,7 @@
       [
         "BG",
         "积分商城",
-        "banner",
+        "preserve",
         [
           225,
           54,
@@ -842,7 +842,7 @@
       [
         "Title",
         "特别礼包",
-        "panel",
+        "preserve",
         [
           0,
           295,
@@ -855,7 +855,7 @@
       [
         "Title",
         "时装 10 件 + 额外构成 特别礼包",
-        "panel",
+        "preserve",
         [
           29,
           818,
@@ -886,7 +886,7 @@
       [
         "Title",
         "卡娜会员",
-        "clear",
+        "preserve",
         null,
         null,
         "#ffe9a8"
@@ -964,7 +964,7 @@
       [
         "Title",
         "阿拉德通行证",
-        "clear",
+        "preserve",
         null,
         null,
         "#ffe6a6"
@@ -1016,7 +1016,7 @@
       [
         "Title",
         "希莫娜的泰拉补给",
-        "clear",
+        "preserve",
         null,
         null,
         "#a9ffe8"
@@ -1081,7 +1081,7 @@
       [
         "Title",
         "联动纪念迷你签到",
-        "art",
+        "preserve",
         [
           17,
           408,
@@ -1194,7 +1194,7 @@
       [
         "Title",
         "阿拉德通行证",
-        "clear",
+        "preserve",
         null,
         null,
         "#ffe6a6"
@@ -1257,7 +1257,7 @@
       [
         "Title",
         "超越时代的妖气",
-        "art",
+        "preserve",
         [
           40,
           80,

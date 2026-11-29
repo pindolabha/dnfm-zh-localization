@@ -2,13 +2,14 @@ param(
     [Parameter(Mandatory)] [string] $BasePath,
     [Parameter(Mandatory)] [string] $AtlasDirectory,
     [Parameter(Mandatory)] [string] $SceneDirectory,
-    [Parameter(Mandatory)] [string] $OutputPath
+    [Parameter(Mandatory)] [string] $OutputPath,
+    [string] $CatalogPath = (Join-Path $PSScriptRoot 'windows-localization-files.json')
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$catalog = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json
+$catalog = Get-Content -Raw -LiteralPath $CatalogPath | ConvertFrom-Json
 $base = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BasePath).Path)
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 $temporary = Join-Path (Split-Path -Parent $output) ('.localization-' + [guid]::NewGuid().ToString('N'))

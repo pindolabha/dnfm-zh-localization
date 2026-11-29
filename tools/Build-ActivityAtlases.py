@@ -9,7 +9,7 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import clamped_area, glyph_bbox
+from atlas_geometry import edit_area
 
 
 def sha(data):
@@ -23,119 +23,18 @@ def image_box(rect, height):
 
 
 def draw_label(image, rule, font_file):
-    _, text, style, area, fill, ink = rule
-    width, height = image.size
-    # Text-only sprites: size the Chinese to the original glyph box, so the
-    # replacement keeps the original visual size instead of filling the sprite.
-    if style == "clear" and area is None:
-        box = image.getchannel("A").getbbox()
-        if box:
-            area = [box[0] * 1000 / width, box[1] * 1000 / height,
-                    box[2] * 1000 / width, box[3] * 1000 / height]
-    if area is None:
-        area = [0, 0, 1000, 1000]
-    x0, y0, x1, y1 = [round(v * n / 1000) for v, n in zip(area, (width, height, width, height))]
+    _, text, style, _, fill, ink = rule
+    if style not in {"clear", "panel", "bubble", "repaint"}:
+        raise ValueError(f"Unsupported style {style!r} for {rule[0]}")
+    x0, y0, x1, y1 = edit_area(image, rule)
     w, h = x1 - x0, y1 - y0
     if style == "clear":
         image = Image.new("RGBA", image.size)
     draw = ImageDraw.Draw(image)
-    if style in {"panel", "banner"}:
-        # Never cover more than the original glyph box: an oversized rule area
-        # would paint over the artwork around the text.
-        box = glyph_bbox(image.crop((x0, y0, x1, y1)))
-        if box:
-            box = (box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0)
-        x0, y0, x1, y1 = clamped_area((x0, y0, x1, y1), box)
-        w, h = x1 - x0, y1 - y0
-    if style in {"panel", "banner", "stamp"}:
+    if style == "panel":
         draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
-        if style == "banner":
-            draw.rectangle((x0, y0, x1 - 1, y1 - 1), outline=ink, width=max(1, min(h, w) // 30))
     if style == "bubble":
         draw.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), radius=h // 3, fill=fill)
-    if style == "art":
-        # Repaint the title in the original style: one diamond plate per
-        # character, colours sampled from the source pixels, gradient glyphs.
-        chars = text.splitlines()[0] if text.strip() else ""
-        crop = image.crop((x0, y0, x1, y1)).convert("RGBA")
-        ring = []
-        for x in range(crop.width):
-            for y in (0, 1, crop.height - 2, crop.height - 1):
-                pixel = crop.getpixel((x, y))
-                if pixel[3] > 128:
-                    ring.append(pixel[:3])
-        for y in range(crop.height):
-            for x in (0, 1, crop.width - 2, crop.width - 1):
-                pixel = crop.getpixel((x, y))
-                if pixel[3] > 128:
-                    ring.append(pixel[:3])
-
-        def median_color(values, fallback):
-            if not values:
-                return fallback
-            return tuple(sorted(channel)[len(channel) // 2] for channel in zip(*values))
-
-        def mean_color(values, fallback):
-            if not values:
-                return fallback
-            return tuple(sum(value[i] for value in values) // len(values) for i in range(3))
-
-        plate = median_color(ring, (176, 59, 59))
-        edge = tuple(min(255, int(value * 1.25) + 20) for value in plate)
-        bright_top, bright_bottom, dark = [], [], []
-        for y in range(crop.height):
-            for x in range(crop.width):
-                r, g, b, a = crop.getpixel((x, y))
-                if a < 128:
-                    continue
-                luminance = 0.299 * r + 0.587 * g + 0.114 * b
-                if luminance > 150 and max(r, g, b) - min(r, g, b) > 40:
-                    (bright_top if y < crop.height // 2 else bright_bottom).append((r, g, b))
-                elif luminance < 90:
-                    dark.append((r, g, b))
-        ink_top = mean_color(bright_top, (255, 240, 106))
-        ink_bottom = mean_color(bright_bottom, (242, 162, 31))
-        outline = mean_color(dark, (124, 29, 29))
-
-        image.paste(Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0)), (x0, y0))
-        cell_width = w / max(1, len(chars))
-        for index in range(len(chars)):
-            cx = x0 + cell_width * (index + 0.5)
-            cy = y0 + h / 2
-            half_w, half_h = cell_width * 0.48, h * 0.48
-            draw.polygon([(cx, cy - half_h), (cx + half_w, cy), (cx, cy + half_h), (cx - half_w, cy)],
-                         fill=plate, outline=edge)
-
-        size = max(4, int(h * 0.82))
-        font = ImageFont.truetype(str(font_file), size)
-        stroke_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        stroke_draw = ImageDraw.Draw(stroke_layer)
-        fill_mask = Image.new("L", image.size, 0)
-        mask_draw = ImageDraw.Draw(fill_mask)
-        for index, char in enumerate(chars):
-            cx = x0 + cell_width * (index + 0.5)
-            cy = y0 + h / 2
-            bounds = stroke_draw.textbbox((0, 0), char, font=font, stroke_width=3)
-            char_width = bounds[2] - bounds[0]
-            if char_width > cell_width * 0.94:
-                scale = cell_width * 0.94 / char_width
-                font = ImageFont.truetype(str(font_file), max(4, int(size * scale)))
-                stroke_draw = ImageDraw.Draw(stroke_layer)
-                mask_draw = ImageDraw.Draw(fill_mask)
-                bounds = stroke_draw.textbbox((0, 0), char, font=font, stroke_width=3)
-                char_width = bounds[2] - bounds[0]
-            position = (cx - char_width / 2 - bounds[0], cy - (bounds[3] - bounds[1]) / 2 - bounds[1])
-            stroke_draw.text(position, char, font=font, fill=outline, stroke_width=3, stroke_fill=outline)
-            mask_draw.text(position, char, font=font, fill=255)
-
-        gradient = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        gradient_draw = ImageDraw.Draw(gradient)
-        for y in range(y0, y1 + 1):
-            ratio = (y - y0) / max(1, h)
-            gradient_draw.line([(0, y), (image.width, y)],
-                               fill=tuple(round(ink_top[i] + (ink_bottom[i] - ink_top[i]) * ratio) for i in range(3)))
-        image.alpha_composite(Image.composite(gradient, stroke_layer, fill_mask))
-        return image
     if style == "repaint":
         # Erase only the original glyph pixels (ink colour plus a dilated
         # outline) and keep the background art, then draw the Chinese on top.
@@ -232,6 +131,8 @@ def read_atlas(data):
 def sprite_edits(sprites, entries, prefix, rules):
     edits = {}
     for rule in rules:
+        if rule[2] == "preserve":
+            continue
         name = prefix + rule[0]
         sprite = sprites[name]
         data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
@@ -306,9 +207,10 @@ def build(args):
         edits = sprite_edits(sprites, entries, prefix, rules)
         for texture, changes in edits.values():
             actual_lock[name].update(patch_texture(bundle, texture, changes, args.font))
-        if lock is not None and lock.get(name) != actual_lock[name]:
+        if lock is not None and any(lock.get(name, {}).get(sprite) != value
+                                    for sprite, value in actual_lock[name].items()):
             raise ValueError(f"Source sprite pixels changed, review needed: {name}")
-        result = bundle.save(packer="lz4")
+        result = bundle.save(packer="lz4") if edits else original
         _, rebuilt_sprites, _ = read_atlas(result)
         for sprite_name in actual_lock[name]:
             actual_image = rebuilt_sprites[sprite_name].image.convert("RGBA")
@@ -338,6 +240,3 @@ if __name__ == "__main__":
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"))
     parser.add_argument("--review", action="store_true", help="Write previews and proposed pixel hashes for review")
     build(parser.parse_args())
-
-
-

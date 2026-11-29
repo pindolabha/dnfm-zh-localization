@@ -37,8 +37,8 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 好友服务器名和「若干分钟前」需要单独确认来源。原版社交组件里发现了静态示例 999분전，无法据此认定它决定实际在线时间。
 - 装备品级名（`39>최하급` … `43>최상급`）在 `resources.assets` 的 TextAsset `dnf.str` 里，不在脚本文字表。用 `Patch-DnfStrAssets.py` 等长原位替换（韩文和中文都是 3 字节/字），不能改变字节长度；字体补丁与它同在 `resources.assets`，互不影响。
 - 图集标题排版由代码固定，不逐页手调：`clear` 多行文字按行独立定字号（短行大、长行小），再整体缩到绘制区域内；没有指定区域的 `clear` 文字按**原文字形包围盒**缩放，尺寸由原图决定。单行、正文和气泡仍用统一字号。
-- 原图的艺术字是**烘焙在图片里**的，没有干净底图，所以无法“只换字形、保留原渐变/描边”。确定性做法是：量出原文字形紧包围盒，用原图采样色覆盖并重画（保留缎带边缘和 logo），规则写进 `activity-atlas-labels.json`；想完全还原原艺术风格只能整图重绘（美术工作，不属于流水线）。
-- 组合包固定流水线：`tools/Update-LocalizationPack.cmd`（或 `.ps1 -Apply`）。按 `activity-atlas-labels.json` 的固定图集清单构建 → `Review-AtlasText.py` 程序审查（溢出/缺失直接失败，字号比例异常给警告）→ 更新 `windows-localization-files.json` → 合并并逐文件校验哈希。AI 只负责确定译文和样式，构建与判定全部由程序完成；失败即停，不写半成品。
+- 合成艺术字先用 `preserve` 保留原图，记录待译文案。中文替代稿要对照原图的描边、阴影、渐变、装饰及页面位置，在原尺寸和游戏缩放下复核后才纳入包。
+- 组合包用 `tools/Update-LocalizationPack.ps1 -ReviewOnly` 先构建候选包并生成并排预览。程序检查缺失、尺寸、越界和允许区外变色。视觉复核通过后运行常规构建，核对完整包哈希后同步默认 ZIP 和安装清单。
 - 商店页的内嵌图字按页面拆在图集里：犬夜叉特别礼包 `shopavatarpkg_pkginuyasha`、卡娜会员 `shop_kannamembership`、阿拉德通行证 `shoparadpass`、月卡泰拉充能 `packageterasupply_s6`、希莫娜泰拉补给 `shoppkgterashuffle`。规则同样写进 `activity-atlas-labels.json`，重建后并进同一个组合包。用 `Scan-ActivityAtlasText.py --atlas <文件名>` 量出每个 Sprite 里韩文的像素包围盒再写矩形。
 - 商店场景 `ui_scene_shopmainwindow.npk` 和 `ui_scene_shopmainwindow_uisublayer.npk` 的文本字段（购买、免费、通行证说明、会员、泰拉说明）写在 `tools/shop-scene-labels.json`，用 `Build-PrefabLabels.cjs <game> <out> - --shop` 构建。规则按整条字段和出现次数匹配，容量不够会直接报错；改完把输出 npk 一起放进合并用的场景目录。
 ## 当期活动页

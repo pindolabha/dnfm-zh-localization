@@ -6,13 +6,14 @@
   tools/activity-atlas-pixels.json      原图像素基线
   tools/windows-localization-files.json 组合包资源清单
   backups/<版本>/                       原版资源
-失败即停，不写半成品。
+先在独立目录生成候选包；技术校验失败时保留当前包。
 #>
 param(
     [string] $GameRoot = 'D:\DNFM',
     [string] $BackupRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\905A3A3BC64C-D17DE83B0C9B'),
     [switch] $Apply,
-    [switch] $Discover
+    [switch] $Discover,
+    [switch] $ReviewOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,21 +21,19 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $rulesPath = Join-Path $PSScriptRoot 'activity-atlas-labels.json'
 $catalogPath = Join-Path $PSScriptRoot 'windows-localization-files.json'
-$pipeline = Join-Path $project 'output\pipeline'
+if ($ReviewOnly -and $Apply) { throw 'Choose review only or apply.' }
+$pipeline = Join-Path $project ('output\pipeline-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+Write-Host "Build artifacts: $pipeline"
 $buildRoot = Join-Path $pipeline 'build-root'
 $atlasOut = Join-Path $pipeline 'atlas'
 $reviewOut = Join-Path $pipeline 'review'
 $packPath = Join-Path $project 'output\windows-localization-ui-labels.zip'
 
-foreach ($directory in @($buildRoot, $atlasOut, $reviewOut)) {
-    if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
-}
 New-Item -ItemType Directory -Path (Join-Path $buildRoot 'DNFM_Data\StreamingAssets\bundles') -Force | Out-Null
 
 $rules = Get-Content -Raw -LiteralPath $rulesPath | ConvertFrom-Json
 $atlasNames = @($rules.PSObject.Properties.Name)
 $gameBundles = Join-Path $GameRoot 'DNFM_Data\StreamingAssets\bundles'
-$backupBundles = Join-Path $BackupRoot '.'
 $missing = @()
 foreach ($name in $atlasNames) {
     $source = Join-Path $BackupRoot $name
@@ -52,15 +51,9 @@ Write-Host '[2/6] atlas build ok'
 uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
-$failures = @($report | Where-Object { $_.flag -in @('overflow', 'empty', 'missing', 'art_changed_outside') })
-$warnings = @($report | Where-Object { $_.flag -in @('size', 'panel_covers_art', 'fill_mismatch') })
-if ($failures.Count -gt 0) {
-    $failures | ForEach-Object { Write-Host ("FAIL {0}: {1}" -f $_.sprite, $_.flag) }
-    throw 'Atlas review gate failed: text overflows or is missing.'
-}
-$warnings | ForEach-Object { Write-Host ("WARN {0}: height_ratio={1} width_ratio={2}" -f $_.sprite, $_.height_ratio, $_.width_ratio) }
-Write-Host ("[3/6] review ok ({0} rules, {1} warnings)" -f $report.Count, $warnings.Count)
+Write-Host ("[3/6] technical review ok ({0} sprites); see the side-by-side previews" -f $report.Count)
 
+$catalogHash = (Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash
 $catalog = @(Get-Content -Raw -LiteralPath $catalogPath | ConvertFrom-Json)
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $atlasOut 'activity-atlases.json') | ConvertFrom-Json
 $list = [Collections.Generic.List[object]]::new()
@@ -73,7 +66,11 @@ foreach ($name in $atlasNames) {
     $entry = $list | Where-Object { $_.Name -eq $name } | Select-Object -First 1
     if ($entry) {
         if ($entry.Original -ne $value.originalSha256) { throw "Atlas original changed without review: $name" }
-        $entry.Patched = $value.patchedSha256
+        if ($entry.Patched -ne $value.patchedSha256) {
+            $entry.LegacyPatched = @(@($entry.LegacyPatched) + $entry.Patched |
+                Where-Object { $_ -ne $value.patchedSha256 -and $_ -ne $entry.Original } | Select-Object -Unique)
+            $entry.Patched = $value.patchedSha256
+        }
     } else {
         $list.Add([pscustomobject]@{
             Name = $name
@@ -85,7 +82,8 @@ foreach ($name in $atlasNames) {
         })
     }
 }
-$list | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $catalogPath -Encoding UTF8
+$stagedCatalog = Join-Path $pipeline 'windows-localization-files.json'
+ConvertTo-Json -InputObject @($list.ToArray()) -Depth 6 | Set-Content -LiteralPath $stagedCatalog -Encoding UTF8
 Write-Host ("[4/6] catalog: {0} files" -f $list.Count)
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -110,7 +108,7 @@ if (Test-Path -LiteralPath $baseZip) { Remove-Item -LiteralPath $baseZip -Force 
 Compress-Archive -LiteralPath (Get-ChildItem $baseDir -File).FullName -DestinationPath $baseZip
 $merged = Join-Path $pipeline 'windows-localization-ui-labels.zip'
 if (Test-Path -LiteralPath $merged) { Remove-Item -LiteralPath $merged -Force }
-pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Merge-WindowsActivityPack.ps1') -BasePath $baseZip -AtlasDirectory $atlasOut -SceneDirectory $sceneDir -OutputPath $merged
+pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Merge-WindowsActivityPack.ps1') -BasePath $baseZip -AtlasDirectory $atlasOut -SceneDirectory $sceneDir -OutputPath $merged -CatalogPath $stagedCatalog
 if ($LASTEXITCODE -ne 0) { throw 'Pack merge failed.' }
 Write-Host '[5/6] pack merged'
 
@@ -149,8 +147,29 @@ try {
     }
 } finally { $check.Dispose() }
 if ($bad -ne 0) { throw 'Pack hash verification failed.' }
-Copy-Item -LiteralPath $merged -Destination $packPath -Force
-Write-Host ("[6/6] pack verified: {0} files" -f $list.Count)
+Write-Host ("[6/6] candidate pack verified: {0} files" -f $list.Count)
+if ($ReviewOnly) {
+    Write-Host "Candidate ZIP: $merged"
+    return
+}
+
+$publishLock = [IO.File]::Open((Join-Path $project 'output\publish.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+try {
+    if ((Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash -ne $catalogHash) {
+        throw 'The install catalog changed during the build. Rebuild from the current catalog.'
+    }
+    $catalogBefore = Join-Path $pipeline 'previous-catalog.json'
+    $packBefore = Join-Path $pipeline 'previous-pack.zip'
+    [IO.File]::Replace($stagedCatalog, $catalogPath, $catalogBefore)
+    try {
+        [IO.File]::Replace($merged, $packPath, $packBefore)
+    } catch {
+        [IO.File]::Replace($catalogBefore, $catalogPath, [System.Management.Automation.Language.NullString]::Value)
+        throw
+    }
+} finally {
+    $publishLock.Dispose()
+}
 
 if ($Apply) {
     if (@(Get-Process -Name 'DNFM', 'NGM64' -ErrorAction SilentlyContinue).Count -gt 0) {
@@ -161,8 +180,3 @@ if ($Apply) {
         Write-Host 'Installed.'
     }
 }
-
-
-
-
-

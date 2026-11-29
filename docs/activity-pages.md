@@ -61,3 +61,9 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 可以用 `--atlas <文件名.npk>` 追加需要检查的资源。省略 `--inventory` 和 `--atlas` 时使用本期规则覆盖的八份图集。Windows OCR 会读取 Sprite 裁片，若资源没有 Sprite 则尝试读取独立 Texture2D。像素和尺寸一致的资源会跳过识别。
 
 `activity-ocr.json` 中 `korean` 表示 OCR 发现了韩文字形候选。`box` 是相对于原图左上角的像素坐标，顺序为左、上、右、下。先复核这些命中，再看 `reviewPriority` 为 true 的疑似按钮、标题、背景等。OCR 对艺术字、极小字和复杂背景可能漏判或误判。复核结束后保留新版 `sprite-baseline.json`，用作下一轮输入。确认需要翻译的位置后，再更新图集规则和共享安装清单。
+
+## 艺术字和画面验收
+
+`preserve` 保留原图并记录待翻译标题。它用于与插画、装饰、描边或商标合成的艺术字。普通文字图继续用局部规则构建。艺术字有可用中文源图时优先导入匹配版本的字图。需要重绘时先分离字层或恢复字底，逐张对比原图和重绘的轮廓、阴影、渐变、视觉尺寸和页面位置。
+
+运行 `tools/Update-LocalizationPack.ps1 -ReviewOnly` 生成候选 ZIP 和 `review/pair` 对照图。检查原尺寸、实际 UI 缩放和进游戏后的周围元素。程序检查资源缺失、越界、尺寸与颜色变化，对照图用于判断观感。标题样式没通过视觉验收时继续使用 `preserve`。

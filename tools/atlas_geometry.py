@@ -6,6 +6,8 @@ from PIL import Image
 def glyph_bbox(image, tolerance=120):
     """Bounding box of pixels that differ from the area border colour."""
     width, height = image.size
+    if width < 3 or height < 3:
+        return None
     ring = []
     for x in range(width):
         for y in (0, 1, height - 2, height - 1):
@@ -34,7 +36,7 @@ def glyph_bbox(image, tolerance=120):
                 bottom = max(bottom, y)
     if right <= left or bottom <= top:
         return None
-    return (left, top, right, bottom)
+    return (left, top, right + 1, bottom + 1)
 
 
 def clamped_area(area, glyph, padding=2, shrink=0.85):
@@ -47,3 +49,27 @@ def clamped_area(area, glyph, padding=2, shrink=0.85):
         return (max(x0, gx0 - padding), max(y0, gy0 - padding),
                 min(x1, gx1 + padding), min(y1, gy1 + padding))
     return area
+
+
+
+def edit_area(image, rule):
+    _, _, style, area, _, _ = rule
+    if style == "clear" and area is None:
+        original = image.getchannel("A").getbbox()
+        if original is None:
+            raise ValueError(f"Empty source glyph sprite: {rule[0]}")
+        return original
+    if area is None:
+        area = [0, 0, 1000, 1000]
+    if len(area) != 4 or not (0 <= area[0] < area[2] <= 1000 and 0 <= area[1] < area[3] <= 1000):
+        raise ValueError(f"Invalid area for {rule[0]}: {area}")
+    box = tuple(round(value * size / 1000) for value, size in zip(area, image.size * 2))
+    x0, y0, x1, y1 = box
+    if x0 == x1 or y0 == y1:
+        raise ValueError(f"Area is smaller than one pixel: {rule[0]}")
+    if style in {"panel", "banner"}:
+        glyphs = glyph_bbox(image.crop(box))
+        if glyphs:
+            glyphs = (glyphs[0] + x0, glyphs[1] + y0, glyphs[2] + x0, glyphs[3] + y0)
+        return clamped_area(box, glyphs)
+    return box
