@@ -1,7 +1,7 @@
 param(
     [string] $GameRoot = 'D:\DNFM',
     [string] $PackPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
-    [string] $BackupRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\equipment-test'),
+    [string] $BackupRoot = '',
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\auto-localize.log'),
     [int] $ArmedPollMilliseconds = 200,
     [int] $IdlePollMilliseconds = 1000,
@@ -60,6 +60,18 @@ if (-not (Test-Path -LiteralPath $pwshPath)) { $pwshPath = 'pwsh.exe' }
 $targets = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json -AsHashtable)
 foreach ($target in $targets) { $target.Path = Join-Path (Join-Path $GameRoot $target.Directory) $target.Name }
 
+# The patch script derives the same directory when -BackupRoot is omitted.
+$effectiveBackupRoot = $BackupRoot
+if ([string]::IsNullOrWhiteSpace($effectiveBackupRoot)) {
+    $groupFile = @($targets | Where-Object { $_.Name -eq 'script_compressed_kor_1_1_u_p.bytes' })
+    $indexFile = @($targets | Where-Object { $_.Name -eq 'script_compressed_kor_sh.bytes' })
+    if ($groupFile.Count -eq 1 -and $indexFile.Count -eq 1) {
+        $effectiveBackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) ('backups\{0}-{1}' -f $indexFile[0].Original.Substring(0, 12), $groupFile[0].Original.Substring(0, 12))
+    } else {
+        $effectiveBackupRoot = '(auto)'
+    }
+}
+
 function Get-PatchedCount {
     $patched = 0
     foreach ($target in $targets) {
@@ -98,7 +110,10 @@ function Invoke-PackInstall([string] $Reason) {
     try {
         # CreateNoWindow + redirected streams keep the helper fully invisible:
         # the patch must never flash a console while the game is starting.
-        $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameRoot "{1}" -ArchivePath "{2}" -BackupRoot "{3}" -Action Install' -f $patchScript, $GameRoot, $PackPath, $BackupRoot
+        $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameRoot "{1}" -ArchivePath "{2}" -Action Install' -f $patchScript, $GameRoot, $PackPath
+        if (-not [string]::IsNullOrWhiteSpace($BackupRoot)) {
+            $arguments += ' -BackupRoot "' + $BackupRoot + '"'
+        }
         $startInfo = [Diagnostics.ProcessStartInfo]::new($pwshPath)
         $startInfo.Arguments = $arguments
         $startInfo.UseShellExecute = $false
@@ -161,6 +176,7 @@ $gameSeen = $false
 Write-Log '=== DNFM localization watcher started ==='
 Write-Log ('GameRoot={0}' -f $GameRoot)
 Write-Log ('Pack={0}' -f $PackPath)
+Write-Log ('BackupRoot={0}' -f $effectiveBackupRoot)
 Write-Log ('Current state: patched={0}/{1}' -f (Get-PatchedCount), $targets.Count)
 if (@(Get-Process -Name 'DNFM' -ErrorAction SilentlyContinue).Count -gt 0) {
     Write-Log 'NOTE the game is already running; waiting for the next launch'

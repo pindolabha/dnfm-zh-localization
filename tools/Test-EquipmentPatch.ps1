@@ -4,7 +4,7 @@ param(
     [switch] $VersionedPack,
     [string] $GameRoot = 'D:\DNFM',
     [string] $ArchivePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
-    [string] $BackupRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\equipment-test')
+    [string] $BackupRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,6 +52,17 @@ if ($VersionedPack) {
     if (-not $PSBoundParameters.ContainsKey('BackupRoot')) {
         $backupName = $files[1].Original.Substring(0, 12) + '-' + $files[0].Original.Substring(0, 12)
         $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "backups\$backupName"
+    }
+} elseif (-not $PSBoundParameters.ContainsKey('BackupRoot')) {
+    # Combined pack: key the backup directory by the two script originals so a
+    # new game build can never be restored from another build's backups.
+    $groupFile = @($files | Where-Object { $_.Name -eq 'script_compressed_kor_1_1_u_p.bytes' })
+    $indexFile = @($files | Where-Object { $_.Name -eq 'script_compressed_kor_sh.bytes' })
+    if ($groupFile.Count -eq 1 -and $indexFile.Count -eq 1) {
+        $backupName = $indexFile[0].Original.Substring(0, 12) + '-' + $groupFile[0].Original.Substring(0, 12)
+        $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "backups\$backupName"
+    } else {
+        $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\equipment-test'
     }
 }
 
