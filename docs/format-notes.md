@@ -84,3 +84,13 @@
 | `script/script_compressed_kor_1_1_u_p.bytes` | 13,190,036 | `D17DE83B0C9B2ACC00DAC7BECFE26487B9D65267FE72FF461731DA53245AC237` |
 
 安卓原版技能文字在第 1 分包偏移 9,814,524，长度 657,975 字节，用同一个原版 LZ4 工具解得 1,341,074 字节。由此排除该原版技能记录的跨平台格式差异。时风 `2227.zip` 的 `f646` 仍需要另行解释，背包汉化的 Windows 加载结果也仍待验证。由于这些官方原版文件逐字节一致，恢复分析时可用现有 Windows 安装中哈希匹配的文件作为对照。
+
+## 时风缓存与 OurPlay 资源迁移
+
+2026-11-29 在腾讯模拟器观察到「资源迁移中」。从虚拟数据盘只读核对了三个位置。
+
+- 源目录 `/media/0/Android/data/com.nexon.mdnf/files/PUB/Resource/patch_main` 的脚本索引及第 1 分包仍是原版。
+- 迁移目录 `/media/0/Android/data/com.excean.gspace/gameplugins/com.nexon.mdnf/files/PUB/Resource/patch_main` 曾出现 `script` 下 212 个普通文件。抽查其脚本索引和第 1 分包，SHA-256 与源文件完全一致。这证明了原版迁移路径，游戏实际打开的资源路径仍需运行时证据。
+- 时风 ZIP 的解包缓存位于 `/media/0/Download/com.nexon.mdnf`。已确认 `f398`、`ef37`、`f646` 三个文件的字节与 `2227.zip` 完全相同。其中 `f646` 的 SHA-256 是 `BD8B0F90E39BC7B6836EB37299A3E7CCB82EBDBB41EB59F8BB9B5C10FFBC5603`。
+
+分析时把 ZIP 解包、OurPlay 迁移原版、游戏内可见汉化视为独立事件。下一项待取证的是游戏显示汉化后 OurPlay 目录中的实际资源。
