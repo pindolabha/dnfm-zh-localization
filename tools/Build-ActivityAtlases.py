@@ -143,7 +143,49 @@ def sprite_edits(sprites, entries, prefix, rules):
     return edits
 
 
-def patch_texture(bundle, texture, edits, font_file):
+def shared_blocks(texture, edits, sprites, atlas_entries):
+    """Mark compression blocks also occupied by any untouched sprite."""
+    width, height = texture.m_Width, texture.m_Height
+    protected = Image.new("L", (width // 4, height // 4))
+    draw = ImageDraw.Draw(protected)
+    pixels = Image.new("L", (width, height))
+    pixel_draw = ImageDraw.Draw(pixels)
+    for name, sprite in sprites.items():
+        if name in edits:
+            continue
+        layout = atlas_entries.get(sprite.m_RenderDataKey, sprite.m_RD)
+        if not layout.texture or layout.texture.read().m_Name != texture.m_Name:
+            continue
+        x0, y0, x1, y1 = image_box(layout.textureRect, height)
+        if x1 > x0 and y1 > y0:
+            draw.rectangle((x0 // 4, y0 // 4, (x1 - 1) // 4, (y1 - 1) // 4), fill=255)
+            pixel_draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=255)
+    return protected, pixels
+
+
+def clear_shared_alpha(block, x, y, original, edited, protected):
+    # Keep the original block endpoints and all neighboring texels. A BC3
+    # alpha index can clear selected pixels when the original palette has zero.
+    first, second = block[0], block[1]
+    if first == 0:
+        transparent = 0
+    elif second == 0:
+        transparent = 1
+    elif first <= second:
+        transparent = 6
+    else:
+        return block
+    indices = int.from_bytes(block[2:8], "little")
+    for row in range(4):
+        for column in range(4):
+            px, py = x + column, y + row
+            if not protected[px, py] and original[px, py] and not edited[px, py]:
+                shift = 3 * ((3 - row) * 4 + column)
+                indices = (indices & ~(7 << shift)) | (transparent << shift)
+    return block[:2] + indices.to_bytes(6, "little") + block[8:]
+
+
+def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     stream = texture.m_StreamData
     name = stream.path.rsplit("/", 1)[-1]
     w, h = texture.m_Width, texture.m_Height
@@ -170,6 +212,11 @@ def patch_texture(bundle, texture, edits, font_file):
     if len(encoded) != stream.size or len(binary) < stream.offset + stream.size:
         raise ValueError("BC3 stream size mismatch")
     output = bytearray(binary)
+    block_mask, pixel_mask = shared_blocks(texture, edits, sprites, atlas_entries)
+    protected_blocks = block_mask.load()
+    protected_pixels = pixel_mask.load()
+    original_alpha = source.getchannel("A").load()
+    edited_alpha = edited.getchannel("A").load()
     x0, y0, x1, y1 = dirty
     for y in range(y0 // 4 * 4, y1, 4):
         for x in range(x0 // 4 * 4, x1, 4):
@@ -177,7 +224,12 @@ def patch_texture(bundle, texture, edits, font_file):
             if ImageChops.difference(source.crop(block), edited.crop(block)).getbbox(alpha_only=False):
                 offset = ((h - y - 4) // 4 * (w // 4) + x // 4) * 16
                 start = stream.offset + offset
-                output[start:start + 16] = encoded[offset:offset + 16]
+                if protected_blocks[x // 4, y // 4]:
+                    output[start:start + 16] = clear_shared_alpha(
+                        binary[start:start + 16], x, y, original_alpha, edited_alpha, protected_pixels
+                    )
+                else:
+                    output[start:start + 16] = encoded[offset:offset + 16]
     resource = EndianBinaryReader(bytes(output))
     resource.flags = bundle.files[name].flags
     bundle.files[name] = resource
@@ -206,7 +258,7 @@ def build(args):
         actual_lock[name] = {}
         edits = sprite_edits(sprites, entries, prefix, rules)
         for texture, changes in edits.values():
-            actual_lock[name].update(patch_texture(bundle, texture, changes, args.font))
+            actual_lock[name].update(patch_texture(bundle, texture, changes, args.font, sprites, entries))
         if lock is not None and any(lock.get(name, {}).get(sprite) != value
                                     for sprite, value in actual_lock[name].items()):
             raise ValueError(f"Source sprite pixels changed, review needed: {name}")

@@ -73,3 +73,5 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 `tools/activity-atlas-visual-baseline.json` 记录当前包的可见像素指纹，包括原图和从构建后的 NPK 读回的画面。现有基线来自已发布包。保留区内发生可见变化会直接报错。活动图新增或可见像素变化时，常规构建停止发布，默认 Apply 包保持原样。
 
 `-ReviewOnly` 继续生成候选包和并排图。`atlas-text-review.json` 标出 `approval_required`，`visual-baseline-candidate.json` 提供当前原图与重绘指纹。按原尺寸和实机缩放对比，只把复核通过的对应项写入基线。需要保留原图时，修改该条规则为 `preserve` 后再跑检查。像素指纹用于锁定复核结果，标题观感仍由对照图判断。
+
+打包会核对每份目标图集中的所有 Sprite。未列入规则的素材有可见变化也会报错。共享 BC3 块保留原始颜色和相邻素材的透明度。需要复核的项目在 `review/compare` 输出原图、上一版、候选图三栏，`atlas-text-review.json` 的 `comparison` 指向对应图片。

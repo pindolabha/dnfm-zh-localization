@@ -625,7 +625,7 @@
       [
         "Ongoing",
         "进行中",
-        "clear",
+        "preserve",
         null,
         null,
         "#bef8ff"
@@ -741,7 +741,7 @@
       [
         "Imgfont03",
         "冒险团最高分",
-        "clear",
+        "preserve",
         null,
         null,
         "#c7edff"

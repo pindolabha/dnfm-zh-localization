@@ -27,7 +27,7 @@
         "source": "475addb669eb9bb99b9a58b68a030437920409a4c2699a13eb507b736c6e2d7e"
       },
       "GLBUI_BattlePass_NormaliconTxt": {
-        "rendered": "a2ecb3b591e8f20d1ab0bc5e681bdb27e73f74fa7eee35631186be47e1f1406b",
+        "rendered": "631e425ea30e575b2f605343189fada548232366476082e07a4f92be3392a2af",
         "source": "352dd31f14ec754105cd371fda8c4faa4e7b5f38c3acef4304ce175485cb13b8"
       },
       "GLBUI_BattlePass_PremiumIconTxt": {
@@ -373,16 +373,8 @@
         "source": "6c3464243e4d911c8d5c28abfbefed509aaa49e0ad29adeb54b3d2def93e69fe"
       },
       "KMDFUI_RopeMiniGame_Imgfont02": {
-        "rendered": "4ee4873a129debfed32cd4c1f08c5e93f61e91ab1825feb96a5693b4124bb4e5",
+        "rendered": "a38040b726a377a6ab644f60ee9ed28ff64dfe2250ad2bb2130c832d254e64e0",
         "source": "d0e96346d740b980f28ee8d8f947757ead95393d3dd5128a72aba63012f4d183"
-      },
-      "KMDFUI_RopeMiniGame_Imgfont03": {
-        "rendered": "6c8b584c652ab428ce39617a0e5c7c99bd2ba2e20f4f2fe335cd9921ea759df6",
-        "source": "8591bf9761243715906d5dcc80038e3515d5f91d308961cc063d28abddd77e86"
-      },
-      "KMDFUI_RopeMiniGame_Ongoing": {
-        "rendered": "b895a44fe266807f8b5e37a225419313878e3ed16de8d711adf5fdd81dbb6c04",
-        "source": "ad5fb1f43bf7c6a4f25bd3de1b8dcc20ec7e8f79cfd8ac8b51b890533f97a51d"
       }
     },
     "ui_atlas_contents_shop_kannamembership.npk": {

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 from PIL import Image, ImageChops, ImageDraw
 import UnityPy
@@ -12,7 +13,7 @@ from atlas_geometry import edit_area
 
 def load_sprites(bundle):
     sprites = {}
-    for obj in UnityPy.load(str(bundle)).objects:
+    for obj in UnityPy.load(str(bundle) if isinstance(bundle, Path) else bundle).objects:
         if obj.type.name == "Sprite":
             sprite = obj.read()
             if sprite.m_Name in sprites:
@@ -86,6 +87,31 @@ def save_pair(before, after, path):
     side.save(path)
 
 
+def save_comparison(original, previous, candidate, path):
+    frames = (
+        ("ORIGINAL", original), ("PREVIOUS", previous), ("CANDIDATE", candidate)
+    )
+    canvas_width = max(145, max(image.width for _, image in frames if image is not None))
+    canvas_height = max(image.height for _, image in frames if image is not None)
+    image = Image.new("RGBA", (canvas_width * 3 + 16, canvas_height + 28), "#282a31")
+    draw = ImageDraw.Draw(image)
+    for i, (label, frame) in enumerate(frames):
+        x = i * (canvas_width + 8)
+        draw.text((x + 5, 4), label if frame is not None else label + " (none)", fill="white")
+        if frame is not None:
+            image.alpha_composite(frame, (x + (canvas_width - frame.width) // 2, 28))
+    image.save(path)
+
+
+def previous_sprites(pack_path, atlas):
+    if not pack_path or not pack_path.is_file():
+        return {}
+    with ZipFile(pack_path) as archive:
+        if atlas not in archive.namelist():
+            return {}
+        return load_sprites(archive.read(atlas))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original_root", type=Path)
@@ -93,6 +119,7 @@ def main():
     parser.add_argument("rules", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--visual-baseline", type=Path)
+    parser.add_argument("--previous-pack", type=Path)
     args = parser.parse_args()
     baseline = {}
     if args.visual_baseline:
@@ -103,6 +130,8 @@ def main():
     rules = json.loads(args.rules.read_text(encoding="utf-8-sig"))
     pair = args.output / "pair"
     pair.mkdir(parents=True)
+    comparisons = args.output / "compare"
+    comparisons.mkdir()
     reports = []
     observed = {}
 
@@ -117,6 +146,14 @@ def main():
         groups = {}
         for rule in entries:
             groups.setdefault(prefix + rule[0], []).append(rule)
+        previous = None
+        for name in sorted((original.keys() | built.keys()) - groups.keys()):
+            if name not in original or name not in built:
+                reports.append({"atlas": atlas, "sprite": name, "issues": ["unlisted_sprite_set_changed"]})
+                continue
+            if visual_hash(original[name]) != visual_hash(built[name]):
+                reports.append({"atlas": atlas, "sprite": name, "issues": ["unlisted_sprite_changed"]})
+                save_pair(original[name], built[name], pair / f"{name}.png")
         for name, group in groups.items():
             record = {"atlas": atlas, "sprite": name}
             if name in original and name in built:
@@ -128,7 +165,15 @@ def main():
                     record["visual_status"] = (
                         "baseline_match" if actual == baseline.get(atlas, {}).get(name) else "approval_required"
                     )
+                if all(rule[2] == "preserve" for rule in group) and name in baseline.get(atlas, {}):
+                    record["visual_status"] = "restored_original"
                 save_pair(before, after, pair / f"{name}.png")
+                if record["issues"] or record["visual_status"] in {"approval_required", "restored_original"}:
+                    if previous is None:
+                        previous = previous_sprites(args.previous_pack, atlas)
+                    comparison = comparisons / f"{len(reports):03d}.png"
+                    save_comparison(before, previous.get(name), after, comparison)
+                    record["comparison"] = comparison.relative_to(args.output).as_posix()
             else:
                 record["issues"] = ["missing_sprite"]
             reports.append(record)

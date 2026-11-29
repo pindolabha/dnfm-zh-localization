@@ -49,7 +49,7 @@ uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow --with etcpak python (
 if ($LASTEXITCODE -ne 0) { throw 'Atlas build failed.' }
 Write-Host '[2/6] atlas build ok'
 
-uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut --visual-baseline $visualBaseline
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut --visual-baseline $visualBaseline --previous-pack $packPath
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
 $pending = @($report | Where-Object visual_status -eq 'approval_required')
