@@ -170,8 +170,8 @@ function anchorsMatch(current, baseline, labels) {
     current[label].every((entry, index) => entry === baseline[label][index]));
 }
 
-function build(game, output, baselinePath) {
-  if (!game || !output) throw Error('Usage: node Build-PrefabLabels.cjs <game root> <new output directory> [verified baseline.json]');
+function build(game, output, baselinePath, selectedRules = rules) {
+  if (!game || !output) throw Error('Usage: node Build-PrefabLabels.cjs <game root> <new output directory> [verified baseline.json or -] [--activity]');
   const baseline = baselinePath ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
   if (baseline && baseline.format !== 'dnfm-ui-resource-inventory-v1') throw Error('Unsupported baseline.');
   const gamePath = fs.realpathSync(game);
@@ -180,7 +180,7 @@ function build(game, output, baselinePath) {
       !path.isAbsolute(path.relative(gamePath, destination))) throw Error('Output must be outside the game directory.');
   const bundlePath = path.join(gamePath, 'DNFM_Data', 'StreamingAssets', 'bundles');
   const outputFiles = [];
-  for (const [name, originalHash, labels] of rules) {
+  for (const [name, originalHash, labels] of selectedRules) {
     const raw = fs.readFileSync(path.join(bundlePath, name));
     const sourceHash = digest(raw);
     const archive = unpack(raw);
@@ -231,4 +231,11 @@ function build(game, output, baselinePath) {
 }
 
 module.exports = { unpack, unityObjects, rules, ruleAnchors, anchorsMatch, digest };
-if (require.main === module) build(...process.argv.slice(2));
+if (require.main === module) {
+  const [, , game, output, baselinePath, preset] = process.argv;
+  if (preset && preset !== '--activity') throw Error('Unknown preset: ' + preset);
+  const selectedRules = preset === '--activity'
+    ? JSON.parse(fs.readFileSync(path.join(__dirname, 'activity-scene-labels.json'), 'utf8'))
+    : rules;
+  build(game, output, baselinePath === '-' ? undefined : baselinePath, selectedRules);
+}

@@ -1,0 +1,38 @@
+# 活动页汉化
+
+这份测试包对应 Windows App 56.5.0 / Res 56.5.107。活动菜单、日期和动态进度可能已由文字包处理。这里单独构建图集和场景，以便检查活动页残留韩文。
+
+| 页面 | 已核对的图集（去掉 `ui_atlas_contents_` 和 `.npk`） |
+| --- | --- |
+| 阿拉德大陆签到 | `event`，秋季背景标题、补签提示、签到按钮 |
+| 热腾腾的鲫鱼饼店 | `event_bungeoppangevent`，标题、口味、锁定状态、提示、制作按钮 |
+| 扭曲联结／阻止白斯 | `event_distortedbondevent`，标题、周数、按钮、状态 |
+| 追光的哥布林 | `event_distortedbondrewardevent`，标题、按钮、背景里的三处对话 |
+| 联盟之战 | `event_unionofclashevent`，标题、提示和按钮各状态 |
+| 冒险家们无聊时玩的游戏 | `ropeminigame`，标题、开始、状态、领取及部分游戏内提示 |
+| 积分商城 | `event_mileageshopevent`，背景标题、说明、对话和入口 |
+| 左侧「新」标签 | `temporaryevent`，活动页 `New` 节点引用的共用图片 |
+
+场景包 `ui_scene_eventwindow_uisublayer.npk` 额外改了四条 UTF-8 字段，包括鲫鱼饼的两个套件统计和白斯的两条任务文案。时风 2227 的 `ec36` 和 `fa56` 里相关原图仍有韩文，本版直接以 Windows 原版图集为输入。
+
+## 离线构建
+
+在原版安装或同布局副本上读文件。Python 使用 UnityPy 1.25.4、Pillow 13.0.0 和 etcpak 0.9.15。默认排字字体是 Windows 的微软雅黑粗体，可用 `--font` 传入路径。构建输出需要新目录。
+
+~~~powershell
+python tools/Build-ActivityAtlases.py D:/DNFM output/activity-atlases
+node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
+~~~
+
+- `activity-atlas-labels.json` 保存素材名、中文、绘制方式、局部区域和配色。区域坐标以 Sprite 的左上角为原点，宽高分别归一化到 1000。独立文字用透明背景重新排字。含底图的素材只绘制目标区域。
+- `activity-atlas-pixels.json` 保存已复核的原图像素 SHA-256。程序按 Sprite 名定位，校验像素后才复用规则，只替换发生变化的 BC3 块。输出会重新解析，逐项导出 PNG。
+- `activity-scene-labels.json` 保存场景包原版 SHA-256、韩中词条和命中数。构建器检查 UTF-8 字段容量和记录边界。
+- 两份清单都记录输入和输出哈希。测试 ZIP 的 9 个 NPK 对应 `DNFM_Data/StreamingAssets/bundles/`。需要本地测试时，以清单核对当前原版并单独备份，之后可按文件 SHA-256 恢复。项目原有八文件组合包是另一份构建产物。
+
+## 更新后如何复用
+
+1. 运行 `tools/Check-Updated-Ui.cmd` 对比本期原版资源。按页面和可见韩文查已有规则。有场景文本命中时优先修词条。对于描边大标题、带字按钮等，沿实际场景节点引用定位 Sprite、图集和图内区域。
+2. 先跑正常构建。原图像素一致时可以复用原规则。定位到缺失或变化的素材后，用 `--review` 输出预览和拟议的像素哈希，逐项核对位置、大小、原文与状态。审核通过后只更新对应规则和像素基线。
+3. 复核普通、禁用、进行中和已领取状态。检查动态日期、数量、奖励图标和点击区。在合成背景上检查中文是否遮挡角色、图标或剩下韩文边缘。单独记录共用图标、指南插图以及未覆盖页面；进游戏后的结果另记。
+
+本次已校验离线输出。九份包的实际游戏渲染尚待测试。奖励图标上共用的「冒险团」斜标及未出现在截图中的弹窗需另行定位。

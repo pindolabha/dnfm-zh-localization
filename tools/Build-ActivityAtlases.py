@@ -1,0 +1,185 @@
+"""Build and preview Chinese activity atlas patches from a Windows resource snapshot."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import etcpak
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+import UnityPy
+from UnityPy.streams import EndianBinaryReader
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def image_box(rect, height):
+    x0, x1 = round(rect.x), round(rect.x + rect.width)
+    y0, y1 = round(rect.y), round(rect.y + rect.height)
+    return x0, height - y1, x1, height - y0
+
+
+def draw_label(image, rule, font_file):
+    _, text, style, area, fill, ink = rule
+    width, height = image.size
+    if area is None:
+        area = [0, 0, 1000, 1000]
+    x0, y0, x1, y1 = [round(v * n / 1000) for v, n in zip(area, (width, height, width, height))]
+    w, h = x1 - x0, y1 - y0
+    if style == "clear":
+        image = Image.new("RGBA", image.size)
+    draw = ImageDraw.Draw(image)
+    if style in {"panel", "banner"}:
+        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
+        if style == "banner":
+            draw.rectangle((x0, y0, x1 - 1, y1 - 1), outline=ink, width=max(1, min(h, w) // 30))
+    if style == "bubble":
+        draw.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), radius=h // 3, fill=fill)
+    lines = text.splitlines()
+    stroke = 1 if style == "clear" and h >= 16 else 0
+    inset = 0.96 if style == "clear" else 0.90
+    for size in range(max(8, int(h / len(lines))), 3, -1):
+        font = ImageFont.truetype(str(font_file), size)
+        bounds = [draw.textbbox((0, 0), line, font=font, stroke_width=stroke) for line in lines]
+        line_heights = [b - t for _, t, _, b in bounds]
+        gap = max(1, size // 5)
+        ink_height = sum(line_heights) + gap * (len(lines) - 1)
+        if max(r - l for l, _, r, _ in bounds) <= w * inset and ink_height <= h * inset:
+            break
+    else:
+        raise ValueError(f"Text does not fit sprite {rule[0]}: {text!r}")
+    y = y0 + (h - ink_height) // 2
+    for line, (l, t, r, _), line_height in zip(lines, bounds, line_heights):
+        x = x0 + (w - (r - l)) // 2
+        draw.text((x - l, y - t), line, font=font, fill=ink, stroke_width=stroke,
+                  stroke_fill="#4a295b" if stroke else None)
+        y += line_height + gap
+    return image
+
+
+def read_atlas(data):
+    env = UnityPy.load(data)
+    bundle, = env.files.values()
+    sprites = {}
+    atlas_entries = {}
+    for obj in env.objects:
+        if obj.type.name == "SpriteAtlas":
+            atlas_entries.update(obj.read().m_RenderDataMap)
+        if obj.type.name == "Sprite":
+            sprite = obj.read()
+            if sprite.m_Name in sprites:
+                raise ValueError(f"Ambiguous sprite: {sprite.m_Name}")
+            sprites[sprite.m_Name] = sprite
+    return bundle, sprites, atlas_entries
+
+
+def sprite_edits(sprites, entries, prefix, rules):
+    edits = {}
+    for rule in rules:
+        name = prefix + rule[0]
+        sprite = sprites[name]
+        data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
+        texture = data.texture.read()
+        if data.settingsRaw not in (3, 67) or data.alphaTexture or texture.m_TextureFormat != 12 or texture.m_MipCount != 1:
+            raise ValueError(f"Unsupported sprite or texture layout: {name}")
+        edits.setdefault(texture.m_Name, (texture, {}))[1].setdefault(name, (sprite, data, []))[2].append(rule)
+    return edits
+
+
+def patch_texture(bundle, texture, edits, font_file):
+    stream = texture.m_StreamData
+    name = stream.path.rsplit("/", 1)[-1]
+    w, h = texture.m_Width, texture.m_Height
+    if w % 4 or h % 4 or stream.size != w * h or name not in bundle.files:
+        raise ValueError(f"Unexpected BC3 resource: {texture.m_Name}")
+    binary = bundle.files[name].bytes
+    source = texture.image.convert("RGBA")
+    edited = source.copy()
+    approved = {}
+    for sprite_name, (sprite, layout, rules) in edits.items():
+        box = image_box(layout.textureRect, h)
+        crop = source.crop(box)
+        expected = sprite.image.convert("RGBA")
+        if crop.size != expected.size or ImageChops.difference(expected, crop).getbbox(alpha_only=False):
+            raise ValueError(f"Sprite crop does not match Unity export: {sprite_name}")
+        approved[sprite_name] = sha(crop.tobytes())
+        for rule in rules:
+            crop = draw_label(crop, rule, font_file)
+        edited.paste(crop, box)
+    dirty = ImageChops.difference(source, edited).getbbox(alpha_only=False)
+    if dirty is None:
+        raise ValueError(f"No edits in {texture.m_Name}")
+    encoded = etcpak.compress_bc3(edited.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes(), w, h)
+    if len(encoded) != stream.size or len(binary) < stream.offset + stream.size:
+        raise ValueError("BC3 stream size mismatch")
+    output = bytearray(binary)
+    x0, y0, x1, y1 = dirty
+    for y in range(y0 // 4 * 4, y1, 4):
+        for x in range(x0 // 4 * 4, x1, 4):
+            block = x, y, x + 4, y + 4
+            if ImageChops.difference(source.crop(block), edited.crop(block)).getbbox(alpha_only=False):
+                offset = ((h - y - 4) // 4 * (w // 4) + x // 4) * 16
+                start = stream.offset + offset
+                output[start:start + 16] = encoded[offset:offset + 16]
+    resource = EndianBinaryReader(bytes(output))
+    resource.flags = bundle.files[name].flags
+    bundle.files[name] = resource
+    return approved
+
+
+def build(args):
+    rules_path = args.rules
+    config = json.loads(rules_path.read_text(encoding="utf-8"))
+    lock = None if args.review else json.loads(args.baseline.read_text(encoding="utf-8"))
+    original_root = args.game.resolve() / "DNFM_Data/StreamingAssets/bundles"
+    destination = args.output.resolve()
+    if destination.is_relative_to(args.game.resolve()):
+        raise ValueError("Output directory must be outside the game directory")
+    destination.mkdir()
+    preview = destination / "preview"
+    preview.mkdir()
+    manifest = {}
+    actual_lock = {}
+    output_bundles = {}
+    for name, (prefix, rules) in config.items():
+        if not name.startswith("ui_atlas_") or Path(name).name != name or not name.endswith(".npk"):
+            raise ValueError(f"Invalid atlas name: {name}")
+        original = (original_root / name).read_bytes()
+        bundle, sprites, entries = read_atlas(original)
+        actual_lock[name] = {}
+        edits = sprite_edits(sprites, entries, prefix, rules)
+        for texture, changes in edits.values():
+            actual_lock[name].update(patch_texture(bundle, texture, changes, args.font))
+        if lock is not None and lock.get(name) != actual_lock[name]:
+            raise ValueError(f"Source sprite pixels changed, review needed: {name}")
+        result = bundle.save(packer="lz4")
+        _, rebuilt_sprites, _ = read_atlas(result)
+        for sprite_name in actual_lock[name]:
+            actual_image = rebuilt_sprites[sprite_name].image.convert("RGBA")
+            if sha(actual_image.tobytes()) == actual_lock[name][sprite_name]:
+                raise ValueError(f"Texture changes did not survive round trip: {sprite_name}")
+            actual_image.save(preview / (sprite_name + ".png"))
+        if not args.review:
+            output_bundles[name] = result
+        manifest[name] = {"originalSha256": sha(original), "patchedSha256": sha(result),
+                          "spriteCount": len(actual_lock[name])}
+        print(name, manifest[name]["spriteCount"], flush=True)
+    for name, result in output_bundles.items():
+        (destination / name).write_bytes(result)
+    (destination / "activity-atlases.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    if args.review:
+        (destination / "reviewed-pixels.json").write_text(
+            json.dumps(actual_lock, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--rules", type=Path, default=Path(__file__).with_name("activity-atlas-labels.json"))
+    parser.add_argument("--baseline", type=Path, default=Path(__file__).with_name("activity-atlas-pixels.json"))
+    parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"))
+    parser.add_argument("--review", action="store_true", help="Write previews and proposed pixel hashes for review")
+    build(parser.parse_args())

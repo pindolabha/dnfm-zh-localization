@@ -1,0 +1,87 @@
+{
+  "ui_atlas_contents_event.npk": ["KMDFUI_MonthlyAttendance_", [
+    ["MainBG02","阿拉德大陆签到","banner",[68,37,565,191],"#833016","#fff0b8"],
+    ["SecondBtn01","一键签到","panel",[185,237,815,741],"#ffd66a","#5a2b08"],
+    ["SecondBtn03","一键签到","panel",[185,237,815,741],"#ffd66a","#5a2b08"],
+    ["SecondBtn05","一键签到","panel",[185,237,815,741],"#ffd66a","#5a2b08"],
+    ["SecondBtn02","泰拉一键补签","panel",[126,237,874,741],"#47d6c9","#13342a"],
+    ["SecondBtn04","泰拉一键补签","panel",[126,237,874,741],"#47d6c9","#13342a"],
+    ["SecondBtn06","泰拉一键补签","panel",[126,237,874,741],"#47d6c9","#13342a"],
+    ["TeraTip01","使用泰拉补签","panel",[71,105,925,690],"#e0f396","#23331e"],
+    ["TeraTip02","使用泰拉补签","panel",[71,105,925,690],"#e0f396","#23331e"],
+    ["TeraTip03","使用泰拉补签","panel",[71,105,925,690],"#e0f396","#23331e"]
+  ]],
+  "ui_atlas_contents_event_bungeoppangevent.npk": ["KMDFUI_BungeoPPangEvent_", [
+    ["Title","热腾腾的鲫鱼饼店","banner",[91,55,926,924],"#653113","#fff3ab"],
+    ["BtnInfo2","温暖阿拉德","panel",[200,100,930,790],"#ffb134","#4c2307"],
+    ["BubbleTxt","精锐地下城低概率掉落\n可交易的黄金鲫鱼饼","panel",[60,105,925,642],"#e9f7ff","#164887"],
+    ["Bung01Txt","豆","clear",null,null,"#fbfdff"],
+    ["Bung02Txt","奶油","clear",null,null,"#fbfdff"],
+    ["Bung03Txt","披萨","clear",null,null,"#fbfdff"],
+    ["Bung04Txt","薄荷巧克力","clear",null,null,"#fbfdff"],
+    ["TabLock","即将开放","panel",[132,729,865,948],"#231b15","#ffe099"],
+    ["TabOpen","开售","panel",[30,50,970,950],"#b31810","#ffffff"],
+    ["MissionTxt","解锁鲫鱼饼食谱","clear",null,null,"#dff7ff"],
+    ["MissionRewards","鲫鱼饼内的道具","panel",[45,20,985,285],"#1e55a0","#ddf7ff"],
+    ["BtnMake","制作鲫鱼饼","panel",[114,115,899,543],"#ffd054","#442500"],
+    ["MissionComplete","已解锁","panel",[100,431,900,780],"#79d1ff","#104374"]
+  ]],
+  "ui_atlas_contents_event_distortedbondevent.npk": ["KMDFUI_DistortedBondEvent_", [
+    ["Title","阻止白斯！\n消耗疲劳值，守住白斯想吞掉的奖励","clear",null,null,"#ffcf7a"],
+    ["Weekly01","第1周","clear",null,null,"#fff1be"],
+    ["Weekly02","第2周","clear",null,null,"#fff1be"],
+    ["Weekly03","第3周","clear",null,null,"#fff1be"],
+    ["MissionBG","任务","panel",[20,180,167,800],"#67442e","#ffe6b5"],
+    ["Mission_Btn01","立即前往 »","panel",[115,180,885,770],"#ff9d39","#542a02"],
+    ["Mission_Btn02","一键阻止","panel",[110,180,890,770],"#ffd347","#612a07"],
+    ["Mission_Btn03","已领取","panel",[110,180,890,770],"#c0bfbf","#444444"],
+    ["Slot_Btn01","阻止","panel",[110,155,890,780],"#ffd347","#612a07"],
+    ["Slot_Btn02","已领取","panel",[110,155,890,780],"#c0bfbf","#444444"],
+    ["Slot_TextMark01","已消失","panel",[100,148,900,850],"#363338","#e9e9e9"],
+    ["Slot_TextMark02","需要阻止","panel",[100,140,900,850],"#235586","#c8edff"],
+    ["Slot_TextMark03","进行中…","panel",[100,140,900,850],"#244361","#9cc4e9"],
+    ["Btn_EventInfo","活动信息","panel",[92,115,837,781],"#673845","#f5d1d7"],
+    ["SpeechBubble","你这家伙，有两下子。","panel",[65,90,935,675],"#dfdcdd","#2d2122"]
+  ]],
+  "ui_atlas_contents_event_distortedbondrewardevent.npk": ["KMDFUI_DistortedBondRewardEvent_", [
+    ["Title","追光的\n哥布林","clear",null,null,"#fff0b2"],
+    ["Btn","前往扭曲联结","panel",[120,159,874,760],"#ffecb9","#784321"],
+    ["BG","活动期间\n击败精锐地下城扭曲联结\n的领主欧几里得后","panel",[796,115,988,236],"#201d25","#ffe09a"],
+    ["BG","咕呜～","panel",[68,306,145,364],"#241f25","#e6deeb"],
+    ["BG","我会带着金币出现！\n千万别错过！","panel",[700,551,870,678],"#211d25","#ffdf94"]
+  ]],
+  "ui_atlas_contents_event_unionofclashevent.npk": ["KMDFUI_UnionOfClashEvent_", [
+    ["Title","联盟之战！","clear",null,null,"#ffca9f"],
+    ["SpeechBubble","堂堂正正来一场\n5 对 5 吧！","panel",[120,95,870,697],"#e8dadd","#522b29"],
+    ["Btn01","进入冒险团对抗赛","panel",[97,168,895,690],"#ffbd38","#482009"],
+    ["Btn02","进行中…","panel",[145,180,862,778],"#a2a2a2","#373737"],
+    ["Btn03","领取","panel",[130,170,873,777],"#fe7342","#fff5dc"],
+    ["Btn04","已领取","panel",[130,180,857,770],"#9b6040","#ffe2af"]
+  ]],
+  "ui_atlas_contents_ropeminigame.npk": ["KMDFUI_RopeMiniGame_", [
+    ["Title","冒险家们\n无聊时玩的游戏","clear",null,null,"#d7ffac"],
+    ["Ongoing","进行中","clear",null,null,"#bef8ff"],
+    ["Complete","已领取","clear",null,null,"#e9b4ff"],
+    ["BtnStart","开始游戏","panel",[140,187,849,732],"#52e4e6","#7114ad"],
+    ["BtnRetry","再试一次","panel",[140,187,849,732],"#52e4e6","#7114ad"],
+    ["BtnReward","领奖","panel",[134,157,862,735],"#3422ad","#cefffa"],
+    ["BtnRewardAll","一键领取","panel",[108,150,873,738],"#aa2095","#fff6ed"],
+    ["GameStart","游戏开始！","clear",null,null,"#ff71e7"],
+    ["GameEnd","游戏结束！","clear",null,null,"#efff92"],
+    ["RewardTitle","结果","clear",null,null,"#efff92"],
+    ["GuideTitle","玩法说明","clear",null,null,"#efff92"],
+    ["Imgfont01","移动距离","clear",null,null,"#ddff99"],
+    ["Imgfont02","移动距离","clear",null,null,"#c7edff"],
+    ["Imgfont03","冒险团最高分","clear",null,null,"#c7edff"]
+  ]],
+  "ui_atlas_contents_event_mileageshopevent.npk": ["KMDFUI_Mileageshop_", [
+    ["BG","积分商城","banner",[225,54,758,278],"#57321d","#ffe9aa"],
+    ["BG","每季更新，快来看看当季特别道具！","panel",[246,302,734,350],"#39262c","#ffe4a5"],
+    ["BG","积分商城人气道具","panel",[352,373,624,435],"#ead3a1","#793e15"],
+    ["BG","在商城购买赛拉道具\n即可累计积分！","bubble",[806,580,987,709],"#e6cfab","#794211"],
+    ["Btn","前往积分商城","panel",[185,165,920,790],"#ffd66a","#66300b"]
+  ]],
+  "ui_atlas_contents_temporaryevent.npk": ["KMDFUI_NewChangejobBuff_", [
+    ["MainTagActive","新","panel",[186,158,812,830],"#97261f","#ffe8cb"]
+  ]]
+}

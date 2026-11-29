@@ -3,10 +3,13 @@ const path = require('node:path');
 const { unpack, unityObjects, rules, ruleAnchors, anchorsMatch, digest } = require('./Build-PrefabLabels.cjs');
 
 const schema = 'dnfm-ui-resource-inventory-v1';
-const knownRules = new Map(rules.map(([name, hash, labels]) => [name, { hash, labels }]));
+const activityAtlasNames = new Set(Object.keys(require('./activity-atlas-labels.json')));
+const activitySceneRules = require('./activity-scene-labels.json');
+const knownRules = new Map([...rules, ...activitySceneRules].map(([name, hash, labels]) => [name, { hash, labels }]));
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 function category(name) {
+  if (activityAtlasNames.has(name)) return 'event-or-pass-image';
   if (/^sprite_item_title_.*\.npk$/i.test(name)) return 'title-image';
   if (/^ui_(?:scene|atlas|rawimage)_.*(?:event|promotion|collab|attendance|battlepass|aradpass|avatarpass|bladepass|passmainwindow|\.pass).*\.npk$/i.test(name))
     return name.startsWith('ui_scene_') ? 'event-or-pass-scene' : 'event-or-pass-image';
