@@ -9,7 +9,29 @@
 1. 从已恢复的官方资源建立基线。时风 APK 和 2227.zip 放在 local，原版备份放在 backups。
 2. 用 tools/Build-Updated-Localization.cmd 从本地译文库重建 Windows 文字包。新键及韩文原文变化的条目进入复核。
 3. 用 tools/Check-Updated-Ui.cmd 列出活动、战令及称号资源的变更。优先使用本地基线，干净检出时可使用仓库中的现版基线。
-4. 具体决策和现版的测试入口见 [维护 Skill](skills/dnfm-localization/SKILL.md)。构建输出留在 output，覆盖与还原手动执行。
+4. 具体决策和现版的测试入口见 [维护 Skill](skills/dnfm-localization/SKILL.md)。构建输出留在 output；覆盖可手动执行，也可先启动 `tools/Start-AutoLocalize.cmd`，由监听在每次更新器还原后自动重新覆盖。还原用 Restore。
+
+## 启动时自动重新覆盖
+
+`NGM64.exe` 每次启动都会先把被改过的资源写回原版，写完才关闭 `Nexon Patcher` 窗口。`tools/Start-AutoLocalize.ps1` 是**手动启动的会话级监听**：双击启动后它等待 `NGM64.exe`，在更新窗口关闭的瞬间调用 `Test-EquipmentPatch.ps1 -Action Install`（与 `Apply-Equipment-Test.cmd` 同一套逻辑），随后校验 8 个文件全部为 Patched。它不写任何自启动项，重启后需要重新双击启动。
+
+实测（2026-11-29，`windows-localization-ui-labels.zip`）：
+
+| 事件 | 相对触发时刻 |
+| --- | --- |
+| `Nexon Patcher` 关闭 | 0 ms |
+| 开始覆盖 | +152 ms |
+| 覆盖完成，8/8 Patched | +1,501 ms |
+| `DNFM.exe` 启动 | +1,726 ms |
+| 游戏窗口出现 | +2,490 ms |
+
+- 启动：双击 `tools/Start-AutoLocalize.cmd`（隐藏窗口，单实例保护）
+- 停止：双击 `tools/Stop-AutoLocalize.cmd`
+- 重启后不自动恢复，需要再双击一次启动；不启动监听时仍可手动双击 `Apply-Equipment-Test.cmd`
+- 日志：`output/auto-localize.log`；超过 4 MB 时下次启动轮转为 `.log.1`
+- 空闲开销：空闲时每秒一次进程查询，实测约 1% 单核、约 88 MB 私有内存；只在更新器存活的那几秒用 200 ms 轮询窗口
+- 只有检测到 `NGM64.exe` 启动才会触发，游戏已在运行时不会写入任何资源
+- 游戏版本更新后先重建包。包与当前 `DNFM.exe` 不匹配时只记录 `ABORT`，不改文件
 
 ## 从这里接手
 
