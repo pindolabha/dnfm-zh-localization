@@ -208,5 +208,13 @@
     "Original": "6c4363a4d7d7cfc2f16cbe0122f5c95e179028643693cbfeb5bcf6aaff16bb5e",
     "Patched": "ca5b0757a29140942d3adacd0c30eb7095c53b5d6496f5ee5d6194a3503dc0f8",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_event_inuyashafatigueuseevent.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "f13d90eec3d6e0e31476bac82a9922ac81090befd09bea5992deacf670fa375f",
+    "Patched": "46ee65a7ef7609ce0087bf6f8f38d6892e57d802359afe17bb924c76c663f4a6",
+    "LegacyPatched": []
   }
 ]

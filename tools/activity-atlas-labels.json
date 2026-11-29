@@ -1250,5 +1250,75 @@
         "#ffffff"
       ]
     ]
+  ],
+  "ui_atlas_contents_event_inuyashafatigueuseevent.npk": [
+    "KMDFUI_InuyashaFatigueUseEvent_",
+    [
+      [
+        "Title",
+        "超越时代的妖气",
+        "art",
+        [
+          40,
+          80,
+          960,
+          920
+        ],
+        "#BD3842",
+        "#FFFB4A"
+      ],
+      [
+        "Btn00",
+        "领取",
+        "panel",
+        [
+          100,
+          150,
+          900,
+          850
+        ],
+        "#b98a3a",
+        "#fff4d0"
+      ],
+      [
+        "Btn01",
+        "已领取",
+        "panel",
+        [
+          100,
+          150,
+          900,
+          850
+        ],
+        "#7a5a2a",
+        "#e8d8b0"
+      ],
+      [
+        "Btn02",
+        "前往妖气兑换所",
+        "panel",
+        [
+          80,
+          150,
+          920,
+          850
+        ],
+        "#c9a06a",
+        "#4a2a10"
+      ],
+      [
+        "BG",
+        "奖励",
+        "panel",
+        [
+          325,
+          735,
+          370,
+          775
+        ],
+        "#1b2a4a",
+        "#ffd76a"
+      ]
+    ]
   ]
 }

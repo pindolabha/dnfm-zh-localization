@@ -61,6 +61,13 @@
     "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_07": "a19eaaad3447ccbf9e0459d6177fa5167a602f8648a1afed53610ff6ea3dca04",
     "KMDFUI_Inuyasha7daysAttendanceEvent_Title": "e7c6effc2c0ddbe7d030e50a7347cfd923371b7d53e0bb91fa305e2e87104eba"
   },
+  "ui_atlas_contents_event_inuyashafatigueuseevent.npk": {
+    "KMDFUI_InuyashaFatigueUseEvent_BG": "24fe1b8085c344c281de55ae1c19b086946a6bc336e60b175baa764eb3617026",
+    "KMDFUI_InuyashaFatigueUseEvent_Btn00": "ff011fa41b6d3f118a62284366d1345f7a19b0f46d2b9ed86afe5db50ae9338b",
+    "KMDFUI_InuyashaFatigueUseEvent_Btn01": "844866d13f599a87e4ae5c37cf33e8a451183e6d37020cfcfe8e4f5215173875",
+    "KMDFUI_InuyashaFatigueUseEvent_Btn02": "260d07107aa2aa6a751c306ab5f04ac08f7930ca16febc01f15884cda318d9df",
+    "KMDFUI_InuyashaFatigueUseEvent_Title": "4005b168298b48b2714e66fe4231e16caffba0757beaea8c7bde942145a49661"
+  },
   "ui_atlas_contents_event_mileageshopevent.npk": {
     "KMDFUI_Mileageshop_BG": "fb622e41fcfc73a10feee31a0cf9019baa4107a706bc6d592f82c27746ad1c13",
     "KMDFUI_Mileageshop_Btn": "7fc8447866882e6bb659389cf369a0c277d7d4931ba8d3ccee166de1f8b0df96"
