@@ -107,8 +107,12 @@ function Invoke-PackInstall([string] $Reason) {
 }
 
 function Invoke-TriggeredApply {
-    # The updater keeps the script files open; give it a moment, then retry.
-    Start-Sleep -Seconds 2
+    # The updater keeps the script files open; wait for it to exit before writing.
+    $waited = 0
+    while (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0 -and $waited -lt 180) {
+        Start-Sleep -Seconds 1
+        $waited++
+    }
     $ok = $false
     for ($attempt = 1; $attempt -le $ApplyRetries -and -not $ok; $attempt++) {
         $result = Invoke-PackInstall ("attempt $attempt")
@@ -228,5 +232,6 @@ try {
     try { $instanceMutex.ReleaseMutex() } catch { }
     $instanceMutex.Dispose()
 }
+
 
 
