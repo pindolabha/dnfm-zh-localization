@@ -1,0 +1,15 @@
+{
+  "format": "dnfm-windows-localization-build-v1",
+  "gameRoot": "D:\\DNFM",
+  "originalBackup": "backups/905A3A3BC64C-D17DE83B0C9B",
+  "shifengArchive": "local/2227.zip",
+  "textSource": "shifeng",
+  "translationMemory": "local/translation-memory.json",
+  "atlasRules": "tools/activity-atlas-labels.json",
+  "atlasSourceBaseline": "tools/activity-atlas-pixels.json",
+  "atlasVisualBaseline": "tools/activity-atlas-visual-baseline.json",
+  "prefabBaseline": "docs/baselines/windows-ui-56.5.107.json",
+  "dnfStringRules": "tools/dnf-str-labels.json",
+  "installCatalog": "tools/windows-localization-files.json",
+  "outputPack": "output/windows-localization-ui-labels.zip"
+}

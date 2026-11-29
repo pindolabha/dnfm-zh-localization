@@ -90,6 +90,10 @@ pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot 'D:\DNFM' -ArchivePat
 
 ## 5. 构建现版组合包
 
+常规构建双击 `tools/Update-LocalizationPack.cmd`。它读取 `tools/windows-localization-build.json`，用本版原版安装或同哈希备份重建文字、字体、场景、普通图集与艺术字，校验通过后写入默认 Apply ZIP。旧 ZIP 只供可选的画面对照。只生成候选包时运行 `pwsh -File tools/Update-LocalizationPack.ps1 -ReviewOnly`。`preserved-art.json` 记录仍保留原画的规则。
+
+本版配置固定在 App 56.5.0 / Res 56.5.107。原版文件哈希或已复核重绘结果未通过时，脚本不会替换默认 Apply。没有规则的新图片沿用游戏原图。以下保留手动构建步骤，便于学习。
+
 现版组合包由两份脚本资源、一份 `resources.assets`、基础五份场景包和九份活动页资源组成。下面从原版安装和归档的时风 ZIP 生成各部分。这里给文字构建传空的韩文回退规则，以复现配合新字体使用的全中文文字包。字体取自时风的 `f6bc`，套装和属性的 28 条译文来自 `ec82` 中的 `dnf.str`。两个构建依次修改同一个 Windows 资源副本。最后构建战令和宠物预览的场景包。
 
 ~~~powershell
