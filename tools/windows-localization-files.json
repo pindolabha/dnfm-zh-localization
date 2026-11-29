@@ -184,5 +184,21 @@
     "Original": "05494905655df548c574c4047e9134b7f3cb16cb027429073f584a13e8286368",
     "Patched": "95d0fbb92bd459b0a34c3a0e093db7c60ba3d87b2ac5868a9226a364623e8083",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_shopmainwindow.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "E1B4E9E19E1F75CAC8628F444F91091F15C21A8F86DBDB0434E37951E43008FA",
+    "Patched": "D4F30F1A2EC782AA3803BFD0952EC90029D9D20189D5AD0B2793D5EBA83E2578",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_shopmainwindow_uisublayer.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "65F272AEDD19C88732706819135EAA9542C53FC5F02BEF9EA840F2D230DC8443",
+    "Patched": "3FAACE3025835F5366991A6A91C1187406E6237791D098BBAB39CE45666A35DE",
+    "LegacyPatched": []
   }
 ]

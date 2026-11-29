@@ -32,7 +32,9 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 - `activity-atlas-labels.json` 保存素材名、中文、绘制方式、局部区域和配色。区域坐标以 Sprite 的左上角为原点，宽高分别归一化到 1000。独立文字用透明背景重新排字。含底图的素材只绘制目标区域。
 - `activity-atlas-pixels.json` 保存已复核的原图像素 SHA-256。程序按 Sprite 名定位，校验像素后才复用规则，只替换发生变化的 BC3 块。输出会重新解析，逐项导出 PNG。
 - `activity-scene-labels.json` 保存场景包原版 SHA-256、韩中词条和命中数。构建器检查 UTF-8 字段容量和记录边界。
-- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 22 个文件。Apply、Check 和 Restore 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
+- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 24 个文件。Apply、Check 和 Restore 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
+
+商店场景 `ui_scene_shopmainwindow.npk` 和 `ui_scene_shopmainwindow_uisublayer.npk` 里的文本字段（购买、免费、通行证说明、会员、泰拉说明等，共 130 处）由 `tools/shop-scene-labels.json` 与 `Build-PrefabLabels.cjs ... --shop` 修改。规则按整条字段匹配并校验出现次数，改完仍需整包 Apply 和 Restore 验证。
 
 ## 更新后如何复用
 

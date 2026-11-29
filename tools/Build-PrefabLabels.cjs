@@ -233,9 +233,11 @@ function build(game, output, baselinePath, selectedRules = rules) {
 module.exports = { unpack, unityObjects, rules, ruleAnchors, anchorsMatch, digest };
 if (require.main === module) {
   const [, , game, output, baselinePath, preset] = process.argv;
-  if (preset && preset !== '--activity') throw Error('Unknown preset: ' + preset);
+  if (preset && !['--activity', '--shop'].includes(preset)) throw Error('Unknown preset: ' + preset);
   const selectedRules = preset === '--activity'
     ? JSON.parse(fs.readFileSync(path.join(__dirname, 'activity-scene-labels.json'), 'utf8'))
+    : preset === '--shop'
+    ? JSON.parse(fs.readFileSync(path.join(__dirname, 'shop-scene-labels.json'), 'utf8'))
     : rules;
   build(game, output, baselinePath === '-' ? undefined : baselinePath, selectedRules);
 }
