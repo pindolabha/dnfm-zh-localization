@@ -39,3 +39,4 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - `tools/windows-localization-files.json` 是组合包唯一的安装资源清单。每项记录文件名、目标目录、构建来源、原版及补丁 SHA-256。打包、Apply、Check、Restore 都读取这份清单。
 - 活动页或任何新资源验收后，更新清单并重建 `output/windows-localization-ui-labels.zip`。在离线副本上核对全量 Apply、旧组合包升级和 Restore。构建和应用通过同一份清单与同一批文件同步。
 - 备份目录由清单里 `script_compressed_kor_sh.bytes` 与 `script_compressed_kor_1_1_u_p.bytes` 的原版哈希前 12 位自动命名（如 `backups/905A3A3BC64C-D17DE83B0C9B`）。游戏版本更新、原版哈希变化后会自动换目录，不会和旧版备份混用。Apply 在替换前写入备份并逐个校验，任何一个不匹配就整体中止。
+- 覆盖或还原成功后自动删除旧版本备份目录，只保留当前版本这一套；`-KeepOldBackups` 可关闭清理。清理只匹配 `<原版12>-<原版12>` 命名的目录，跳过当前目录，不碰其他文件。

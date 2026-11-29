@@ -4,7 +4,8 @@ param(
     [switch] $VersionedPack,
     [string] $GameRoot = 'D:\DNFM',
     [string] $ArchivePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
-    [string] $BackupRoot = ''
+    [string] $BackupRoot = '',
+    [switch] $KeepOldBackups
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,8 +112,7 @@ if ($VersionedPack) {
     }
 }
 
-function Write-Resource([string] $Source, [string] $Target, [string] $FromHash, [string] $ToHash) {
-    $staged = Join-Path (Split-Path -Parent $Target) ('.equipment-test-' + [guid]::NewGuid().ToString('N'))
+function Write-Resource([string] $Source, [string] $Target, [string] $FromHash, [string] $ToHash) {    $staged = Join-Path (Split-Path -Parent $Target) ('.equipment-test-' + [guid]::NewGuid().ToString('N'))
     try {
         [IO.File]::Copy($Source, $staged)
         if ((Get-Sha256 $staged) -ne $ToHash -or (Get-Sha256 $Target) -ne $FromHash) {
@@ -121,6 +121,31 @@ function Write-Resource([string] $Source, [string] $Target, [string] $FromHash, 
         [IO.File]::Replace($staged, $Target, [System.Management.Automation.Language.NullString]::Value)
     } finally {
         if ([IO.File]::Exists($staged)) { [IO.File]::Delete($staged) }
+    }
+}
+
+# Keep only the backup set for the current build: older sets can no longer
+# match the game files, so they are dead weight. Only directories named with
+# the <original12>-<original12> pattern are considered; anything else is left
+# alone. -KeepOldBackups opts out.
+function Remove-OldBackups {
+    if ($KeepOldBackups) { return }
+    $parent = Split-Path -Parent $backup
+    if (-not $parent -or -not (Test-Path -LiteralPath $parent)) { return }
+    $currentName = Split-Path -Leaf $backup
+    $removed = [Collections.Generic.List[string]]::new()
+    foreach ($directory in @(Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue)) {
+        if ($directory.Name -eq $currentName) { continue }
+        if ($directory.Name -notmatch '\A[0-9A-Fa-f]{12}-[0-9A-Fa-f]{12}\z') { continue }
+        try {
+            Remove-Item -LiteralPath $directory.FullName -Recurse -Force -ErrorAction Stop
+            $removed.Add($directory.Name)
+        } catch {
+            Write-Warning "Could not remove old backup directory $($directory.FullName): $($_.Exception.Message)"
+        }
+    }
+    if ($removed.Count -gt 0) {
+        Write-Host ('Removed old backup directories: ' + ($removed -join ', '))
     }
 }
 
@@ -151,12 +176,14 @@ try {
             Write-Resource (Join-Path $backup $entry.File.Name) $entry.Path $entry.Hash $entry.File.Original
         }
         if (@(Get-ResourceState | Where-Object State -ne 'Original').Count) { throw 'Restore verification failed.' }
+        Remove-OldBackups
         Write-Host 'All selected files now match the originals.'
         return
     }
 
     $pending = @($current | Where-Object State -ne 'Patched')
     if ($pending.Count -eq 0) {
+        Remove-OldBackups
         Write-Host 'The localization pack is already applied.'
         return
     }
@@ -206,6 +233,7 @@ try {
         }
         throw
     }
+    Remove-OldBackups
     if ($VersionedPack) {
         Write-Host 'Localization pack applied.'
     } else {
