@@ -131,6 +131,23 @@ def main():
                     record["height_ratio"] = round(text_height / (ey1 - ey0), 3) if ey1 > ey0 else None
                     if text_height > (ey1 - ey0) or text_height < (ey1 - ey0) * 0.25:
                         record["flag"] = "size"
+                if style in ("panel", "banner", "stamp") and len(rule) > 4:
+                    ring = []
+                    for x in range(x0, x1):
+                        for y in (y0, y1 - 1):
+                            pixel = before.getpixel((x, y))
+                            if pixel[3] > 128: ring.append(pixel[:3])
+                    for y in range(y0, y1):
+                        for x in (x0, x1 - 1):
+                            pixel = before.getpixel((x, y))
+                            if pixel[3] > 128: ring.append(pixel[:3])
+                    if ring:
+                        background = tuple(sorted(channel)[len(channel) // 2] for channel in zip(*ring))
+                        fill = parse_color(rule[4])
+                        distance = sum(abs(background[i] - fill[i]) for i in range(3))
+                        record["fill_distance"] = distance
+                        if distance > 120:
+                            record["flag"] = "fill_mismatch"
                 record.update({"area": list(effective), "after_ink": after_ink})
                 if style == "bubble":
                     bx0, by0, bx1, by1 = x0, y0, x1, y1
@@ -177,6 +194,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
