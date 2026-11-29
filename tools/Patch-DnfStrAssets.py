@@ -1,0 +1,69 @@
+"""Patch key>value lines inside the dnf.str TextAsset stored in resources.assets.
+
+Only exact, unique lines are replaced and the replacement must keep the same
+UTF-8 byte length, so the serialized file layout (and the font patch) is
+untouched.
+
+    python tools/Patch-DnfStrAssets.py <in.assets> <out.assets> tools/dnf-str-labels.json
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import UnityPy
+
+TEXT_ASSET = "dnf.str"
+
+
+def read_script(assets: Path) -> tuple[object, bytes]:
+    env = UnityPy.load(str(assets))
+    for obj in env.objects:
+        if obj.type.name != "TextAsset":
+            continue
+        asset = obj.read()
+        if asset.m_Name != TEXT_ASSET:
+            continue
+        script = asset.m_Script
+        raw = script.encode("utf-8", "surrogateescape") if isinstance(script, str) else bytes(script)
+        return env, raw
+    raise SystemExit(f"{TEXT_ASSET} not found in {assets}")
+
+
+def main() -> None:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("labels", type=Path)
+    args = parser.parse_args()
+
+    data = bytearray(args.source.read_bytes())
+    _, script = read_script(args.source)
+    labels = json.loads(args.labels.read_text(encoding="utf-8"))
+    lines = script.split(b"\n")
+    for key, text in labels.items():
+        line = f"{key}>{text}".encode("utf-8")
+        matches = [i for i, value in enumerate(lines) if value.split(b">", 1)[0] == key.encode("utf-8")]
+        if len(matches) != 1:
+            raise SystemExit(f"key {key}: expected one line, found {len(matches)}")
+        before = lines[matches[0]]
+        suffix = b"\r" if before.endswith(b"\r") else b""
+        line = f"{key}>{text}".encode("utf-8") + suffix
+        if len(before) != len(line):
+            raise SystemExit(f"key {key}: byte length {len(before)} -> {len(line)} would change the file")
+        if data.count(before) != 1:
+            raise SystemExit(f"key {key}: line is not unique in resources.assets")
+        data = data.replace(before, line, 1)
+        print(f"{key}: {before.decode('utf-8')!r} -> {line.decode('utf-8')!r}")
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(bytes(data))
+    print(f"written {args.output} ({len(data)} bytes)")
+
+
+if __name__ == "__main__":
+    main()

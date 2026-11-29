@@ -29,6 +29,7 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 当前犬夜叉签到标题、每日卡片和领取按钮位于 ui_atlas_contents_event_inuyasha7daysattendanceevent.npk。妖气活动另用 ui_atlas_contents_event_inuyashafatigueuseevent.npk。先看差异报告，只检查新增或发生变化的图集。复核是确认变化和可复用范围。若韩文确实在图片像素里，再决定是否做替换图片。
 - 时风 2227 的 f1a0 对应战令图集，fb71 对应好友列表一类的缩小版称号资源 sprite_item_title_mdnf_title_kr_resize.npk。缩小称号包的 285 个纹理名与 Windows 对齐。时风样本是 Android ASTC，Windows 这里用 BC3/BC1。比对具体素材、核对图集布局和纹理尺寸后，才生成 Windows 格式的测试副本。
 - 好友服务器名和「若干分钟前」需要单独确认来源。原版社交组件里发现了静态示例 999분전，无法据此认定它决定实际在线时间。
+- 装备品级名（`39>최하급` … `43>최상급`）在 `resources.assets` 的 TextAsset `dnf.str` 里，不在脚本文字表。用 `Patch-DnfStrAssets.py` 等长原位替换（韩文和中文都是 3 字节/字），不能改变字节长度；字体补丁与它同在 `resources.assets`，互不影响。
 - 商店页的内嵌图字按页面拆在图集里：犬夜叉特别礼包 `shopavatarpkg_pkginuyasha`、卡娜会员 `shop_kannamembership`、阿拉德通行证 `shoparadpass`、月卡泰拉充能 `packageterasupply_s6`、希莫娜泰拉补给 `shoppkgterashuffle`。规则同样写进 `activity-atlas-labels.json`，重建后并进同一个组合包。用 `Scan-ActivityAtlasText.py --atlas <文件名>` 量出每个 Sprite 里韩文的像素包围盒再写矩形。
 - 商店场景 `ui_scene_shopmainwindow.npk` 和 `ui_scene_shopmainwindow_uisublayer.npk` 的文本字段（购买、免费、通行证说明、会员、泰拉说明）写在 `tools/shop-scene-labels.json`，用 `Build-PrefabLabels.cjs <game> <out> - --shop` 构建。规则按整条字段和出现次数匹配，容量不够会直接报错；改完把输出 npk 一起放进合并用的场景目录。
 ## 当期活动页
