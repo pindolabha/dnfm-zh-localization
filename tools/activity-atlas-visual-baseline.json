@@ -1,0 +1,431 @@
+{
+  "format": "dnfm-atlas-visual-baseline-v1",
+  "sprites": {
+    "ui_atlas_contents_battlepass.npk": {
+      "GLBUI_AvatarPass_NormaliconTxt": {
+        "rendered": "14cb0a442219399d8a186d93a931772c6bedefdd4e9504697a419934ec41da76",
+        "source": "0fcdb6e40629f0ff078c05841c4b4391251018b49ab3eae5f9db02c6502671ce"
+      },
+      "GLBUI_AvatarPass_PremiumIconTxt": {
+        "rendered": "f92bef7dd3641ce9c67948f8a76a9b3df78eae23335bb588682548f80e1960d1",
+        "source": "59ef14006eb9edbb5f3630a76f5e563df10a731557a946c2ea8bb9c1e5af3ea0"
+      },
+      "GLBUI_AvatarPass_UltimateIconTxt": {
+        "rendered": "ec0a0bdf13bc9620ca3ab1ea8a1db018f9d69011d564031fb23fe53150137f8f",
+        "source": "064818c310e444c18592c3bf52c5e3b0ead558631ef9c8cc748e8e6c9f477ab2"
+      },
+      "GLBUI_BattlePass_Blade_NormaliconTxt": {
+        "rendered": "cc5bf5a16d534589ad901791710a17e9ec92037ab32e5e289e6af4979e415ddb",
+        "source": "ba4f704f11ae721e2ee14a35388dc7d0d057bc388881c7750f48be165c5a025b"
+      },
+      "GLBUI_BattlePass_Blade_PremiumIconTxt": {
+        "rendered": "08efe66a42a68a7a2a02e718993e6545cd42a20012cb1b95cd2210ea0ce750e7",
+        "source": "1c936a4814e70adf82fdac14b6f7453181aa0eb8ef91a9bd648e4c4db4247426"
+      },
+      "GLBUI_BattlePass_Blade_UltimateIconTxt": {
+        "rendered": "7067927e8f79b153e745c7791958d85d16d9e6ede0c7c9cf33f00098ecf73757",
+        "source": "475addb669eb9bb99b9a58b68a030437920409a4c2699a13eb507b736c6e2d7e"
+      },
+      "GLBUI_BattlePass_NormaliconTxt": {
+        "rendered": "a2ecb3b591e8f20d1ab0bc5e681bdb27e73f74fa7eee35631186be47e1f1406b",
+        "source": "352dd31f14ec754105cd371fda8c4faa4e7b5f38c3acef4304ce175485cb13b8"
+      },
+      "GLBUI_BattlePass_PremiumIconTxt": {
+        "rendered": "0ec80fe91f0c6dbed4b3635efa8c9ced9cb8c8f603fc5316d0537340bad4b8e4",
+        "source": "e75898c0ecbdb5e1fb60d0ccf70f4522754538ebdf2e17727e11652577e1b30e"
+      },
+      "GLBUI_BattlePass_UltimateIconTxt": {
+        "rendered": "affd12eb1e66741241dc3a0e18f836e970bc28bf6f1df07316a2f5a8622c90a8",
+        "source": "32fa6880aef30c9eeee80f2441e893fc012a6caa5f797a749b9c122dc1418c35"
+      }
+    },
+    "ui_atlas_contents_event.npk": {
+      "KMDFUI_MonthlyAttendance_SecondBtn01": {
+        "rendered": "3c36312e0dbb6b779407c20cec92acb3a2a13fee5e80ea757a1a92429823abc6",
+        "source": "dd18843cc311949e44f75a23b636989bc80c918f4f2f4807ba3695580b30c591"
+      },
+      "KMDFUI_MonthlyAttendance_SecondBtn02": {
+        "rendered": "95d54a5feb7ce58d170e7a3e5b5543c2c91f034d6a0bb23c7062db90441705eb",
+        "source": "63e9a0c1004e1c22b87d6281d817fa0f9f2458bffa8b7b6356a8910169911329"
+      },
+      "KMDFUI_MonthlyAttendance_SecondBtn03": {
+        "rendered": "3db591330b77a88072ebfb77de1d583024fb878b001fb92561d98ac1eb2c7a51",
+        "source": "343a29bc0d3b6e33d538732524dfb3c9c552bb9ec18b5b26ef392ad3c9f91d97"
+      },
+      "KMDFUI_MonthlyAttendance_SecondBtn04": {
+        "rendered": "fd3203d8ca32d5e2a083e8af47fc6248e7108cc8c608c4945fbc8e8da03d954e",
+        "source": "dc52eb1bd99c53d353e88d3e5e357698452b61c662e60064c3ea827af9a14960"
+      },
+      "KMDFUI_MonthlyAttendance_SecondBtn05": {
+        "rendered": "b8f81aed6e293c234a6b6c7ad40ad4d4af28c805c8aedd587a91016b6e3dc66a",
+        "source": "09c9166f7c37701e743d8bdd4deab59da1347b2b4e48b190574239ec3afb7535"
+      },
+      "KMDFUI_MonthlyAttendance_SecondBtn06": {
+        "rendered": "a1496c3a94e7be4fcc0885b48f4a179571d213128e2ea0c815776f5e4bff79f8",
+        "source": "d4327bd68761c15da9150f27053773d6f3a84eac6dd052fbfd7596e013a08bea"
+      },
+      "KMDFUI_MonthlyAttendance_TeraTip01": {
+        "rendered": "cfad4b58c1b744d13b0c2ace8d6c2eb66635c0f7425188b5af66e75fd306dbc3",
+        "source": "b3d0054a376dd6cdbe5576229165d5ba7855b3bc4fc34993f21285d16f62c38b"
+      },
+      "KMDFUI_MonthlyAttendance_TeraTip02": {
+        "rendered": "969633ae4428972ed6d30af4377e243edf3b105e3a1396afdbff4b6a4bcccfd8",
+        "source": "52bb98e78939ca0b120bbc8548bae60c82d620e827000ada86260d375023fdc6"
+      },
+      "KMDFUI_MonthlyAttendance_TeraTip03": {
+        "rendered": "73eefcd7d9916fb79fdb78094c2eb5acf9db1ff940f4bf299a18c4b2188c7022",
+        "source": "88412161dfa9a3d008ba50fd82682b3aff90c7a44a4b52a6e187640dde02be77"
+      }
+    },
+    "ui_atlas_contents_event_bungeoppangevent.npk": {
+      "KMDFUI_BungeoPPangEvent_BtnInfo2": {
+        "rendered": "cefdc55f8ced2bbfb9a9e7e46284fc7c5e0fba444749fe864095b67b2c4adb09",
+        "source": "fd35418c225c33e02ae3c0788dc3225f6ab50f1a95180de9665ca22fb6ee339c"
+      },
+      "KMDFUI_BungeoPPangEvent_BtnMake": {
+        "rendered": "8a73d2d54a6601e65d05f56cf1e6db0fd659d818865731420589d77d46af24a2",
+        "source": "bede849dde19412cac8635c434ac9bc709d0c58d3be71c4f16462195ce42fd97"
+      },
+      "KMDFUI_BungeoPPangEvent_BubbleTxt": {
+        "rendered": "7a60decf3076d35caa4f4cee65ec45eec44471c2bac4caf712b1bb6d915fa3ac",
+        "source": "de7449caac151a5d8d27433193c61dd84c37426e45425387504f7c18cb8686f5"
+      },
+      "KMDFUI_BungeoPPangEvent_Bung01Txt": {
+        "rendered": "fd62c228d530ccfebd7ababd4e612b9b845e8581f9a020e47fafb18f2a5b3dd4",
+        "source": "2a0166058ecfe87927625a825f7f7196d85d507b45804fab3c3fa8441ba83971"
+      },
+      "KMDFUI_BungeoPPangEvent_Bung02Txt": {
+        "rendered": "247c4495b5a109f04adb987b6ae547b25b532751a699def9026be8e1adcfa1fb",
+        "source": "acfd42f6de9f5567a35939e9cba5e8569a6a68811f88fdeae998ec5b73612841"
+      },
+      "KMDFUI_BungeoPPangEvent_Bung03Txt": {
+        "rendered": "466bb5fa5cac3673b9d8827af4ad88b4dc820483ea2c400da0cce808d8ece298",
+        "source": "ffa97cb2d2f05919a94cc662b176159d8c4e5a829d76eb4fef7b3562a16457b6"
+      },
+      "KMDFUI_BungeoPPangEvent_Bung04Txt": {
+        "rendered": "d8106b39caf5858c5fafadac659f46948bc075df6e489719cd29f208e6c019bd",
+        "source": "14750ec73bc8bd028146a679efb14650ccff19336f63c342f75e841e4319e5d1"
+      },
+      "KMDFUI_BungeoPPangEvent_MissionComplete": {
+        "rendered": "401a02e70428523739fc6355138503ed45fda74926049fe429f1401b724ff060",
+        "source": "afd20a0fb8bdce4b0e6f4752034d141e09636c9fa32942086b546098deb0d221"
+      },
+      "KMDFUI_BungeoPPangEvent_MissionRewards": {
+        "rendered": "8e07b87422e9960de4a06dfc7e5f18d0d36e73aaec53c9dab923a4c4d58a7907",
+        "source": "94a40f4c35da18d449f965cfa2b9867eed108b94a65eddd5e6eb0ccba0376b33"
+      },
+      "KMDFUI_BungeoPPangEvent_MissionTxt": {
+        "rendered": "5299ad34ebb9768d603087a36293a49d4deb6472b14fd04b11250dd800d98014",
+        "source": "5a5b1cf24c58c558d98980b01de2934fdc29f37c9eec13808a160c8ddedcd5de"
+      },
+      "KMDFUI_BungeoPPangEvent_TabLock": {
+        "rendered": "eb1e43bce8bba903d089162f70cbf921f2d6fa51a38ed1559f2b6f18193fd9a9",
+        "source": "6f358236067361f1a2936b24e0e66781efc93d1406cac8cfe736da1d86169ac6"
+      },
+      "KMDFUI_BungeoPPangEvent_TabOpen": {
+        "rendered": "962750cd2efc1fd6aa9c03f9f58c9756eef236cbd8b89cd7e22a6e05e6954571",
+        "source": "74496a2719880b8b352ec7b033e87897cdac66221dc35ed1064e9becfbea5ea6"
+      }
+    },
+    "ui_atlas_contents_event_distortedbondevent.npk": {
+      "KMDFUI_DistortedBondEvent_Btn_EventInfo": {
+        "rendered": "de0d76f93ac0c017fc639198e83c9c29c5937d3f8c3f9d77575b4fdd02957d43",
+        "source": "322ef13c2856ce46f54622e5883a44a2b603fae044920edfafef70be64bb581e"
+      },
+      "KMDFUI_DistortedBondEvent_MissionBG": {
+        "rendered": "f7f3a8b69840f0ce802c6c16c9219d650f33cbb4fd56f1f14339ca5a4453d883",
+        "source": "146102ce582755c4dbaf9c4d6f30afd4b6e566d0613acbd36c6ab7f29fac8b6b"
+      },
+      "KMDFUI_DistortedBondEvent_Mission_Btn01": {
+        "rendered": "c8b4e77ab3f2b1179d357a9b138c255d55781dfa0faae14f6d8e0b248c24aff5",
+        "source": "5ba5859e16272b9bcae2e40a9cfbef3e99e56bc99bd69e7c0099aad8c9225c39"
+      },
+      "KMDFUI_DistortedBondEvent_Mission_Btn02": {
+        "rendered": "54b34b63b3f9c90eee8eacff4a84712df54eb35884494271289b30fa067c0df4",
+        "source": "fc61b528ec5b0392bf7a0fea5e4eca327a3e58d6790d74a5a0b0616f39bc0423"
+      },
+      "KMDFUI_DistortedBondEvent_Mission_Btn03": {
+        "rendered": "5083c4f3b7edd3c47688cc1ec66bd95ae6fe3b23a3e8c9be1cdd083b42d3d445",
+        "source": "7a626039f1d5ca9fbc9ebffe65be46875388aee8beab047d30ced84c88ad4e2d"
+      },
+      "KMDFUI_DistortedBondEvent_Slot_Btn01": {
+        "rendered": "0c7ee967080005a88e7a56939b2e0fb0115fdbdd1edeac095b9ea075fa53d65e",
+        "source": "5b841cddb8e712f268a5b72ef4dc451f9a1463cc1c40b17d43166266901e1546"
+      },
+      "KMDFUI_DistortedBondEvent_Slot_Btn02": {
+        "rendered": "256cb0cd3c55a1f2d557b603a80c7f1fcb10ca75637b332db8e6827e4a9ebd21",
+        "source": "febebdeeb09a02f22b3e7a59ae9d0d298d869e02eb2ff98703bd3ce8184fe11f"
+      },
+      "KMDFUI_DistortedBondEvent_Slot_TextMark01": {
+        "rendered": "4ddc6440af27f28eb17e1e5b301acbf0a2cf59bad61e4e1b9cb6213a061c4b99",
+        "source": "446063c9a28568e9d33531c42426353ca8a1af9ccc669a3b6551293d1bc8849b"
+      },
+      "KMDFUI_DistortedBondEvent_Slot_TextMark02": {
+        "rendered": "f903c49e9359d10a45caa83dfb9ab6b2f9d856c415781d1b9194b918e27cde26",
+        "source": "0d29ec1d2b4852bceacdcb91973e538cad907148e044bba3a905ea23e1664588"
+      },
+      "KMDFUI_DistortedBondEvent_Slot_TextMark03": {
+        "rendered": "e3f35325448dcc7cd29f3a8232f4ec2685add20427a96305b3b55f141760a8e4",
+        "source": "afe747760ae9c0391a3606a954f53bdc34ffbdb85f06d71b77e1944fc43b0b2d"
+      },
+      "KMDFUI_DistortedBondEvent_SpeechBubble": {
+        "rendered": "c09ea83f7062b9f29cd17b52272a3472e2f57f64186c12459570ef5f5986e7e8",
+        "source": "836dfc57ebd061783abf60323b0de4d0351ee911a0b74e3f1f94310c66f9d648"
+      },
+      "KMDFUI_DistortedBondEvent_Weekly01": {
+        "rendered": "d0ee8d161814a10f6b3b8f0beec916534b0e531dd5ebea823eb74d4cd8180bf1",
+        "source": "9a58b61955c2845aaabfea026512d1d491dd480c2969921882d0068ccc98c803"
+      },
+      "KMDFUI_DistortedBondEvent_Weekly02": {
+        "rendered": "4d890247574e1bc0a1027ef01498db1553cfd0edd4b2370f5219d997e86446dd",
+        "source": "07847db02368295aa8cf1a0bbe1290effdbfad59c044cb3a38eb11c7031a011d"
+      },
+      "KMDFUI_DistortedBondEvent_Weekly03": {
+        "rendered": "105fc729eeaa072086dd7eac1e4db7784e55439f1be9ce6e8b639f1b7f418585",
+        "source": "269920c7b4349a1b46e755ecf0ede30d10be48d81a48e39bd91f9fbbdf5544d9"
+      }
+    },
+    "ui_atlas_contents_event_distortedbondrewardevent.npk": {
+      "KMDFUI_DistortedBondRewardEvent_BG": {
+        "rendered": "48e2ad4687ac34af8d210445c494b599e02abebe70e170592221c40fbbb7afb1",
+        "source": "ef1233b59be29e16fae12cd45fa7d654f13efd4cd24bd9ac49e9904651469040"
+      },
+      "KMDFUI_DistortedBondRewardEvent_Btn": {
+        "rendered": "307d64070155700f2c5d44be0977842a137f3b05b414c6283d38784493c0ac07",
+        "source": "327fd107e7b30376b9d46dabf3449cc4bf3ce020de5ca5502ba7c0bf8b0554ba"
+      }
+    },
+    "ui_atlas_contents_event_inuyasha7daysattendanceevent.npk": {
+      "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Complete": {
+        "rendered": "cfce688aca15373efd5f3d7d523affc3f03edc14c6993f575faec6dccd7b5e10",
+        "source": "2c4284987e4cc23fe060ae53a1da09239ba412b9b7001f99969aa00e6e065c6a"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Notyet": {
+        "rendered": "d5ec07128fe4624a099fc2749cc188918729a923183fb51ac952efc117fe2b38",
+        "source": "718789c770ad6e2d7b56f636cc5e1fbffe9e42a7a8aa38148d71028fad8a70dc"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Recieve": {
+        "rendered": "29050054347bdc57d3156fb5273bd7e260542d48e6323468a42c0036679eda08",
+        "source": "bff85b78f59aed9a92b45cabdeb1ff4c65deaa4148e566b147f720571e5a45f7"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_01": {
+        "rendered": "06b870ee02017e3662df707715df676becba7f3f650a6e4f1a7b9b6211a7e4da",
+        "source": "4475e9bf1e79987d7b3eacc61a160f637d9b9a06cc4fd6da6e1771edcfcc48e6"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_02": {
+        "rendered": "93de8ea8336aa20c63af58f7bd7b30e5c4ab296d17e931e5633d9246274aff86",
+        "source": "0eb88ff5dffee612bc77e83d80c23c57961bfd5ef7e236ca9ee30b40c56760ff"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_03": {
+        "rendered": "f2b65ac36f0e8048dbe6f6829cb8f2c74d6b5add26fe53648ac288adf32d7f0a",
+        "source": "b3210de12383a365ebae9695dd02948b9c169eb14a4f1b61cc968d9e9e2e8849"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_04": {
+        "rendered": "c797109a2b7e19df767aee73c036c87bc04225f769fb571a79b3c5a3d1e19020",
+        "source": "da5f1b418a724730effdb8a07c46bb6b820e30446f95b8bf69bd65fd485c6ec8"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_05": {
+        "rendered": "d5d023bec9f6a435c3e862ef7fe7e6ec6014dd22a264ae1af58db7f467ed6e7e",
+        "source": "22a3ab4d8875cd68aab8c0a59c649f02cc2b26b89d0b4df4583ed31e436a45bc"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_06": {
+        "rendered": "11225074513de57ee0ed23503f27933d229622ec0749582bb68c31c0811158c2",
+        "source": "5e033d03ad6a17b34be8f696f8f9fb6c079ae1e191c5d6a0b4ade34f2f3242bc"
+      },
+      "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_07": {
+        "rendered": "5c8665767ecd8e1ed0e07c289821b83c015c1d853fa490f45edd2b31e2ada95e",
+        "source": "c499ba67bd443f22d342c13d34d708a1bc4dd44adad488b9456b40b576d583d7"
+      }
+    },
+    "ui_atlas_contents_event_inuyashafatigueuseevent.npk": {
+      "KMDFUI_InuyashaFatigueUseEvent_BG": {
+        "rendered": "eee293d9b683a228f24361881ab90bdcf54f6eb3fd39940618ab84cbff7d8bf7",
+        "source": "a59d615064814578ff698cc2bf33edbd5298fd9b0682d00b0e56e4d136842d87"
+      },
+      "KMDFUI_InuyashaFatigueUseEvent_Btn00": {
+        "rendered": "3c0ed6da10227f702c68a1e9fcdab75feb973c00269428a06c3d2b49eff5c843",
+        "source": "6fb45cc1adf16c19aba257f87f454df21d0adf1367227bf0645709dc9e3d6356"
+      },
+      "KMDFUI_InuyashaFatigueUseEvent_Btn01": {
+        "rendered": "d95a3398689141dc33297ee48da212543f0ded958422dace1a7204adb76dc5ae",
+        "source": "4edac7c9376be825e0f32a0301094a60b690c9c00f464c0704aa90a48d9e5567"
+      },
+      "KMDFUI_InuyashaFatigueUseEvent_Btn02": {
+        "rendered": "65b0a6edd3ff3ef4ba20be77aa558652588bfa89a367e0e752e15a1cedee0f49",
+        "source": "9dbf8637530bd64ed60c7d46294db5eab4552727a39ed4b6f47c1a43c9000f66"
+      }
+    },
+    "ui_atlas_contents_event_mileageshopevent.npk": {
+      "KMDFUI_Mileageshop_BG": {
+        "rendered": "323283d7f704301b52e58357a7616e1c51b87d2f22f65acda248965dd3fc47ab",
+        "source": "bcaeca78c8efe8b50bfd982480f8364e557113524450fbab209d968adf9c3286"
+      },
+      "KMDFUI_Mileageshop_Btn": {
+        "rendered": "d5e4ed759545b0f649000a2a95e9cac755841173bae29489fb336291df71b792",
+        "source": "0fe7b15825a9234970861792ff54c238b669e7ec0d81197c1f436da5fa2b3157"
+      }
+    },
+    "ui_atlas_contents_event_unionofclashevent.npk": {
+      "KMDFUI_UnionOfClashEvent_Btn01": {
+        "rendered": "c3e17af3a83308efa45e05cfd2d41eb73176769cf52254476f459dae332c1764",
+        "source": "c88a7094164ee7df736b0029620e50dadde378037f4d519f84237a292f3c23df"
+      },
+      "KMDFUI_UnionOfClashEvent_Btn02": {
+        "rendered": "14bcf09071f879729011e7559e1ce84a219652a63c582b09b1f865dd17c12b84",
+        "source": "a04aae7d43870ce2c4ef89b10c5e76a382f069676b8ea9c9987f6c1f9680736c"
+      },
+      "KMDFUI_UnionOfClashEvent_Btn03": {
+        "rendered": "d9a41211019f6ff91df17141bd344b2061a429cca6019bb7cebb150bb4f8bcd9",
+        "source": "e3e48debe6cc615882e2e6e2d2bec49b838bb21ce21246f31132e407cac59e59"
+      },
+      "KMDFUI_UnionOfClashEvent_Btn04": {
+        "rendered": "6e7ffa43949db3b701228acbe15f36b7eb5b1cceee820a8c7c2dfb84bbc24a6a",
+        "source": "4eab8dc6583b0830808e70404f9f5ef7016bdc1de105b1a03a600f11d92292d8"
+      },
+      "KMDFUI_UnionOfClashEvent_SpeechBubble": {
+        "rendered": "baba46a4182359fccf86fe7e3a05026eb89d715a7c57e003d60c0621b3ae230a",
+        "source": "4c08b6bd1ebac9d56e114cb78539a6a9ac53945e0bce3a495afad5fc19a762b6"
+      }
+    },
+    "ui_atlas_contents_pass_arad.npk": {
+      "KMDFUI_Pass_Arad_Btn_AllReceive": {
+        "rendered": "61911bc7a34b2f8b8729ff89d6defea3db82bd3f0b0f2cd9e8fa621d691937ca",
+        "source": "9f437788b166446ce86c2bf711b2496e7dd5b16574280285e32d3b8e6b6310b2"
+      },
+      "KMDFUI_Pass_Arad_ListRewardTitle01": {
+        "rendered": "05cce9fb573e681af3f8814cbc73494ba524bb74144a542acb793bb8b4cd260b",
+        "source": "880f140284e98b8b521e6c666b6817e0ddd9605fd4dc240987a1c32c50aabaa8"
+      },
+      "KMDFUI_Pass_Arad_ListRewardTitle02": {
+        "rendered": "5ef1a7042b7ae118aa2e5d412b2a6e745201f5ad0cee8b4194cd42af81514073",
+        "source": "9aa4c5cab40659b85f9d7ad281248da83e611991b1bebb90427dc3b6092ace3a"
+      },
+      "KMDFUI_Pass_Arad_ListRewardTitle03": {
+        "rendered": "dba821c86639db8e76acda7d1dc9f5e747d290e1242ef8e07987f4654493935f",
+        "source": "02fc564e95420c0a2610744e019b459e74b6839640aa11fdc2061a0464961de3"
+      },
+      "KMDFUI_Pass_Arad_RewardBg": {
+        "rendered": "1b50bdce4221f8ae7c99b63e4df30f24f4bb695bc355a43631dce7864ac5de32",
+        "source": "5d9ae7d2484ea3471f3827c10186b303a616785eb75dbbd1d7eb54ba028fdcb3"
+      }
+    },
+    "ui_atlas_contents_pkginuyashavendingmachine.npk": {
+      "KMDFUI_PKGInuyasha_VendingMachine_Btn_Refill": {
+        "rendered": "1cda38d59ca60352e4508e80b4d08f69e83a0fa164ea9268bb6533540f8657e0",
+        "source": "63602a9fcbf971fea7ceea539a4f51f7c46d5f2811b714d2619b52a40931ce85"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_Get": {
+        "rendered": "a0a6bd71fbf8558a0afa61b8a25e515dd46afdc326bf5fbac385d9fd06027ea9",
+        "source": "096ff1b3a24cb744fa6688c819ca807eb1ccbb234928c745920e90788e297208"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_List_Title01": {
+        "rendered": "568ed9d76dc038e35f53a861d980dfbada31314d79cf01f9b295e32273c8b1c4",
+        "source": "fcfca2e88f3f75c9624710747b6e17ad3c3e84a39b4403fc8bb3ee128449ac71"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_List_Title02": {
+        "rendered": "7a83455e693da24d87777dd321189a9c22b98e1e194399d8fcdb27ef003cadc4",
+        "source": "691c9e52cc1c8033fddacb68329aac1730c54d6ac34d4da109d3a926234c14a6"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_Txt01": {
+        "rendered": "d95fcf8161457c9a4c671cfc04520733474eb599d38023e829c105a4135fe31a",
+        "source": "440c9ed64010645be92d2c73bf6266d42c0b6531da1b5ad98e1ae218bbb0f815"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_Txt02": {
+        "rendered": "2f327ebc5410c9f40065ca00304279454a446f6b5c77c91f16519d9612a5b4b4",
+        "source": "a8c4f581b1b723040339aa2ebfdbd1942a1e0e34ad6c31bffc75bf0be170a6f0"
+      },
+      "KMDFUI_PKGInuyasha_VendingMachine_Txt03": {
+        "rendered": "5854cd4e33f489fc38d026146544033102a33b6394ecb2563384e43110263753",
+        "source": "370d4a7678e41921a876c6937556de97c35725e4b8bb0c1e41c217c57b577c94"
+      }
+    },
+    "ui_atlas_contents_ropeminigame.npk": {
+      "KMDFUI_RopeMiniGame_BtnRetry": {
+        "rendered": "6658c03453cc30fe37f530a9ce2be1ade0c375d10b799f3a9c6d5f2a6acd3a3b",
+        "source": "04846e36a83bf1928a996b55e1672e2675795db862aacd3feb4698dfa8755eff"
+      },
+      "KMDFUI_RopeMiniGame_BtnRewardAll": {
+        "rendered": "a061180ae988d85ce8b56aefe75629fb5d8439c7dc7749571bfa852ffa4dd3f1",
+        "source": "cf34ddf96626823191fe444fb4595e4ae5d155330a421bc0d32a81c424660399"
+      },
+      "KMDFUI_RopeMiniGame_BtnStart": {
+        "rendered": "c82bbe722c1d1ca5de80ada57ad0b9709ece8635f638c5135f7a6c99e73a7135",
+        "source": "daccc6dadeeea6f40ac7738ce26dbc1eb7d2c330a159960695b6f40d6126cbd4"
+      },
+      "KMDFUI_RopeMiniGame_Complete": {
+        "rendered": "61ea339f1043043f55622a8144a081cf44ec22fdccd2c795aeb69afcf7f240d2",
+        "source": "045c9f7708cfe52be1c410beeb436bd73dd88d1361c8e53c2360ca9d7a7efd05"
+      },
+      "KMDFUI_RopeMiniGame_GameEnd": {
+        "rendered": "c7e7223786274fd86ae76e200dd2843a71edbe819a8723487504edaf156f709a",
+        "source": "15cd606783d6bf37f8e6264b4276a08140a69ae38cb11eadde7149b40968453c"
+      },
+      "KMDFUI_RopeMiniGame_GameStart": {
+        "rendered": "ce88dfad714e192612af34e52cee812be55614362e7762e862a9733ca594bc6c",
+        "source": "5d335250b7c279ea5404f2ca791e02c902173ab7586ee1503d7fdbca04e58a3a"
+      },
+      "KMDFUI_RopeMiniGame_GuideTitle": {
+        "rendered": "e762ec0a7f81a490ec139ac06fabb1126338085eac31a71e792fd0bd344141aa",
+        "source": "91dc873a1ad9121a327d352e4c9202bf66068c5706b2bde38b005e4774ec229c"
+      },
+      "KMDFUI_RopeMiniGame_Imgfont01": {
+        "rendered": "d97021dfae5c55716b45345ad145e31f6e826f72d99f8d5d457183ed395298ef",
+        "source": "6c3464243e4d911c8d5c28abfbefed509aaa49e0ad29adeb54b3d2def93e69fe"
+      },
+      "KMDFUI_RopeMiniGame_Imgfont02": {
+        "rendered": "4ee4873a129debfed32cd4c1f08c5e93f61e91ab1825feb96a5693b4124bb4e5",
+        "source": "d0e96346d740b980f28ee8d8f947757ead95393d3dd5128a72aba63012f4d183"
+      },
+      "KMDFUI_RopeMiniGame_Imgfont03": {
+        "rendered": "6c8b584c652ab428ce39617a0e5c7c99bd2ba2e20f4f2fe335cd9921ea759df6",
+        "source": "8591bf9761243715906d5dcc80038e3515d5f91d308961cc063d28abddd77e86"
+      },
+      "KMDFUI_RopeMiniGame_Ongoing": {
+        "rendered": "b895a44fe266807f8b5e37a225419313878e3ed16de8d711adf5fdd81dbb6c04",
+        "source": "ad5fb1f43bf7c6a4f25bd3de1b8dcc20ec7e8f79cfd8ac8b51b890533f97a51d"
+      }
+    },
+    "ui_atlas_contents_shop_kannamembership.npk": {
+      "KMDFUI_KannaMembership_SlotBG": {
+        "rendered": "f55042cfe7b28d0bbbc62b8243e98337349f277ae0b112d4db8c90867ae53c06",
+        "source": "ac04866eec4294e66c8cc387b7f9476eda96c241cebd28ca04bd997eae8fb045"
+      }
+    },
+    "ui_atlas_contents_shoparadpass.npk": {
+      "KMDFUI_AradPass_BtnAradpass": {
+        "rendered": "0e342b4de1691f8ff36e5d99c4c73933051d1ec7f7e89b27a2d9a2b39f49da31",
+        "source": "da74f6dd82dc5e89dc9b5659f947920718ce03e61bc059d4ab8ead4ac44f963d"
+      },
+      "KMDFUI_AradPass_Pass01": {
+        "rendered": "b61f8827ffbe792e49def117170ec9035901e7f8bb65f354f852ec2e6e11322f",
+        "source": "7a74b41efb86d4dbbc7e4f0bb29b88b511cab5b4cdca91c07f8ef8a7ba0c7354"
+      },
+      "KMDFUI_AradPass_Pass02": {
+        "rendered": "215f01183d7f6e59e9a98dfe37aa99520621dbddaa15278e73cff100e8f2fe0a",
+        "source": "bac25723783f9ebae315a0fcdf982efaed348969d70be59fb70dd70c7ba53045"
+      }
+    },
+    "ui_atlas_contents_shopavatarpkg_pkginuyasha.npk": {
+      "KMDFUI_PKGInuyasha_PromotionBtn": {
+        "rendered": "24793ef42c3cbe08a78a8c158bf4d8d0c810019fa1f2b7b3cd23df4b03d3d880",
+        "source": "24cf569071db0f9961b8b8ffd1647bd898497b21a1607fc24a0148ef1dc8475d"
+      }
+    },
+    "ui_atlas_contents_shoppkgterashuffle.npk": {
+      "KMDFUI_PKGTeraShuffle_PkgBG01": {
+        "rendered": "c56bf4587e974d5166fcbdcf4204f2d0476e3130b264fcb930e82d405575f112",
+        "source": "0b12d2fa930e41ffe20b9edc46604b3525f6c011bc94bb0f4ac2eaec1d1f25e8"
+      },
+      "KMDFUI_PKGTeraShuffle_PkgBG02": {
+        "rendered": "627aefe6c8bd598d158b78a172ed92ce38fd90f7bacd8f5376f2a5327e8c7346",
+        "source": "cc60cc7314edc689491e8f96f96ebf501782017ce8057e1ebd4c7a1e2969ee98"
+      }
+    },
+    "ui_atlas_contents_temporaryevent.npk": {
+      "KMDFUI_NewChangejobBuff_MainTagActive": {
+        "rendered": "c0dbc628b6d6b198a69231bbf4e2523f4ea43395f49df704885d49e6aac1c2bf",
+        "source": "57adf51c2dca93bbbbfc3456ffab85bb4f1eddb5754c2f0c8f4895d5a481a67b"
+      }
+    }
+  }
+}

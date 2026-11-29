@@ -1,5 +1,6 @@
 """Compare original and rebuilt sprites, with a separate list for artwork review."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,6 +19,14 @@ def load_sprites(bundle):
                 raise ValueError(f"Duplicate sprite: {sprite.m_Name}")
             sprites[sprite.m_Name] = sprite.image.convert("RGBA")
     return sprites
+
+
+def visual_hash(image):
+    digest = hashlib.sha256(f"{image.width}x{image.height}".encode("ascii"))
+    for color in ("black", "white"):
+        base = Image.new("RGBA", image.size, color)
+        digest.update(Image.alpha_composite(base, image).convert("RGB").tobytes())
+    return digest.hexdigest()
 
 
 def visible_difference(before, after):
@@ -45,6 +54,8 @@ def compare(before, after, rules):
     for rule in rules:
         area = edit_area(before, rule)
         if rule[2] == "preserve":
+            if changed.crop(area).getbbox():
+                record["issues"].append("preserved_art_changed")
             continue
         if not changed.crop(area).getbbox():
             record["issues"].append("empty")
@@ -81,11 +92,19 @@ def main():
     parser.add_argument("built_root", type=Path)
     parser.add_argument("rules", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--visual-baseline", type=Path)
     args = parser.parse_args()
+    baseline = {}
+    if args.visual_baseline:
+        data = json.loads(args.visual_baseline.read_text(encoding="utf-8-sig"))
+        if data.get("format") != "dnfm-atlas-visual-baseline-v1":
+            raise ValueError("Unsupported visual baseline")
+        baseline = data["sprites"]
     rules = json.loads(args.rules.read_text(encoding="utf-8-sig"))
     pair = args.output / "pair"
     pair.mkdir(parents=True)
     reports = []
+    observed = {}
 
     for atlas, (prefix, entries) in rules.items():
         original_path = args.original_root / "DNFM_Data/StreamingAssets/bundles" / atlas
@@ -103,6 +122,12 @@ def main():
             if name in original and name in built:
                 before, after = original[name], built[name]
                 record.update(compare(before, after, group))
+                if any(rule[2] != "preserve" for rule in group) and not record["issues"]:
+                    actual = {"source": visual_hash(before), "rendered": visual_hash(after)}
+                    observed.setdefault(atlas, {})[name] = actual
+                    record["visual_status"] = (
+                        "baseline_match" if actual == baseline.get(atlas, {}).get(name) else "approval_required"
+                    )
                 save_pair(before, after, pair / f"{name}.png")
             else:
                 record["issues"] = ["missing_sprite"]
@@ -111,6 +136,13 @@ def main():
     (args.output / "atlas-text-review.json").write_text(
         json.dumps(reports, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    (args.output / "visual-baseline-candidate.json").write_text(
+        json.dumps({"format": "dnfm-atlas-visual-baseline-v1", "sprites": observed}, indent=2,
+                   sort_keys=True) + "\n", encoding="utf-8"
+    )
+    pending = [row for row in reports if row.get("visual_status") == "approval_required"]
+    for row in pending:
+        print(f"REVIEW {row['atlas']} {row['sprite']}")
     failures = [row for row in reports if row["issues"]]
     for row in failures:
         print(f"FAIL {row['atlas']} {row.get('sprite', '')}: {', '.join(row['issues'])}")

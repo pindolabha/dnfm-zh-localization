@@ -67,3 +67,9 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 `preserve` 保留原图并记录待翻译标题。它用于与插画、装饰、描边或商标合成的艺术字。普通文字图继续用局部规则构建。艺术字有可用中文源图时优先导入匹配版本的字图。需要重绘时先分离字层或恢复字底，逐张对比原图和重绘的轮廓、阴影、渐变、视觉尺寸和页面位置。
 
 运行 `tools/Update-LocalizationPack.ps1 -ReviewOnly` 生成候选 ZIP 和 `review/pair` 对照图。检查原尺寸、实际 UI 缩放和进游戏后的周围元素。程序检查资源缺失、越界、尺寸与颜色变化，对照图用于判断观感。标题样式没通过视觉验收时继续使用 `preserve`。
+
+### 发布前锁定画面
+
+`tools/activity-atlas-visual-baseline.json` 记录当前包的可见像素指纹，包括原图和从构建后的 NPK 读回的画面。现有基线来自已发布包。保留区内发生可见变化会直接报错。活动图新增或可见像素变化时，常规构建停止发布，默认 Apply 包保持原样。
+
+`-ReviewOnly` 继续生成候选包和并排图。`atlas-text-review.json` 标出 `approval_required`，`visual-baseline-candidate.json` 提供当前原图与重绘指纹。按原尺寸和实机缩放对比，只把复核通过的对应项写入基线。需要保留原图时，修改该条规则为 `preserve` 后再跑检查。像素指纹用于锁定复核结果，标题观感仍由对照图判断。

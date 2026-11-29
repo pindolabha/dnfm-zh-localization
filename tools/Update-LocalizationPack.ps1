@@ -27,6 +27,7 @@ Write-Host "Build artifacts: $pipeline"
 $buildRoot = Join-Path $pipeline 'build-root'
 $atlasOut = Join-Path $pipeline 'atlas'
 $reviewOut = Join-Path $pipeline 'review'
+$visualBaseline = Join-Path $PSScriptRoot 'activity-atlas-visual-baseline.json'
 $packPath = Join-Path $project 'output\windows-localization-ui-labels.zip'
 
 New-Item -ItemType Directory -Path (Join-Path $buildRoot 'DNFM_Data\StreamingAssets\bundles') -Force | Out-Null
@@ -48,10 +49,14 @@ uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow --with etcpak python (
 if ($LASTEXITCODE -ne 0) { throw 'Atlas build failed.' }
 Write-Host '[2/6] atlas build ok'
 
-uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut --visual-baseline $visualBaseline
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
-Write-Host ("[3/6] technical review ok ({0} sprites); see the side-by-side previews" -f $report.Count)
+$pending = @($report | Where-Object visual_status -eq 'approval_required')
+Write-Host ("[3/6] technical review ok ({0} sprites), {1} changed outputs pending visual review" -f $report.Count, $pending.Count)
+if ($pending.Count -gt 0 -and -not $ReviewOnly) {
+    throw "Visual review required before publishing. See $reviewOut"
+}
 
 $catalogHash = (Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash
 $catalog = @(Get-Content -Raw -LiteralPath $catalogPath | ConvertFrom-Json)
