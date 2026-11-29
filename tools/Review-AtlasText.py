@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import UnityPy
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 from atlas_geometry import clamped_area, glyph_bbox
 
@@ -72,6 +72,9 @@ def main():
             continue
         original = load_sprites(original_path)
         built = load_sprites(built_path)
+        counts = {}
+        for item in entries:
+            counts[item[0]] = counts.get(item[0], 0) + 1
         for rule in entries:
             sprite_name = prefix + rule[0]
             if sprite_name not in original or sprite_name not in built:
@@ -129,6 +132,17 @@ def main():
                     if text_height > (ey1 - ey0) or text_height < (ey1 - ey0) * 0.25:
                         record["flag"] = "size"
                 record.update({"area": list(effective), "after_ink": after_ink})
+                if style == "bubble":
+                    bx0, by0, bx1, by1 = x0, y0, x1, y1
+                else:
+                    bx0, by0, bx1, by1 = ex0, ey0, ex1, ey1
+                outside = Image.new("L", before.size, 255)
+                ImageDraw.Draw(outside).rectangle((bx0 - 6, by0 - 6, bx1 + 5, by1 + 5), fill=0)
+                changed = ImageChops.difference(before, after)
+                changed = Image.composite(changed, Image.new("RGBA", before.size, (0, 0, 0, 0)), outside)
+                if counts.get(rule[0], 0) == 1 and changed.getbbox():
+                    record["art_changed_outside"] = True
+                    record["flag"] = "art_changed_outside"
                 if glyphs:
                     glyph_width = glyphs[2] - glyphs[0]
                     glyph_height = glyphs[3] - glyphs[1]
@@ -163,4 +177,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
 

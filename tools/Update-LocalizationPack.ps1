@@ -52,7 +52,7 @@ Write-Host '[2/6] atlas build ok'
 uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
-$failures = @($report | Where-Object { $_.flag -in @('overflow', 'empty', 'missing') })
+$failures = @($report | Where-Object { $_.flag -in @('overflow', 'empty', 'missing', 'art_changed_outside') })
 $warnings = @($report | Where-Object { $_.flag -in @('size', 'panel_covers_art') })
 if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Host ("FAIL {0}: {1}" -f $_.sprite, $_.flag) }
@@ -161,5 +161,6 @@ if ($Apply) {
         Write-Host 'Installed.'
     }
 }
+
 
 
