@@ -27,6 +27,8 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 先打开 [活动页汉化](../../docs/activity-pages.md) 找已验证的图集与页面映射。用差异报告和场景节点定位新活动。按普通文本、独立字图、背景内嵌字分流。活动日期、数量和奖励字段沿用当前版本。
 - 先重跑已有规则。Sprite 名和原像素哈希都吻合时可直接重建。需人工复核时用 `--review` 生成预览，再检查控件状态、画面余量和原文后更新对应规则。新活动的译文与位置写入规则文件，处理方法留在此 Skill。
 
+- 更新前记录原版图集像素基线。更新后把 UI 差异报告和像素基线传给 `tools/Scan-ActivityAtlasText.py`。本机韩文 OCR 会跳过像素和尺寸一致的图，产出韩文和坐标候选。优先复核命中及高优先级艺术字，再决定译文和区域。完整命令见 [活动页 OCR](../../docs/activity-pages.md#自动识别图里的韩文)。
+
 ## 发布与 Apply 同步
 
 - `tools/windows-localization-files.json` 是组合包唯一的安装资源清单。每项记录文件名、目标目录、构建来源、原版及补丁 SHA-256。打包、Apply、Check、Restore 都读取这份清单。

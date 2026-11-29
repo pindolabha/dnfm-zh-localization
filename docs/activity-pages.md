@@ -36,3 +36,21 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 3. 复核普通、禁用、进行中和已领取状态。检查动态日期、数量、奖励图标和点击区。在合成背景上检查中文是否遮挡角色、图标或剩下韩文边缘。单独记录共用图标、指南插图以及未覆盖页面；进游戏后的结果另记。
 
 本次已校验离线输出。九份包的实际游戏渲染尚待测试。奖励图标上共用的「冒险团」斜标及未出现在截图中的弹窗需另行定位。
+
+## 自动识别图里的韩文
+
+`Scan-ActivityAtlasText.py` 使用 Windows 本地韩文 OCR。Python 继续使用构建图集所需的 UnityPy 和 Pillow。Windows 需启用韩文「光学字符识别」语言功能。OCR 在本机运行，按新增或改变的图片输出原文候选、坐标和预览。
+
+~~~powershell
+# 原版初次建基线，只记录像素哈希
+node ./tools/Inventory-UiResources.cjs snapshot D:/DNFM output/ui-before-update.json
+python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-before-update --inventory output/ui-before-update.json --snapshot
+
+# 更新后对比原版资源并识别变化的图片
+node ./tools/Inventory-UiResources.cjs compare D:/DNFM output/ui-before-update.json output/ui-after-update.json
+python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --inventory output/ui-after-update.json --baseline output/activity-before-update/sprite-baseline.json
+~~~
+
+可以用 `--atlas <文件名.npk>` 追加需要检查的资源。省略 `--inventory` 和 `--atlas` 时使用本期规则覆盖的八份图集。Windows OCR 会读取 Sprite 裁片，若资源没有 Sprite 则尝试读取独立 Texture2D。像素和尺寸一致的资源会跳过识别。
+
+`activity-ocr.json` 中 `korean` 表示 OCR 发现了韩文字形候选。`box` 是相对于原图左上角的像素坐标，顺序为左、上、右、下。先复核这些命中，再看 `reviewPriority` 为 true 的疑似按钮、标题、背景等。OCR 对艺术字、极小字和复杂背景可能漏判或误判。复核结束后保留新版 `sprite-baseline.json`，用作下一轮输入。确认需要翻译的位置后，再更新图集规则和共享安装清单。
