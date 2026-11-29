@@ -4,7 +4,7 @@ param(
     [string] $BackupRoot = '',
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\auto-localize.log'),
     [int] $PollMilliseconds = 250,
-    [int] $ApplyRetries = 4
+    [int] $ApplyRetries = 20
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,6 +107,12 @@ function Invoke-PackInstall([string] $Reason) {
 }
 
 function Invoke-TriggeredApply {
+    # The updater keeps the script files open; wait for it to exit before writing.
+    $waited = 0
+    while (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0 -and $waited -lt 180) {
+        Start-Sleep -Seconds 1
+        $waited++
+    }
     $ok = $false
     for ($attempt = 1; $attempt -le $ApplyRetries -and -not $ok; $attempt++) {
         $result = Invoke-PackInstall ("attempt $attempt")
@@ -115,7 +121,7 @@ function Invoke-TriggeredApply {
             Write-Log 'ABORT pack does not match the installed game version; rebuild the pack first'
             return
         }
-        if (-not $ok) { Start-Sleep -Milliseconds 300 }
+        if (-not $ok) { Start-Sleep -Seconds 2 }
     }
     if (-not $ok) {
         Write-Log 'WARN could not apply the pack; the game will start in Korean'
@@ -226,3 +232,4 @@ try {
     try { $instanceMutex.ReleaseMutex() } catch { }
     $instanceMutex.Dispose()
 }
+
