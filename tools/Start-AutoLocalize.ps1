@@ -3,28 +3,13 @@ param(
     [string] $PackPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
     [string] $BackupRoot = '',
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\auto-localize.log'),
-    [int] $ArmedPollMilliseconds = 200,
-    [int] $IdlePollMilliseconds = 1000,
+    [int] $PollMilliseconds = 250,
     [int] $ApplyRetries = 4
 )
 
 $ErrorActionPreference = 'Stop'
 
-Add-Type -TypeDefinition @'
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public static class LocWatch {
-    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
-}
-'@
-
-# One watcher at a time. A stale mutex left by a killed instance is reclaimed.
+# Single instance: two watchers would fight over the same resource files.
 $instanceMutex = [Threading.Mutex]::new($false, 'Local\DNFM-AutoLocalize-Watcher')
 $acquired = $false
 try {
@@ -33,7 +18,7 @@ try {
     $acquired = $true
 }
 if (-not $acquired) {
-    Write-Host 'The DNFM localization watcher is already running.'
+    Write-Host 'Another DNFM auto-localize watcher is already running. Nothing to do.'
     exit 1
 }
 
@@ -60,7 +45,6 @@ if (-not (Test-Path -LiteralPath $pwshPath)) { $pwshPath = 'pwsh.exe' }
 $targets = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json -AsHashtable)
 foreach ($target in $targets) { $target.Path = Join-Path (Join-Path $GameRoot $target.Directory) $target.Name }
 
-# The patch script derives the same directory when -BackupRoot is omitted.
 $effectiveBackupRoot = $BackupRoot
 if ([string]::IsNullOrWhiteSpace($effectiveBackupRoot)) {
     $groupFile = @($targets | Where-Object { $_.Name -eq 'script_compressed_kor_1_1_u_p.bytes' })
@@ -71,6 +55,8 @@ if ([string]::IsNullOrWhiteSpace($effectiveBackupRoot)) {
         $effectiveBackupRoot = '(auto)'
     }
 }
+
+$scriptTargets = @($targets | Where-Object { $_.Name -in @('script_compressed_kor_sh.bytes', 'script_compressed_kor_1_1_u_p.bytes') })
 
 function Get-PatchedCount {
     $patched = 0
@@ -83,33 +69,12 @@ function Get-PatchedCount {
     return $patched
 }
 
-function Get-VisibleWindowsForPid([int] $ProcessId) {
-    $result = [Collections.Generic.List[object]]::new()
-    $cb = [LocWatch+EnumWindowsProc] {
-        param([IntPtr] $hWnd, [IntPtr] $lParam)
-        if (-not [LocWatch]::IsWindowVisible($hWnd)) { return $true }
-        $owner = [uint32]0
-        $null = [LocWatch]::GetWindowThreadProcessId($hWnd, [ref] $owner)
-        if ([int]$owner -ne $ProcessId) { return $true }
-        $text = [Text.StringBuilder]::new(512)
-        $null = [LocWatch]::GetWindowTextW($hWnd, $text, $text.Capacity)
-        $classBuffer = [Text.StringBuilder]::new(256)
-        $null = [LocWatch]::GetClassNameW($hWnd, $classBuffer, $classBuffer.Capacity)
-        $result.Add([pscustomobject]@{ Title = $text.ToString(); Class = $classBuffer.ToString() })
-        return $true
-    }
-    $null = [LocWatch]::EnumWindows($cb, [IntPtr]::Zero)
-    return $result.ToArray()
-}
-
 function Invoke-PackInstall([string] $Reason) {
     Write-Log "APPLY start ($Reason)"
     $started = Get-Date
     $lines = @()
     $code = -1
     try {
-        # CreateNoWindow + redirected streams keep the helper fully invisible:
-        # the patch must never flash a console while the game is starting.
         $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameRoot "{1}" -ArchivePath "{2}" -Action Install' -f $patchScript, $GameRoot, $PackPath
         if (-not [string]::IsNullOrWhiteSpace($BackupRoot)) {
             $arguments += ' -BackupRoot "' + $BackupRoot + '"'
@@ -144,7 +109,7 @@ function Invoke-PackInstall([string] $Reason) {
 function Invoke-TriggeredApply {
     $ok = $false
     for ($attempt = 1; $attempt -le $ApplyRetries -and -not $ok; $attempt++) {
-        $result = Invoke-PackInstall ("window closed, attempt $attempt")
+        $result = Invoke-PackInstall ("attempt $attempt")
         $ok = $result.Ok
         if (-not $ok -and $result.VersionMismatch) {
             Write-Log 'ABORT pack does not match the installed game version; rebuild the pack first'
@@ -156,11 +121,9 @@ function Invoke-TriggeredApply {
         Write-Log 'WARN could not apply the pack; the game will start in Korean'
         return
     }
-    # The updater should already be done, but check once more in case it
-    # re-verified after our write.
     Start-Sleep -Milliseconds 1500
     $patched = Get-PatchedCount
-    if ($patched -ne $targets.Count -and @(Get-Process -Name 'NGM64' -ErrorAction SilentlyContinue).Count -eq 0) {
+    if ($patched -ne $targets.Count -and @([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -eq 0) {
         Write-Log ('RE-RESTORED patched={0}/{1}; applying once more' -f $patched, $targets.Count)
         $null = Invoke-PackInstall 're-apply after re-restore'
         $patched = Get-PatchedCount
@@ -169,79 +132,91 @@ function Invoke-TriggeredApply {
 }
 
 $state = 'idle'
-$patcherSeen = $false
 $sessionId = 0
-$gameSeen = $false
+$lastStamp = $null
+$stableCount = 0
+$checkedStamp = $null
 
 Write-Log '=== DNFM localization watcher started ==='
 Write-Log ('GameRoot={0}' -f $GameRoot)
 Write-Log ('Pack={0}' -f $PackPath)
 Write-Log ('BackupRoot={0}' -f $effectiveBackupRoot)
 Write-Log ('Current state: patched={0}/{1}' -f (Get-PatchedCount), $targets.Count)
-if (@(Get-Process -Name 'DNFM' -ErrorAction SilentlyContinue).Count -gt 0) {
+if (@([Diagnostics.Process]::GetProcessesByName('DNFM')).Count -gt 0) {
     Write-Log 'NOTE the game is already running; waiting for the next launch'
 }
 
 try {
     while ($true) {
-        if ($state -eq 'idle') {
-            # Cheap check once a second; nothing else runs while no game starts.
-            $ngm = @([Diagnostics.Process]::GetProcessesByName('NGM64'))
-            if ($ngm.Count -gt 0) {
-                $sessionId++
-                $patcherSeen = $false
-                $state = 'armed'
-                $ngmPid = 0
-                try { $ngmPid = $ngm[0].Id } catch { }
-                Write-Log ('SESSION {0} updater started pid={1}' -f $sessionId, $ngmPid)
-                Start-Sleep -Milliseconds $ArmedPollMilliseconds
-            } else {
-                Start-Sleep -Milliseconds $IdlePollMilliseconds
-            }
-            continue
-        }
-
-        if ($state -eq 'armed') {
-            $ngm = @([Diagnostics.Process]::GetProcessesByName('NGM64'))
-            $ngmPid = 0
-            if ($ngm.Count -gt 0) { try { $ngmPid = $ngm[0].Id } catch { $ngmPid = 0 } }
-            if ($ngmPid -le 0) {
-                Write-Log 'TRIGGER updater exited before its window was seen'
-                Invoke-TriggeredApply
-                $state = 'cooldown'
-                continue
-            }
-            $windows = @(Get-VisibleWindowsForPid $ngmPid)
-            $patcher = @($windows | Where-Object { $_.Title -eq 'Nexon Patcher' -or $_.Class -like 'ATL:*' })
-            if ($patcher.Count -gt 0) {
-                if (-not $patcherSeen) {
-                    $patcherSeen = $true
-                    Write-Log ('UPDATER-WINDOW-OPEN "{0}" [class={1}]' -f $patcher[0].Title, $patcher[0].Class)
+        try {
+            if ($state -eq 'idle') {
+                if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) {
+                    $sessionId++
+                    $state = 'armed'
+                    $lastStamp = $null
+                    $stableCount = 0
+                    $checkedStamp = $null
+                    Write-Log ('SESSION {0} updater started' -f $sessionId)
+                    Start-Sleep -Milliseconds $PollMilliseconds
+                } else {
+                    Start-Sleep -Milliseconds 1000
                 }
-            } elseif ($patcherSeen) {
-                Write-Log 'TRIGGER updater window closed'
+                continue
+            }
+
+            if ($state -eq 'armed') {
+                $ngm = @([Diagnostics.Process]::GetProcessesByName('NGM64'))
+                $game = @([Diagnostics.Process]::GetProcessesByName('DNFM'))
+                $reason = $null
+                if ($game.Count -gt 0) {
+                    Write-Log ('GAME-PROCESS started pid={0}' -f $game[0].Id)
+                    $reason = 'game started'
+                } elseif ($ngm.Count -eq 0) {
+                    $reason = 'updater exited'
+                } else {
+                    $stamp = (@($scriptTargets | ForEach-Object {
+                        $item = [IO.FileInfo]::new($_.Path)
+                        if ($item.Exists) { '{0}:{1}' -f $item.Length, $item.LastWriteTimeUtc.Ticks } else { 'missing' }
+                    }) -join '|')
+                    if ($stamp -ne $lastStamp) {
+                        $lastStamp = $stamp
+                        $stableCount = 0
+                    } else {
+                        $stableCount++
+                    }
+                    # The two script bundles are restored last; once they are
+                    # stable and match the catalog, the updater has finished.
+                    if ($stableCount -ge 4 -and $stamp -ne $checkedStamp) {
+                        $checkedStamp = $stamp
+                        $allOriginal = $true
+                        foreach ($target in $scriptTargets) {
+                            if ((Get-FileHash -LiteralPath $target.Path -Algorithm SHA256).Hash -ne $target.Original) {
+                                $allOriginal = $false
+                                break
+                            }
+                        }
+                        if ($allOriginal) { $reason = 'scripts restored' }
+                    }
+                    if (-not $reason) {
+                        Start-Sleep -Milliseconds $PollMilliseconds
+                        continue
+                    }
+                }
+                Write-Log ('TRIGGER {0}' -f $reason)
                 Invoke-TriggeredApply
                 $state = 'cooldown'
                 continue
             }
-            Start-Sleep -Milliseconds $ArmedPollMilliseconds
-            continue
-        }
 
-        if ($state -eq 'cooldown') {
-            $ngm = @([Diagnostics.Process]::GetProcessesByName('NGM64'))
-            $game = @([Diagnostics.Process]::GetProcessesByName('DNFM'))
-            if ($game.Count -gt 0 -and -not $gameSeen) {
-                $gameSeen = $true
-                $gamePid = 0
-                try { $gamePid = $game[0].Id } catch { }
-                Write-Log ('GAME-PROCESS started pid={0}' -f $gamePid)
+            if ($state -eq 'cooldown') {
+                if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -eq 0) {
+                    Write-Log 'SESSION finished; waiting for the next launch'
+                    $state = 'idle'
+                }
+                Start-Sleep -Milliseconds 1000
             }
-            if ($ngm.Count -eq 0) {
-                Write-Log 'SESSION finished; waiting for the next launch'
-                $state = 'idle'
-                $gameSeen = $false
-            }
+        } catch {
+            Write-Log ('ERROR ' + $_.Exception.Message)
             Start-Sleep -Milliseconds 1000
         }
     }
