@@ -31,6 +31,7 @@
 - 停止：双击 `tools/Stop-AutoLocalize.cmd`
 - 重启后不自动恢复，需要再双击一次启动；不启动监听时仍可手动双击 `Apply-Equipment-Test.cmd`
 - 覆盖子进程用 `CreateNoWindow` 启动并重定向输出，不会弹出控制台窗口；监听器本身也是隐藏窗口
+- 打包/更新清单后运行 `Test-EquipmentPatch.ps1 -Action Backup`，建立当前版本唯一的一套原版备份并删除旧目录
 - 覆盖前把清单里的原版备份到 `backups/<索引前12>-<分包前12>`（当前 `backups/905A3A3BC64C-D17DE83B0C9B`）；备份缺失或与清单不一致时，只要游戏里当前是原版就从它重写备份，否则中止
 - 覆盖或还原成功后自动删除旧版本的备份目录，只保留当前这套；`-KeepOldBackups` 可保留旧目录
 - 日志：`output/auto-localize.log`；超过 4 MB 时下次启动轮转为 `.log.1`

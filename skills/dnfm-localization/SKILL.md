@@ -13,6 +13,7 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 等官方更新完成，确认输入是当前版本原版资源。
 - **文字包入口**：[Build-Updated-Localization.cmd](../../tools/Build-Updated-Localization.cmd)。双击会调用 `tools/Build-WindowsLocalization.ps1`，使用本机 `local/translation-memory.json` 重建版本化文字包，输出到 `output/windows-localization-<版本指纹>.zip`。自动执行或需要指定游戏目录、输出路径时，直接调用同一个 PowerShell 构建脚本。
 - **完整组合包入口**：[技术文档第 5 节](../../docs/technical-workflow.md#5-构建现版组合包)。在文字构建之后检查字体、场景和活动素材，按共享资源清单合并并验证，再更新默认 Apply 读取的 ZIP。
+- 组合包和清单更新后，趁游戏文件仍是原版运行一次 `Test-EquipmentPatch.ps1 -Action Backup`，生成当前版本唯一的原版备份并删除旧版本目录。Apply 只在备份缺失或与清单不一致时按文件补齐，不会每次复制整包。
 - 译文按资源 ID、文本键及韩文原文同时匹配。新键、原文变化和标记不兼容的条目保持原文。逐条检查改名或旧键复用，确认含义和占位符后再补录译文。
 - 如果构建报索引或文字解码不兼容，检查资源布局、编码和工具中的构建偏移，以未修改的资源重新验证。保持构建与游戏安装分离。
 - 新 ZIP 的 localization.json 记录原版和输出哈希。使用 Test-EquipmentPatch.ps1 -VersionedPack -ArchivePath <ZIP> -Action Status、Install 或 Restore。新版首次使用先检查选角页及任务栏。

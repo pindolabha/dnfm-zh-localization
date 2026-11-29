@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Install', 'Restore', 'Status')]
+    [ValidateSet('Install', 'Restore', 'Status', 'Backup')]
     [string] $Action = 'Status',
     [switch] $VersionedPack,
     [string] $GameRoot = 'D:\DNFM',
@@ -162,6 +162,26 @@ try {
     $current = @(Get-ResourceState)
     if ($current.State -contains 'Unknown') {
         throw 'One or more resources have an unknown version. Use the official repair if they need recovery.'
+    }
+
+    if ($Action -eq 'Backup') {
+        # Build-time snapshot: requires the installed resources to still match
+        # the catalog, so the backup always describes this exact build.
+        $notOriginal = @($current | Where-Object State -ne 'Original')
+        if ($notOriginal.Count -gt 0) {
+            throw ('Backup requires unmodified resources; not original: ' + (($notOriginal | ForEach-Object { $_.File.Name + '(' + $_.State + ')' }) -join ', '))
+        }
+        foreach ($entry in $current) {
+            $target = Join-Path $backup $entry.File.Name
+            $targetHash = if ([IO.File]::Exists($target)) { Get-Sha256 $target } else { $null }
+            if ($targetHash -ne $entry.File.Original) {
+                [IO.File]::Copy($entry.Path, $target, $true)
+                if ((Get-Sha256 $target) -ne $entry.File.Original) { throw "Backup write failed: $target" }
+            }
+        }
+        Remove-OldBackups
+        Write-Host ('Backup for this build: ' + $backup)
+        return
     }
 
     if ($Action -eq 'Restore') {

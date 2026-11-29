@@ -133,6 +133,14 @@ $zip = Join-Path $work 'windows-localization-ui-labels.zip'
 
 如已建过，换一个工作子目录。打包与 Apply 共用 [安装资源清单](../tools/windows-localization-files.json)。清单记录本版全部 17 个资源的目标目录及哈希，ZIP 中的资源都位于根目录。验证后将组合包放到 `output/windows-localization-ui-labels.zip`，原有 Apply 入口便会读取它。
 
+清单和组合包验证后，趁游戏文件仍是原版，运行一次备份：
+
+~~~powershell
+pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot $game -Action Backup
+~~~
+
+它按清单逐个校验原版并写入 `backups/<索引前12>-<分包前12>`，同时删除旧版本目录。之后 Apply 只在备份缺失或与清单不一致时按文件补齐，不会每次复制整包。
+
 ## 6. 手动覆盖、检查和还原
 
 先退出游戏并等待已在进行的更新结束。初次练习可在可写测试副本上完成。覆盖前逐个核对原版文件和构建资源的 SHA-256，并把原版保存到游戏目录外。
