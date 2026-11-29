@@ -13,6 +13,8 @@ from pathlib import Path
 import UnityPy
 from PIL import Image
 
+from atlas_geometry import clamped_area, glyph_bbox
+
 
 def load_sprites(bundle):
     env = UnityPy.load(str(bundle))
@@ -46,6 +48,8 @@ def color_bbox(image, color, tolerance=40):
 def parse_color(value):
     value = value.lstrip("#")
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+
 
 
 def main():
@@ -109,8 +113,32 @@ def main():
             else:
                 area = rule[3] or [0, 0, 1000, 1000]
                 x0, y0, x1, y1 = [round(v * n / 1000) for v, n in zip(area, (before.width, before.height, before.width, before.height))]
-                after_area = after.crop((x0, y0, x1, y1))
+                glyphs = glyph_bbox(before.crop((x0, y0, x1, y1)))
+                if glyphs:
+                    glyphs = (glyphs[0] + x0, glyphs[1] + y0, glyphs[2] + x0, glyphs[3] + y0)
+                effective = clamped_area((x0, y0, x1, y1), glyphs)
+                ex0, ey0, ex1, ey1 = effective
+                after_area = after.crop(effective)
                 after_ink = color_bbox(after_area, parse_color(rule[5])) if len(rule) > 5 else None
+                if after_ink:
+                    after_ink = (after_ink[0] + ex0, after_ink[1] + ey0, after_ink[2] + ex0, after_ink[3] + ey0)
+                    text_height = after_ink[3] - after_ink[1]
+                    record["text_height"] = text_height
+                    record["area_height"] = ey1 - ey0
+                    record["height_ratio"] = round(text_height / (ey1 - ey0), 3) if ey1 > ey0 else None
+                    if text_height > (ey1 - ey0) or text_height < (ey1 - ey0) * 0.25:
+                        record["flag"] = "size"
+                record.update({"area": list(effective), "after_ink": after_ink})
+                if glyphs:
+                    glyph_width = glyphs[2] - glyphs[0]
+                    glyph_height = glyphs[3] - glyphs[1]
+                    if glyph_width > 0 and glyph_height > 0:
+                        record["area_vs_glyph"] = [
+                            round((ex1 - ex0) / glyph_width, 2),
+                            round((ey1 - ey0) / glyph_height, 2),
+                        ]
+                        if (ex1 - ex0) > glyph_width * 1.35 or (ey1 - ey0) > glyph_height * 1.35:
+                            record["flag"] = "panel_covers_art"
                 if after_ink:
                     after_ink = (after_ink[0] + x0, after_ink[1] + y0, after_ink[2] + x0, after_ink[3] + y0)
                     text_height = after_ink[3] - after_ink[1]
@@ -135,3 +163,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -53,7 +53,7 @@ uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSS
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
 $failures = @($report | Where-Object { $_.flag -in @('overflow', 'empty', 'missing') })
-$warnings = @($report | Where-Object { $_.flag -in @('size') })
+$warnings = @($report | Where-Object { $_.flag -in @('size', 'panel_covers_art') })
 if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Host ("FAIL {0}: {1}" -f $_.sprite, $_.flag) }
     throw 'Atlas review gate failed: text overflows or is missing.'
@@ -161,3 +161,5 @@ if ($Apply) {
         Write-Host 'Installed.'
     }
 }
+
+

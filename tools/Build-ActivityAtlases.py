@@ -9,6 +9,8 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
+from atlas_geometry import clamped_area, glyph_bbox
+
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -37,6 +39,14 @@ def draw_label(image, rule, font_file):
     if style == "clear":
         image = Image.new("RGBA", image.size)
     draw = ImageDraw.Draw(image)
+    if style in {"panel", "banner"}:
+        # Never cover more than the original glyph box: an oversized rule area
+        # would paint over the artwork around the text.
+        box = glyph_bbox(image.crop((x0, y0, x1, y1)))
+        if box:
+            box = (box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0)
+        x0, y0, x1, y1 = clamped_area((x0, y0, x1, y1), box)
+        w, h = x1 - x0, y1 - y0
     if style in {"panel", "banner"}:
         draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
         if style == "banner":
