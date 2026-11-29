@@ -43,21 +43,30 @@ def main() -> None:
 
     data = bytearray(args.source.read_bytes())
     _, script = read_script(args.source)
+    start = data.find(script)
+    if start < 0:
+        raise SystemExit(f"{TEXT_ASSET} bytes not found in {args.source}")
     labels = json.loads(args.labels.read_text(encoding="utf-8"))
     lines = script.split(b"\n")
+    offsets = []
+    position = 0
+    for value in lines:
+        offsets.append(position)
+        position += len(value) + 1
     for key, text in labels.items():
-        line = f"{key}>{text}".encode("utf-8")
         matches = [i for i, value in enumerate(lines) if value.split(b">", 1)[0] == key.encode("utf-8")]
         if len(matches) != 1:
             raise SystemExit(f"key {key}: expected one line, found {len(matches)}")
-        before = lines[matches[0]]
+        index = matches[0]
+        before = lines[index]
         suffix = b"\r" if before.endswith(b"\r") else b""
         line = f"{key}>{text}".encode("utf-8") + suffix
         if len(before) != len(line):
             raise SystemExit(f"key {key}: byte length {len(before)} -> {len(line)} would change the file")
-        if data.count(before) != 1:
-            raise SystemExit(f"key {key}: line is not unique in resources.assets")
-        data = data.replace(before, line, 1)
+        at = start + offsets[index]
+        if data[at:at + len(before)] != before:
+            raise SystemExit(f"key {key}: line not found inside {TEXT_ASSET}")
+        data[at:at + len(line)] = line
         print(f"{key}: {before.decode('utf-8')!r} -> {line.decode('utf-8')!r}")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
