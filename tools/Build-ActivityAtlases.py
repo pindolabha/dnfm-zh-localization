@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import etcpak
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
@@ -43,6 +43,23 @@ def draw_label(image, rule, font_file):
             draw.rectangle((x0, y0, x1 - 1, y1 - 1), outline=ink, width=max(1, min(h, w) // 30))
     if style == "bubble":
         draw.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), radius=h // 3, fill=fill)
+    if style == "repaint":
+        # Erase only the original glyph pixels (ink colour plus a dilated
+        # outline) and keep the background art, then draw the Chinese on top.
+        background = ImageColor.getrgb(fill)
+        ink_rgb = ImageColor.getrgb(ink)
+        crop = image.crop((x0, y0, x1, y1)).convert("RGBA")
+        pixels = crop.load()
+        mask = Image.new("L", crop.size, 0)
+        masked = mask.load()
+        for y in range(crop.height):
+            for x in range(crop.width):
+                r, g, b, a = pixels[x, y]
+                if a > 64 and abs(r - ink_rgb[0]) + abs(g - ink_rgb[1]) + abs(b - ink_rgb[2]) < 180:
+                    masked[x, y] = 255
+        mask = mask.filter(ImageFilter.MaxFilter(5))
+        crop.paste(Image.new("RGBA", crop.size, background + (255,)), (0, 0), mask)
+        image.paste(crop, (x0, y0))
     lines = text.splitlines()
     stroke = 1 if style == "clear" and h >= 16 else 0
     inset = 0.96 if style == "clear" else 0.90
