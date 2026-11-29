@@ -94,9 +94,26 @@ function Invoke-PackInstall([string] $Reason) {
     Write-Log "APPLY start ($Reason)"
     $started = Get-Date
     $lines = @()
+    $code = -1
     try {
-        $lines = @(& $pwshPath -NoProfile -ExecutionPolicy Bypass -File $patchScript -GameRoot $GameRoot -ArchivePath $PackPath -BackupRoot $BackupRoot -Action Install 2>&1)
-        $code = $LASTEXITCODE
+        # CreateNoWindow + redirected streams keep the helper fully invisible:
+        # the patch must never flash a console while the game is starting.
+        $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameRoot "{1}" -ArchivePath "{2}" -BackupRoot "{3}" -Action Install' -f $patchScript, $GameRoot, $PackPath, $BackupRoot
+        $startInfo = [Diagnostics.ProcessStartInfo]::new($pwshPath)
+        $startInfo.Arguments = $arguments
+        $startInfo.UseShellExecute = $false
+        $startInfo.CreateNoWindow = $true
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        $startInfo.WorkingDirectory = $PSScriptRoot
+        $process = [Diagnostics.Process]::Start($startInfo)
+        $outTask = $process.StandardOutput.ReadToEndAsync()
+        $errTask = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $code = $process.ExitCode
+        $text = $outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult()
+        $lines = @($text -split "`r?`n" | Where-Object { $_ -ne '' })
+        $process.Dispose()
     } catch {
         $lines = @($_.Exception.Message)
         $code = -1

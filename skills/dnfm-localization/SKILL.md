@@ -6,7 +6,7 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 # DNFM 韩服 Windows 汉化维护
 
 - 更新前通过 tools/Restore-Equipment-Test.cmd 还原当前已知旧包。版本包用同一个 ZIP 进行应用、检查与还原。遇到未知哈希，保留文件并确认版本。
-- 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.cmd` 启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。旧八文件包曾实测约 1.5 秒，文件增加后的耗时需要复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
+- 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.vbs`（无窗口；`Start-AutoLocalize.cmd` 会显示提示）启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。旧八文件包曾实测约 1.5 秒，文件增加后的耗时需要复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
 
 ## 游戏更新后重建
 

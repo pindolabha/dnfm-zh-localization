@@ -25,11 +25,12 @@
 | `DNFM.exe` 启动 | +1,726 ms |
 | 游戏窗口出现 | +2,490 ms |
 
-- 启动：双击 `tools/Start-AutoLocalize.cmd`（隐藏窗口，单实例保护）
+- 启动：双击 `tools/Start-AutoLocalize.vbs`（完全不弹窗）；需要看启动提示时用 `tools/Start-AutoLocalize.cmd`（会显示约 4 秒）
 - 停止：双击 `tools/Stop-AutoLocalize.cmd`
 - 重启后不自动恢复，需要再双击一次启动；不启动监听时仍可手动双击 `Apply-Equipment-Test.cmd`
+- 覆盖子进程用 `CreateNoWindow` 启动并重定向输出，不会弹出控制台窗口；监听器本身也是隐藏窗口
 - 日志：`output/auto-localize.log`；超过 4 MB 时下次启动轮转为 `.log.1`
-- 空闲开销：空闲时每秒一次进程查询，实测约 1% 单核、约 88 MB 私有内存；只在更新器存活的那几秒用 200 ms 轮询窗口
+- 空闲开销：空闲时每秒一次进程查询，实测约 1% 单核、约 87 MB 私有内存；只在更新器存活的那几秒用 200 ms 轮询窗口
 - 只有检测到 `NGM64.exe` 启动才会触发，游戏已在运行时不会写入任何资源
 - 游戏版本更新后先重建包。包与当前 `DNFM.exe` 不匹配时只记录 `ABORT`，不改文件
 
