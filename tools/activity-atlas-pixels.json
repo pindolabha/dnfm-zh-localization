@@ -60,13 +60,6 @@
     "KMDFUI_UnionOfClashEvent_SpeechBubble": "76d8203e53d20b2f6639e8a745a16466a16c5c76dca95e1962ed04807e48f663",
     "KMDFUI_UnionOfClashEvent_Title": "007483556e14d07ad4e8791876ed8cd1d8f8ccd28bdc52e9d79baab0cfcfb011"
   },
-  "ui_atlas_contents_packageterasupply_s6.npk": {
-    "GLBUI_TeraSupplyPKG_Slot01": "1c7905eae58751b041976d86c19896db5c03b466d2d9ef585e317b5b8ba7f200",
-    "GLBUI_TeraSupplyPKG_Slot02": "768257fe636a98d301829afbc7d69056eef6d812449ea59f850a2c20ba6e56a6",
-    "GLBUI_TeraSupplyPKG_Title": "81f6d9333797682de4d66ec9036b591659ffd1e0f9d7f39ac4438644da2baed6",
-    "GLBUI_TeraSupplyPKG_text01": "d6bad2af1b654acafddfdee809072351f874b73a90084604fbe1796e4052eb3c",
-    "GLBUI_TeraSupplyPKG_text02": "aa92c95aaca79479027abdef0a36d4908f269f34e35703aa302ff0c651a68091"
-  },
   "ui_atlas_contents_ropeminigame.npk": {
     "KMDFUI_RopeMiniGame_BtnRetry": "3ef410e78f5226082c6101ac810be45a9d84c6e371d16ffb304f3599aea301c6",
     "KMDFUI_RopeMiniGame_BtnReward": "a5a09c5b1ae04a325e6c5bce418403142f2e4884db8ee0170eed94fa3490e40f",

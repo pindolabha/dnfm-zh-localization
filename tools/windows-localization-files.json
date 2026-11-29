@@ -170,14 +170,6 @@
     "LegacyPatched": []
   },
   {
-    "Name": "ui_atlas_contents_packageterasupply_s6.npk",
-    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
-    "Source": "atlas",
-    "Original": "bc8d25b8c2655d15d87e3008b02ee1863f141cc0f7cab3df7ed15c08e49e157d",
-    "Patched": "71b899691d38270a3c800066b4cac4638182064c83776b0aa074c9573cee7a9c",
-    "LegacyPatched": []
-  },
-  {
     "Name": "ui_atlas_contents_shoppkgterashuffle.npk",
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
