@@ -45,11 +45,11 @@ foreach ($name in $atlasNames) {
 if ($missing.Count -gt 0) { throw ("Missing source atlases: " + ($missing -join ', ')) }
 Write-Host ("[1/6] sources: {0} atlases" -f $atlasNames.Count)
 
-uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow --with etcpak python (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py') $buildRoot $atlasOut
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 --with etcpak==0.9.15 python (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py') $buildRoot $atlasOut
 if ($LASTEXITCODE -ne 0) { throw 'Atlas build failed.' }
 Write-Host '[2/6] atlas build ok'
 
-uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut --visual-baseline $visualBaseline --previous-pack $packPath
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut --visual-baseline $visualBaseline --previous-pack $packPath
 if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
 $report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
 $pending = @($report | Where-Object visual_status -eq 'approval_required')
@@ -122,22 +122,33 @@ if ($Discover) {
     if (Test-Path -LiteralPath $ocrOut) { Remove-Item -LiteralPath $ocrOut -Recurse -Force }
     $ocrArgs = @()
     foreach ($name in $atlasNames) { $ocrArgs += @('--atlas', $name) }
-    uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Scan-ActivityAtlasText.py') $buildRoot $ocrOut @ocrArgs
+    uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 python (Join-Path $PSScriptRoot 'Scan-ActivityAtlasText.py') $buildRoot $ocrOut @ocrArgs
     if ($LASTEXITCODE -ne 0) { throw 'OCR discovery failed.' }
     $ocr = Get-Content -Raw -LiteralPath (Join-Path $ocrOut 'activity-ocr.json') | ConvertFrom-Json
+    $knownPreserved = @(foreach ($name in $atlasNames) {
+        $ruleSet = $rules.$name
+        foreach ($entry in $ruleSet[1]) {
+            if ($entry[2] -eq 'preserve') {
+                [pscustomobject]@{atlas=$name;sprite=($ruleSet[0] + $entry[0]);text=$entry[1]}
+            }
+        }
+    })
+    ConvertTo-Json -InputObject $knownPreserved -Depth 4 | Set-Content -LiteralPath (Join-Path $pipeline 'preserved-art.json') -Encoding UTF8
     $uncovered = 0
     foreach ($row in @($ocr.sprites)) {
         if ($row.status -ne 'korean') { continue }
-        $prefix = $rules.$($row.atlas)[0]
-        $covered = @($rules.$($row.atlas)[1] | ForEach-Object { $_[0] })
-        $short = $row.sprite
-        if ($prefix -and $short.StartsWith($prefix)) { $short = $short.Substring($prefix.Length) }
-        if ($covered -notcontains $short) {
+        $rulesForAtlas = $rules.$($row.atlas)
+        $prefix = $rulesForAtlas[0]
+        if (@($rulesForAtlas[1] | Where-Object { $prefix + $_[0] -eq $row.sprite }).Count -eq 0) {
             Write-Host ("UNCOVERED {0} :: {1}" -f $row.atlas, $row.sprite)
             $uncovered++
         }
     }
-    Write-Host ("[discover] uncovered Korean sprites: {0}" -f $uncovered)
+    $residualOut = Join-Path $pipeline 'ocr-repacked'
+    uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 python (Join-Path $PSScriptRoot 'Scan-ActivityAtlasText.py') $buildRoot $residualOut --bundles-directory $atlasOut @ocrArgs
+    if ($LASTEXITCODE -ne 0) { throw 'OCR scan of rebuilt atlases failed.' }
+    Write-Host ("[discover] uncovered original sprites: {0}, preserved art rules: {1}" -f $uncovered, $knownPreserved.Count)
+    Write-Host ("[discover] OCR candidates from actual repacked images: {0}" -f $residualOut)
 }
 
 $check = [IO.Compression.ZipFile]::OpenRead($merged)

@@ -53,7 +53,7 @@ def clamped_area(area, glyph, padding=2, shrink=0.85):
 
 
 def edit_area(image, rule):
-    _, _, style, area, _, _ = rule
+    _, _, style, area = rule[:4]
     if style == "clear" and area is None:
         original = image.getchannel("A").getbbox()
         if original is None:

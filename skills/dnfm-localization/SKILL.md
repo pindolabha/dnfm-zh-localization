@@ -58,3 +58,5 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 图像发布门槛使用 `tools/activity-atlas-visual-baseline.json`。原图或解码后的候选画面与基线不一致时，用 `-ReviewOnly` 输出候选。复核 `approval_required` 的图片，只从候选基线录入验收通过的项。保留区的任何可见变化都必须先修复。
 
 - 程序检查全部 Sprite，包括未编辑的相邻素材。修完串色、越界、缺失再做视觉复核。AI 打开 `review/compare` 的三栏图，逐项看韩文残边、渐变、描边、底纹和比例，只录入实际看过并通过的指纹。涉及整页布局和实机缩放的变化，还需用游戏画面验收。
+
+- 报告残留时用 `-ReviewOnly -Discover` 检查实际重打包的图，并查看 `preserved-art.json`。碰到商店标题先检查发光层、商城缩略图和共享道具图有无同一文案。分层字图与局部去字规则的例子见 [会员页与成品扫描](../../docs/activity-pages.md#会员页与成品韩文扫描)。

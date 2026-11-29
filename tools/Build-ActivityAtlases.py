@@ -10,6 +10,7 @@ import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
 from atlas_geometry import edit_area
+from atlas_lettering import lettering, retouch
 
 
 def sha(data):
@@ -23,8 +24,14 @@ def image_box(rect, height):
 
 
 def draw_label(image, rule, font_file):
-    _, text, style, _, fill, ink = rule
-    if style not in {"clear", "panel", "bubble", "repaint"}:
+    _, text, style, _, fill, ink = rule[:6]
+    options = rule[6] if len(rule) > 6 else {}
+    display_font = str(font_file)
+    if options.get("serif"):
+        display_font = str(font_file.with_name("simsun.ttc"))
+    if style == "lettering":
+        return lettering(image, options, display_font)
+    if style not in {"clear", "panel", "bubble", "repaint", "retouch"}:
         raise ValueError(f"Unsupported style {style!r} for {rule[0]}")
     x0, y0, x1, y1 = edit_area(image, rule)
     w, h = x1 - x0, y1 - y0
@@ -52,12 +59,15 @@ def draw_label(image, rule, font_file):
         mask = mask.filter(ImageFilter.MaxFilter(5))
         crop.paste(Image.new("RGBA", crop.size, background + (255,)), (0, 0), mask)
         image.paste(crop, (x0, y0))
+    if style == "retouch":
+        retouch(image, (x0, y0, x1, y1), options["source_colors"], options["tolerance"], options.get("grow", 1))
+        draw = ImageDraw.Draw(image)
     lines = text.splitlines()
-    stroke = 1 if style == "clear" and h >= 16 else 0
+    stroke = options.get("stroke", 1 if style == "clear" and h >= 16 else 0)
     inset = 0.96 if style == "clear" else 0.90
 
     def metrics(line, size):
-        font = ImageFont.truetype(str(font_file), size)
+        font = ImageFont.truetype(display_font, size)
         b = draw.textbbox((0, 0), line, font=font, stroke_width=stroke)
         return font, b, (b[2] - b[0], b[3] - b[1])
 
@@ -89,12 +99,12 @@ def draw_label(image, rule, font_file):
             ):
                 x = x0 + (w - line_width) // 2
                 draw.text((x - bounds[0], y - bounds[1]), line, font=font, fill=ink, stroke_width=stroke,
-                          stroke_fill="#4a295b" if stroke else None)
+                          stroke_fill=(ink if style == "retouch" else "#4a295b") if stroke else None)
                 y += line_height + gap
             return image
 
     for size in range(max(4, int(h / len(lines))), 3, -1):
-        font = ImageFont.truetype(str(font_file), size)
+        font = ImageFont.truetype(display_font, size)
         bounds = [draw.textbbox((0, 0), line, font=font, stroke_width=stroke) for line in lines]
         line_heights = [b - t for _, t, _, b in bounds]
         gap = max(1, size // 5)
@@ -107,7 +117,7 @@ def draw_label(image, rule, font_file):
     for line, (l, t, r, _), line_height in zip(lines, bounds, line_heights):
         x = x0 + (w - (r - l)) // 2
         draw.text((x - l, y - t), line, font=font, fill=ink, stroke_width=stroke,
-                  stroke_fill="#4a295b" if stroke else None)
+                  stroke_fill=(ink if style == "retouch" else "#4a295b") if stroke else None)
         y += line_height + gap
     return image
 
@@ -137,7 +147,7 @@ def sprite_edits(sprites, entries, prefix, rules):
         sprite = sprites[name]
         data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
         texture = data.texture.read()
-        if data.settingsRaw not in (3, 67) or data.alphaTexture or texture.m_TextureFormat != 12 or texture.m_MipCount != 1:
+        if data.settingsRaw not in (3, 64, 67) or data.alphaTexture or texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
             raise ValueError(f"Unsupported sprite or texture layout: {name}")
         edits.setdefault(texture.m_Name, (texture, {}))[1].setdefault(name, (sprite, data, []))[2].append(rule)
     return edits
@@ -189,8 +199,9 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     stream = texture.m_StreamData
     name = stream.path.rsplit("/", 1)[-1]
     w, h = texture.m_Width, texture.m_Height
-    if w % 4 or h % 4 or stream.size != w * h or name not in bundle.files:
-        raise ValueError(f"Unexpected BC3 resource: {texture.m_Name}")
+    block_bytes = 8 if texture.m_TextureFormat == 10 else 16
+    if w % 4 or h % 4 or stream.size != (w // 4) * (h // 4) * block_bytes or name not in bundle.files:
+        raise ValueError(f"Unexpected compressed resource: {texture.m_Name}")
     binary = bundle.files[name].bytes
     source = texture.image.convert("RGBA")
     edited = source.copy()
@@ -208,9 +219,10 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     dirty = ImageChops.difference(source, edited).getbbox(alpha_only=False)
     if dirty is None:
         raise ValueError(f"No edits in {texture.m_Name}")
-    encoded = etcpak.compress_bc3(edited.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes(), w, h)
+    pack = etcpak.compress_bc1 if block_bytes == 8 else etcpak.compress_bc3
+    encoded = pack(edited.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes(), w, h)
     if len(encoded) != stream.size or len(binary) < stream.offset + stream.size:
-        raise ValueError("BC3 stream size mismatch")
+        raise ValueError("Texture stream size mismatch")
     output = bytearray(binary)
     block_mask, pixel_mask = shared_blocks(texture, edits, sprites, atlas_entries)
     protected_blocks = block_mask.load()
@@ -222,14 +234,16 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
         for x in range(x0 // 4 * 4, x1, 4):
             block = x, y, x + 4, y + 4
             if ImageChops.difference(source.crop(block), edited.crop(block)).getbbox(alpha_only=False):
-                offset = ((h - y - 4) // 4 * (w // 4) + x // 4) * 16
+                offset = ((h - y - 4) // 4 * (w // 4) + x // 4) * block_bytes
                 start = stream.offset + offset
                 if protected_blocks[x // 4, y // 4]:
+                    if block_bytes == 8:
+                        continue
                     output[start:start + 16] = clear_shared_alpha(
                         binary[start:start + 16], x, y, original_alpha, edited_alpha, protected_pixels
                     )
                 else:
-                    output[start:start + 16] = encoded[offset:offset + 16]
+                    output[start:start + block_bytes] = encoded[offset:offset + block_bytes]
     resource = EndianBinaryReader(bytes(output))
     resource.flags = bundle.files[name].flags
     bundle.files[name] = resource
@@ -251,7 +265,7 @@ def build(args):
     actual_lock = {}
     output_bundles = {}
     for name, (prefix, rules) in config.items():
-        if not name.startswith("ui_atlas_") or Path(name).name != name or not name.endswith(".npk"):
+        if not name.startswith(("ui_atlas_", "sprite_item_")) or Path(name).name != name or not name.endswith(".npk"):
             raise ValueError(f"Invalid atlas name: {name}")
         original = (original_root / name).read_bytes()
         bundle, sprites, entries = read_atlas(original)

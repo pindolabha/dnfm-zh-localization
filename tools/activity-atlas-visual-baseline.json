@@ -1,6 +1,12 @@
 {
   "format": "dnfm-atlas-visual-baseline-v1",
   "sprites": {
+    "sprite_item_03_new_equipment_10_title.npk": {
+      "511": {
+        "rendered": "ddc1b23579ecc942282ba15828f5468b48dab09d5660257f0c51fee1da0e74d6",
+        "source": "11958c401d985369db95d2b672766c4c216398623ff691ecadff0c7d96b4c56f"
+      }
+    },
     "ui_atlas_contents_battlepass.npk": {
       "GLBUI_AvatarPass_NormaliconTxt": {
         "rendered": "14cb0a442219399d8a186d93a931772c6bedefdd4e9504697a419934ec41da76",
@@ -379,8 +385,20 @@
     },
     "ui_atlas_contents_shop_kannamembership.npk": {
       "KMDFUI_KannaMembership_SlotBG": {
-        "rendered": "f55042cfe7b28d0bbbc62b8243e98337349f277ae0b112d4db8c90867ae53c06",
+        "rendered": "6bdeeb53a71615cdea3095451e649f0294c558c0ab6a60a767b28a663b6df121",
         "source": "ac04866eec4294e66c8cc387b7f9476eda96c241cebd28ca04bd997eae8fb045"
+      },
+      "KMDFUI_KannaMembership_Title": {
+        "rendered": "2322609275f4c0af323cd758d9835133a11c5e8f92e3b7510812e79542734f17",
+        "source": "0310533daabffa9e33acd22544b505c1c9042b38cc31776bd946b02de6f74f61"
+      },
+      "KMDFUI_KannaMembership_Title_FX": {
+        "rendered": "6c24194587e05a9812f5183cb7f4c912de3a91e1b6b409111193be6264cc3db1",
+        "source": "ea78b5c1a23e441b322fbcd00d7319ea8d3b9efc5d8500402784dd12c33bd3dc"
+      },
+      "KMDFUI_ShopSmallAds_KannaMembership_Title": {
+        "rendered": "3f3f0d0e679f950598ab1cdbf9b799b5da498188854f74cf426ecc1eb9374e26",
+        "source": "60ce51afb888e7e28e566188d3d932c3f8b919df8614130db9f83099e6d1d929"
       }
     },
     "ui_atlas_contents_shoparadpass.npk": {

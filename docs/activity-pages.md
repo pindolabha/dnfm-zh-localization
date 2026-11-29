@@ -75,3 +75,9 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 `-ReviewOnly` 继续生成候选包和并排图。`atlas-text-review.json` 标出 `approval_required`，`visual-baseline-candidate.json` 提供当前原图与重绘指纹。按原尺寸和实机缩放对比，只把复核通过的对应项写入基线。需要保留原图时，修改该条规则为 `preserve` 后再跑检查。像素指纹用于锁定复核结果，标题观感仍由对照图判断。
 
 打包会核对每份目标图集中的所有 Sprite。未列入规则的素材有可见变化也会报错。共享 BC3 块保留原始颜色和相邻素材的透明度。需要复核的项目在 `review/compare` 输出原图、上一版、候选图三栏，`atlas-text-review.json` 的 `comparison` 指向对应图片。
+
+### 会员页与成品韩文扫描
+
+卡妮娜会员页有三份需要同步处理的标题素材，包括主标题、同形发光层和商城小广告。称号道具图使用 `sprite_item_03_new_equipment_10_title.npk` 的 Sprite `511`。正文及图标的局部掩膜只移除原字颜色，用周围像素恢复底纹后再排字。分层标题保存渐变、描边与装饰区域配置。新增图或换了底色时，先调掩膜规则，再从打包成品检查残边。
+
+`Update-LocalizationPack.ps1 -ReviewOnly -Discover` 同时生成原图和重打包素材的 OCR 报告。看 `ocr-repacked/activity-ocr.json` 找成品候选，看 `preserved-art.json` 找明确保留原图的项目。艺术字需要复核，OCR 未命中只说明识别器未发现。

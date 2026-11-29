@@ -178,9 +178,10 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "2e8b1a171aa62c3cb198eacaa56816ef4fec1c75a563620acb2f1da9cbd402ca",
-    "Patched": "0dc91c26ba5d58301cc979aaa2b4ef3dfc8e4b13f60e001f19b6667fd5a401d7",
+    "Patched": "f812644874e6f800ea167117b0e54000713dbda1482ed56d75b705b5c76eddee",
     "LegacyPatched": [
-      "41ddcff567930b18ab24a0d94a6a4598a6250ee12052d3c18e04a105f0ce9ec3"
+      "41ddcff567930b18ab24a0d94a6a4598a6250ee12052d3c18e04a105f0ce9ec3",
+      "0dc91c26ba5d58301cc979aaa2b4ef3dfc8e4b13f60e001f19b6667fd5a401d7"
     ]
   },
   {
@@ -270,5 +271,13 @@
     "LegacyPatched": [
       "83e09b14a068d0b4c5fe3b3df24115303ca3ce42b4bad5b1f61598796bc3fb3b"
     ]
+  },
+  {
+    "Name": "sprite_item_03_new_equipment_10_title.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "50ced25ae974081752edfd84be86033143e36d1ee7722a2dd593b53a12316321",
+    "Patched": "44908c4baa82035abb9286a52ed469ba82261b6989118349a2dbcfa6c7369970",
+    "LegacyPatched": []
   }
 ]

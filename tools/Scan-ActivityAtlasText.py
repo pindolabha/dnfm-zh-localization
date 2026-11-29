@@ -37,7 +37,7 @@ def sources(args):
                      if item["kind"] == "event-or-pass-image" and (candidates is None or name in candidates))
     elif not names:
         names.update(read_json(Path(__file__).with_name("activity-atlas-labels.json")))
-    if any(Path(name).name != name or not name.startswith(("ui_atlas_", "ui_rawimage_"))
+    if any(Path(name).name != name or not name.startswith(("ui_atlas_", "ui_rawimage_", "sprite_item_"))
            or not name.endswith(".npk") for name in names):
         raise ValueError("Expected file names of Windows UI atlases or raw images")
     return sorted(names)
@@ -168,7 +168,8 @@ def run(args):
     current = dict(prior)
     with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary:
         directory = Path(temporary)
-        rows, jobs = sprites(game / "DNFM_Data/StreamingAssets/bundles", names, prior, current,
+        bundles = args.bundles_directory or game / "DNFM_Data/StreamingAssets/bundles"
+        rows, jobs = sprites(bundles, names, prior, current,
                              directory, args.snapshot)
         if not args.snapshot:
             recognize(jobs, directory, output)
@@ -200,6 +201,7 @@ if __name__ == "__main__":
     parser.add_argument("game", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--inventory", type=Path, help="UI inventory or its version-diff report")
+    parser.add_argument("--bundles-directory", type=Path, help="Scan rebuilt bundles in this directory")
     parser.add_argument("--atlas", action="append", default=[], help="Add a named atlas to the scan")
     parser.add_argument("--baseline", type=Path, help="Previously saved sprite-baseline.json")
     parser.add_argument("--snapshot", action="store_true", help="Record hashes for every atlas selected by the inventory")

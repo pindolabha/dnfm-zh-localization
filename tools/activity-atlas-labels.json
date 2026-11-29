@@ -881,80 +881,286 @@
     ]
   ],
   "ui_atlas_contents_shop_kannamembership.npk": [
-    "KMDFUI_KannaMembership_",
+    "",
     [
       [
-        "Title",
-        "卡娜会员",
-        "preserve",
+        "KMDFUI_KannaMembership_Title",
+        "卡妮娜会员",
+        "lettering",
         null,
         null,
-        "#ffe9a8"
+        null,
+        {
+          "serif": true,
+          "sections": [
+            {
+              "text": "卡妮娜",
+              "box": [
+                62,
+                34,
+                290,
+                112
+              ],
+              "colors": [
+                "#ffcc4c",
+                "#7e4b14",
+                "#b87922",
+                "#fff8a9",
+                "#f7bc25"
+              ]
+            },
+            {
+              "text": "会员",
+              "box": [
+                306,
+                22,
+                565,
+                114
+              ],
+              "colors": [
+                "#61eadb",
+                "#145758",
+                "#3c8c82",
+                "#f0fffc",
+                "#81dbc8"
+              ]
+            }
+          ],
+          "keep_teal_ink": [
+            [
+              50,
+              12,
+              228,
+              35
+            ]
+          ],
+          "keep_polygons": [
+            [
+              [
+                258,
+                24
+              ],
+              [
+                290,
+                5
+              ],
+              [
+                305,
+                13
+              ],
+              [
+                307,
+                25
+              ],
+              [
+                285,
+                43
+              ],
+              [
+                268,
+                46
+              ]
+            ]
+          ]
+        }
       ],
       [
-        "SlotBG",
-        "卡娜特别休息室",
-        "panel",
+        "KMDFUI_KannaMembership_Title_FX",
+        "卡妮娜会员",
+        "lettering",
+        null,
+        null,
+        null,
+        {
+          "serif": true,
+          "glow_only": true,
+          "sections": [
+            {
+              "text": "卡妮娜",
+              "box": [
+                62,
+                34,
+                290,
+                112
+              ],
+              "colors": [
+                "#57d3bc"
+              ]
+            },
+            {
+              "text": "会员",
+              "box": [
+                306,
+                22,
+                565,
+                114
+              ],
+              "colors": [
+                "#67e3df"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_ShopSmallAds_KannaMembership_Title",
+        "卡妮娜会员",
+        "lettering",
+        null,
+        null,
+        null,
+        {
+          "serif": true,
+          "sections": [
+            {
+              "text": "卡妮娜",
+              "box": [
+                23,
+                13,
+                166,
+                59
+              ],
+              "colors": [
+                "#ffcc4c",
+                "#7e4b14",
+                "#b87922",
+                "#fff8a9",
+                "#f7bc25"
+              ]
+            },
+            {
+              "text": "会员",
+              "box": [
+                76,
+                52,
+                230,
+                108
+              ],
+              "colors": [
+                "#61eadb",
+                "#145758",
+                "#3c8c82",
+                "#f0fffc",
+                "#81dbc8"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_KannaMembership_SlotBG",
+        "卡妮娜特别休息室",
+        "retouch",
         [
-          150,
-          355,
-          528,
-          424
+          147,
+          354,
+          530,
+          426
         ],
-        "#f2e7d2",
-        "#3a2a1a"
+        null,
+        "#32302b",
+        {
+          "source_colors": [
+            "#252321",
+            "#514b40"
+          ],
+          "tolerance": 265,
+          "serif": true,
+          "stroke": 1
+        }
       ],
       [
-        "SlotBG",
-        "30 天使用券",
-        "panel",
+        "KMDFUI_KannaMembership_SlotBG",
+        "30天使用券",
+        "retouch",
         [
-          195,
-          435,
-          469,
-          514
+          193,
+          437,
+          468,
+          512
         ],
-        "#f2e7d2",
-        "#1d6a58"
+        null,
+        "#00634e",
+        {
+          "source_colors": [
+            "#007766",
+            "#005344",
+            [
+              "#fff4e5",
+              24
+            ]
+          ],
+          "tolerance": 245,
+          "serif": true,
+          "stroke": 1
+        }
       ],
       [
-        "SlotBG",
-        "(可购买休息室)",
-        "panel",
+        "KMDFUI_KannaMembership_SlotBG",
+        "〈可购买休息室〉",
+        "retouch",
         [
-          583,
-          502,
-          783,
-          555
+          581,
+          504,
+          785,
+          553
         ],
-        "#f2e7d2",
-        "#2b3a44"
+        null,
+        "#075746",
+        {
+          "source_colors": [
+            "#005446",
+            "#4d7f6b",
+            [
+              "#fffbed",
+              28
+            ]
+          ],
+          "tolerance": 200,
+          "grow": 2
+        }
       ],
       [
-        "SlotBG",
+        "KMDFUI_KannaMembership_SlotBG",
         "购买奖励",
-        "panel",
+        "retouch",
         [
-          251,
+          252,
           651,
-          415,
-          704
+          383,
+          701
         ],
-        "#c0392b",
-        "#fff0d0"
+        null,
+        "#fff287",
+        {
+          "source_colors": [
+            "#ffe651",
+            "#ffffa4"
+          ],
+          "tolerance": 195,
+          "grow": 1
+        }
       ],
       [
-        "SlotBG",
-        "立即发放 9,900 塞拉",
-        "panel",
+        "KMDFUI_KannaMembership_SlotBG",
+        "即领 9,900 塞拉",
+        "retouch",
         [
-          444,
-          649,
-          801,
-          710
+          447,
+          646,
+          676,
+          708
         ],
-        "#f2e7d2",
-        "#5a3a1e"
+        null,
+        "#fff9ed",
+        {
+          "source_colors": [
+            "#fff7eb",
+            "#6f5245"
+          ],
+          "tolerance": 78,
+          "grow": 1
+        }
       ]
     ]
   ],
@@ -1461,6 +1667,58 @@
         null,
         null,
         "#ffe9a0"
+      ]
+    ]
+  ],
+  "sprite_item_03_new_equipment_10_title.npk": [
+    "",
+    [
+      [
+        "511",
+        "卡妮娜",
+        "retouch",
+        [
+          160,
+          501,
+          772,
+          742
+        ],
+        null,
+        "#fff069",
+        {
+          "source_colors": [
+            "#fff346",
+            "#d7c146"
+          ],
+          "tolerance": 176,
+          "grow": 1,
+          "serif": true,
+          "stroke": 0
+        }
+      ],
+      [
+        "511",
+        "会员",
+        "retouch",
+        [
+          91,
+          724,
+          839,
+          961
+        ],
+        null,
+        "#ecfff3",
+        {
+          "source_colors": [
+            "#f7ffff",
+            "#a9ddc5",
+            "#575759"
+          ],
+          "tolerance": 103,
+          "grow": 1,
+          "serif": true,
+          "stroke": 0
+        }
       ]
     ]
   ]
