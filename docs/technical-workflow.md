@@ -1,0 +1,168 @@
+# DNFM Windows 汉化技术手册
+
+本文以韩服 DNFM Windows 的 App `56.5.0`、资源 `56.5.107` 为例，解释从原版资源定位文字，到构建、覆盖和还原的完整过程。其他版本先确认官方原版文件及格式，再复用对应步骤。
+
+## 1. 准备原版和工作目录
+
+在仓库根目录运行示例。脚本资源工具使用 PowerShell 7，Unity 资源工具使用 Node.js。以下安装目录示例为 `D:\DNFM`，按本机路径替换即可。
+
+| 位置 | 用途 |
+| --- | --- |
+| 游戏安装目录 | 读取待处理版本的官方原版文件 |
+| `local/2227.zip` | 初次提取译文、字体及套装模板时使用的时风样本 |
+| `local/translation-memory.json` | 本地译文库，供后续版本重建 |
+| `output/` | 离线构建结果 |
+| `backups/` | 已验证的原版备份，按构建区分 |
+
+开始前退出游戏，等已经在进行的官方更新结束。从已还原的官方文件取基线，或者用同版本且已核对哈希的原版副本。需要下载样本时，见[恢复说明](recovery.md)。可用下列命令只读检查仓库认识的现版目标文件。
+
+~~~powershell
+pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot 'D:\DNFM' -Action Status
+~~~
+
+## 2. 识别画面上的韩文来自哪里
+
+同一界面可能同时读多种资源。装备描述已经是中文，但「套装效果」仍是韩文，就是读了不同的文字表。
+
+| 来源 | 怎么定位 | 本项目的例子 |
+| --- | --- | --- |
+| `StreamingAssets/script` | 从脚本索引查逻辑资源，再查文本键 | 背包、装备、技能、任务 |
+| `DNFM_Data/resources.assets` | 按 Unity 对象类型、名称和 ID 找资源 | `dnf.str` 套装属性模板、`Pretendard-Medium` 字体 |
+| `StreamingAssets/bundles` | 在场景的 UnityFS 资源中确认原文、字段和出现次数 | 战令「一键领取」、宠物预览「还原预览」 |
+| 图集 | 对照截图及素材名，确认文字是否画进图片像素 | 活动海报、部分战令档位和好友称号 |
+
+遇到方框，先验证译文能从文件读出，再看文字控件的字体有没有对应字形。城镇标签曾在只加备用字体名称后仍显示方框。替换内嵌的 `Pretendard-Medium` 字体本体后，游戏内才验证为中文。
+
+## 3. 手工推导单条文字怎么写回
+
+以 `kUI_InventoryWindow_05` 对应的 `장비 → 装备` 为例。先用已知构建跑一遍原版检查，再生成单条样包。
+
+~~~powershell
+pwsh -File ./tools/Inspect-TextTables.ps1 -GameRoot 'D:\DNFM'
+pwsh -File ./tools/Build-WindowsTextSample.ps1 -GameRoot 'D:\DNFM' -OutputArchive ./output/learning-equipment.zip
+~~~
+
+第一条应报告 `shared keys=7616`，并确认单条译文编码往返。第二条会输出索引、分包和 `sample.json`。若输出已存在，换一个文件名。
+
+### 定位
+
+已验证构建的索引是 `DNFM_Data/StreamingAssets/script/script_compressed_kor_sh.bytes`。索引和单条分包记录都采用原始 LZ4 块，末尾 4 字节记录小端解压长度。解压索引后，前四字节为 `2VHS`，其后四字节为记录数，再之后每条记录占 22 字节。
+
+| 记录内偏移 | 长度 | 内容 |
+| ---: | ---: | --- |
+| 0 | 8 | 逻辑路径的 xxHash64 |
+| 8 | 2 | 保留原值 |
+| 10 | 4 | 分组编号 |
+| 14 | 4 | 记录在对应分包中的偏移 |
+| 18 | 4 | 压缩记录的字节数 |
+
+通用韩文表的逻辑路径是 `script/string/string.kor.str`。路径转小写、按 UTF-16LE 编码，再计算 xxHash64。用结果在索引里定位到第 1 组，从 `script_compressed_kor_1_1_u_p.bytes` 读取这段压缩记录。
+
+### 修改和重封
+
+1. 解 LZ4，再对文字字节使用该构建的文本掩码做异或，得到 UTF-8 的 `文本键>正文`。
+2. 找到 `kUI_InventoryWindow_05>장비`，只换分隔符右侧。保留其他行、原有换行、占位符和富文本标记。
+3. 对新的 UTF-8 字节做同样的文本变换，重新编码成 LZ4 记录，写上新的解压长度。
+4. 把新记录放回分包，更新索引里的本条长度。如果长度变化，同组后续记录的偏移也要增减相应字节。索引和分包成对输出。
+5. 用新索引重新定位并读回，核对只改了目标键。同组其他资源的压缩正文应逐字节一致。
+
+直接看 [ScriptBlockReader.cs](../tools/ScriptBlockReader.cs) 的读块逻辑、[StrTable.cs](../tools/StrTable.cs) 的文字变换，以及 [WindowsTextSample.cs](../tools/WindowsTextSample.cs) 的重封和读回。文本掩码定位依赖游戏构建。固定偏移只适用于已验证样本。[单条实验清单](experiments/windows-equipment-offline.json)记录了可比对的哈希。
+
+## 4. 用同一套逻辑构建版本化文字包
+
+译文库的结构是 **资源 ID → 文本键 → [韩文原文, 中文译文]**。程序只在 ID、键、韩文原文一致时复用译文，并检查格式标记。新键、改过的韩文和格式不兼容的条目保留原文，等待复核。
+
+时风样本的 `f398` 是差异索引，安卓分组与 Windows 存在差异。已验证的替换分包要先按照分包内偏移，用 `f398` 压缩数据的对应字节异或，再按原版 LZ4 和文字格式读出译文。本项目按逻辑资源和键合并译文。
+
+已有译文库时直接构建：
+
+~~~powershell
+pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot 'D:\DNFM'
+~~~
+
+译文库丢失时，在匹配的原版构建上重新导入一次：
+
+~~~powershell
+pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot 'D:\DNFM' -ArchivePath ./local/2227.zip -SaveTranslationMemory -OutputArchive ./output/learning-import-2227.zip
+~~~
+
+输出 ZIP 包含两份脚本资源和 `localization.json`。清单记录游戏和程序集指纹、每份原版与构建资源的 SHA-256，以及翻译、未命中和原文变化等统计。这个版本化入口用于脚本文字包。
+
+## 5. 离线复现现版八文件测试包
+
+现版组合包由两份脚本资源、一份 `resources.assets` 和五份场景包组成。下面从原版安装和归档的时风 ZIP 生成各部分。这里给文字构建传空的韩文回退规则，以复现配合新字体使用的全中文文字包。字体取自时风的 `f6bc`，套装和属性的 28 条译文来自 `ec82` 中的 `dnf.str`。两个构建依次修改同一个 Windows 资源副本。最后构建战令和宠物预览的场景包。
+
+~~~powershell
+$game = 'D:\DNFM'
+$work = Join-Path (Get-Location).Path 'output\manual-rebuild'
+New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
+
+$ruleFile = Join-Path $work 'empty-hud-rules.json'
+Set-Content -LiteralPath $ruleFile -Value '{}' -Encoding UTF8
+$textZip = Join-Path $work 'text.zip'
+pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot $game -ArchivePath ./local/2227.zip -HudOriginalTextPath $ruleFile -OutputArchive $textZip
+if ($LASTEXITCODE -ne 0) { throw '文字包构建失败' }
+
+$font = Join-Path $work 'font-sample.assets'
+$assets = Join-Path $work 'set-effects-sample.assets'
+$prefabs = Join-Path $work 'prefabs'
+node ./tools/Build-ShifengFontSample.cjs "$game\DNFM_Data\resources.assets" ./local/2227.zip $font
+if ($LASTEXITCODE -ne 0) { throw '字体构建失败' }
+node ./tools/Build-SetEffectsSample.cjs $font ./local/2227.zip $assets
+if ($LASTEXITCODE -ne 0) { throw '套装文字构建失败' }
+node ./tools/Build-PrefabLabels.cjs $game $prefabs ./docs/baselines/windows-ui-56.5.107.json
+if ($LASTEXITCODE -ne 0) { throw '场景包构建失败' }
+
+$stage = Join-Path $work 'archive'
+Expand-Archive -LiteralPath $textZip -DestinationPath $stage
+Copy-Item -LiteralPath $assets -Destination (Join-Path $stage 'resources.assets')
+Get-ChildItem -LiteralPath $prefabs -File -Filter '*.npk' | Copy-Item -Destination $stage
+$files = @(Get-ChildItem -LiteralPath $stage -File | Where-Object Name -ne 'localization.json')
+if ($files.Count -ne 8) { throw '测试包应包含八个文件' }
+$zip = Join-Path $work 'windows-localization-ui-labels.zip'
+Compress-Archive -LiteralPath $files.FullName -DestinationPath $zip
+$files | Get-FileHash -Algorithm SHA256
+~~~
+
+如已建过，换一个工作子目录。组合包要求八个文件都位于 ZIP 根目录，并符合[现版应用脚本](../tools/Test-EquipmentPatch.ps1)里的目标哈希。ZIP 自身的 SHA-256 可以因压缩参数或文件时间不同而变化。安装核对的是解包后的八个资源。
+
+## 6. 手动覆盖、检查和还原
+
+先退出游戏并等待已在进行的更新结束。初次练习可在可写测试副本上完成。覆盖前逐个核对原版文件和构建资源的 SHA-256，并把原版保存到游戏目录外。
+
+| ZIP 里的文件 | 安装目录下的目标位置 |
+| --- | --- |
+| `script_compressed_kor_sh.bytes`、`script_compressed_kor_1_1_u_p.bytes` | `DNFM_Data/StreamingAssets/script/` |
+| `resources.assets` | `DNFM_Data/` |
+| 五份场景 `.npk` | `DNFM_Data/StreamingAssets/bundles/` |
+
+手工操作时，先准备齐所有源文件和备份，再替换，并重新核对整组哈希。如果中途失败，用同版本的原版备份恢复已经改变的文件。应用脚本会先验证原版和补丁，再用与目标同目录的临时文件替换。每个文件单独替换，完成后需要检查整组。失败时脚本只回滚仍匹配刚写入哈希的对象。
+
+对现版组合包，可指定上一节生成的 ZIP：
+
+~~~powershell
+$game = 'D:\DNFM'
+$zip = './output/manual-rebuild/windows-localization-ui-labels.zip'
+pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot $game -Action Install -ArchivePath $zip
+pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot $game -Action Status
+pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot $game -Action Restore
+~~~
+
+已有默认路径下的组合包时，可双击仓库 `tools/` 下的 `Apply-Equipment-Test.cmd`、`Check-Equipment-Test.cmd` 和 `Restore-Equipment-Test.cmd`。只做版本化文字包时，应用、检查和还原都传入同一份 `-ArchivePath`，并增加 `-VersionedPack`。版本化 ZIP 也可拖到对应的应用或还原入口。
+
+- **Original** · 文件哈希与已知原版一致。
+- **Patched** · 文件哈希与所选补丁一致。
+- **LegacyPatched** · 命中了脚本认识的旧测试补丁。
+- **Unknown** · 文件不在已知集合中。先核对版本，恢复新版资源时优先使用官方修复。
+
+还原只回写已识别的补丁文件，并验证备份。正常启动后如果显示 `Original`，说明查询时文件是原版。判断是不是在本轮启动中被写回，需要启动前的哈希对照。此前已观察到启动器恢复修改过的资源。离线通过和游戏画面生效需要分别验收。
+
+## 7. 下一次更新
+
+1. 更新前先还原。让官方更新完整结束，保存新版原版哈希及备份。
+2. 用本地译文库重建文字包。检查新增键、原文变化和格式异常。脚本格式不兼容时，回到单条样本验证。
+3. 运行 `tools/Check-Updated-Ui.cmd`，找出新增或变化的战令、称号和活动资源。旧的内嵌文字规则只在字段与目标对象仍匹配时复用。
+4. 检查索引和文件哈希。游戏内先看选角页、城镇字体，再抽查装备、战令和宠物预览。验收结果记入对应版本。
+5. 确认新版后保留新基线。较早版本的备份留在各自目录。
+
+图片里的韩文需要对应素材的中文图。时风安卓样本和 Windows 的一些素材名对应，但纹理编码可能不同。比较具体内容和尺寸、图集布局后，才进行单项测试。剩余问题及当前入口见[接手说明](handoff.md)和[维护 Skill](../skills/dnfm-localization/SKILL.md)。

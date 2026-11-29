@@ -13,6 +13,8 @@
 
 ## 从这里接手
 
+- [DNFM Windows 汉化技术手册](docs/technical-workflow.md) 从单条资源讲解到整包构建、手动覆盖和版本还原。
+
 - [丢失本地文件时怎么恢复](docs/recovery.md) 提供样本下载、SHA-256 和复现命令。
 - [接手说明与实验结果](docs/handoff.md) 记录已确认的资源结构、目前的阻塞点和下一次实验。
 - [资源格式与失败实验](docs/format-notes.md) 保存资源映射和已经验证会失败的路径。

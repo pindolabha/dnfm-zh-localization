@@ -29,4 +29,4 @@ pwsh -File ./tools/Inspect-AndroidIndex.ps1 -GameRoot 'D:\DNFM' -ArchivePath ./l
 - [资源格式与失败实验](format-notes.md) 保存两端资源映射及已排除的方向。
 - [单点实验记录](experiments/) 保存背包按钮和任务样本的原文、替换目标及校验值。
 
-Release 归档的是研究输入。Windows 侧暂时还没有通过游戏内加载验证的汉化包。
+Release 归档的是研究输入。现版 Windows 已收到基础文字及字体的游戏内验证反馈。复现实验和重建现版样包见 [技术手册](technical-workflow.md)。
