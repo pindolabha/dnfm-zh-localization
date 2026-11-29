@@ -83,6 +83,9 @@
     "KMDFUI_Mileageshop_BG": "fb622e41fcfc73a10feee31a0cf9019baa4107a706bc6d592f82c27746ad1c13",
     "KMDFUI_Mileageshop_Btn": "7fc8447866882e6bb659389cf369a0c277d7d4931ba8d3ccee166de1f8b0df96"
   },
+  "ui_atlas_contents_event_pkginuyashapreviewevent.npk": {
+    "KMDFUI_PKGInuyashaPreviewEvent_BG": "b0b2d1d92680967c8f8127370376a7ade4d65aa634dbae8f2e611612e42c79a8"
+  },
   "ui_atlas_contents_event_unionofclashevent.npk": {
     "KMDFUI_UnionOfClashEvent_Btn01": "6e923919dc32e619a9f439e45817f3603d49e87bf4813260a921201f76c19fd1",
     "KMDFUI_UnionOfClashEvent_Btn02": "e67ecc640c0ad7b7c7ee529655e2cae45295b93f96fb97c8b21df939ad41a610",

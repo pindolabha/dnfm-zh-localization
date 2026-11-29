@@ -232,5 +232,13 @@
     "Original": "a7553841ff189ca99ee2769385f70d8ade987835dec76942a55ffedf8d31000d",
     "Patched": "83e09b14a068d0b4c5fe3b3df24115303ca3ce42b4bad5b1f61598796bc3fb3b",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_event_pkginuyashapreviewevent.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "fd30087fd420abae9d7f19e7c5ee72fe4cc4f35abc618db882084f12adf5adc2",
+    "Patched": "0897479b0104d9d1b65abc269062da9ebc17c581964d50809d58a63b772e08bb",
+    "LegacyPatched": []
   }
 ]

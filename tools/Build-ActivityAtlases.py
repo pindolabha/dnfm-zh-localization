@@ -47,7 +47,7 @@ def draw_label(image, rule, font_file):
             box = (box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0)
         x0, y0, x1, y1 = clamped_area((x0, y0, x1, y1), box)
         w, h = x1 - x0, y1 - y0
-    if style in {"panel", "banner"}:
+    if style in {"panel", "banner", "stamp"}:
         draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
         if style == "banner":
             draw.rectangle((x0, y0, x1 - 1, y1 - 1), outline=ink, width=max(1, min(h, w) // 30))
@@ -106,7 +106,7 @@ def draw_label(image, rule, font_file):
             draw.polygon([(cx, cy - half_h), (cx + half_w, cy), (cx, cy + half_h), (cx - half_w, cy)],
                          fill=plate, outline=edge)
 
-        size = max(8, int(h * 0.82))
+        size = max(4, int(h * 0.82))
         font = ImageFont.truetype(str(font_file), size)
         stroke_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
         stroke_draw = ImageDraw.Draw(stroke_layer)
@@ -119,7 +119,7 @@ def draw_label(image, rule, font_file):
             char_width = bounds[2] - bounds[0]
             if char_width > cell_width * 0.94:
                 scale = cell_width * 0.94 / char_width
-                font = ImageFont.truetype(str(font_file), max(8, int(size * scale)))
+                font = ImageFont.truetype(str(font_file), max(4, int(size * scale)))
                 stroke_draw = ImageDraw.Draw(stroke_layer)
                 mask_draw = ImageDraw.Draw(fill_mask)
                 bounds = stroke_draw.textbbox((0, 0), char, font=font, stroke_width=3)
@@ -194,7 +194,7 @@ def draw_label(image, rule, font_file):
                 y += line_height + gap
             return image
 
-    for size in range(max(8, int(h / len(lines))), 3, -1):
+    for size in range(max(4, int(h / len(lines))), 3, -1):
         font = ImageFont.truetype(str(font_file), size)
         bounds = [draw.textbbox((0, 0), line, font=font, stroke_width=stroke) for line in lines]
         line_heights = [b - t for _, t, _, b in bounds]
@@ -338,4 +338,6 @@ if __name__ == "__main__":
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"))
     parser.add_argument("--review", action="store_true", help="Write previews and proposed pixel hashes for review")
     build(parser.parse_args())
+
+
 
