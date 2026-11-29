@@ -23,6 +23,13 @@ def image_box(rect, height):
 def draw_label(image, rule, font_file):
     _, text, style, area, fill, ink = rule
     width, height = image.size
+    # Text-only sprites: size the Chinese to the original glyph box, so the
+    # replacement keeps the original visual size instead of filling the sprite.
+    if style == "clear" and area is None:
+        box = image.getchannel("A").getbbox()
+        if box:
+            area = [box[0] * 1000 / width, box[1] * 1000 / height,
+                    box[2] * 1000 / width, box[3] * 1000 / height]
     if area is None:
         area = [0, 0, 1000, 1000]
     x0, y0, x1, y1 = [round(v * n / 1000) for v, n in zip(area, (width, height, width, height))]

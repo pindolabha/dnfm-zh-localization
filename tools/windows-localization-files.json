@@ -78,7 +78,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "66385F1231F8DF847AB0ECC4BFE0D10C2FB135F49F99D05A27A767767F24D118",
-    "Patched": "C821BBAFC1F5A3D051604600A1EB8C2C74EC271415179CF2809BEBC587557298",
+    "Patched": "c821bbafc1f5a3d051604600a1eb8c2c74ec271415179cf2809bebc587557298",
     "LegacyPatched": []
   },
   {
@@ -86,7 +86,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "019BAC7BF2408E87A8EFBCB4DE2A3529FE9502090BF8A8B782F38FCA6214DFD6",
-    "Patched": "42197f8c2854f20d42c81e663efc2b44a16416878af3302c4b56f055a982a10c",
+    "Patched": "68e4bdfc63d46a7b10d1c54c834693c23479188f511949561ccf18180306afb5",
     "LegacyPatched": []
   },
   {
@@ -94,7 +94,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "6A32A3874A599DF87E3C0693AE30D20923322A2FF4A221FA8B2A98976B054790",
-    "Patched": "97f8de2f508f3fb0fe41e67b006d8a394e76229357111e0c21635f64e1cdb230",
+    "Patched": "815eb23d80ca2205e4818f1bea7d3ebf4174a821b3c9f5e8ff30702f0f5878f1",
     "LegacyPatched": []
   },
   {
@@ -102,7 +102,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "7B0DBC3BBBE78A3A54A49C5F9C93CC726E18C1219A1B7D8B5833E64CEFB49B46",
-    "Patched": "E30A837618683CC705D7C771BB7AA79C92FC673B60AA70246AD71F3F120D2C6E",
+    "Patched": "e30a837618683cc705d7c771bb7aa79c92fc673b60aa70246ad71f3f120d2c6e",
     "LegacyPatched": []
   },
   {
@@ -110,7 +110,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "408D26D4694A5F086CBA1D568D21014E7FF3BBF44B7298E26171FE3391B0354D",
-    "Patched": "BB28A272ED0E11A7EB581A6A2DA446B01B5FE69442A2C816B9501420C334E849",
+    "Patched": "bb28a272ed0e11a7eb581a6a2da446b01b5fe69442a2c816b9501420c334e849",
     "LegacyPatched": []
   },
   {
@@ -118,7 +118,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "2BBE9456399C2A03F26635CD9C3D80106EDEFF6358DD98D742122EE16CB141FE",
-    "Patched": "644feb3fa714d6102406c74366a77e40aeb01c65f89122eb71769665c8f036b0",
+    "Patched": "aa67ce8bb97be9e692e2dd1b6da2bc7e81a21a7c36840fc191c0a2c83b6f996e",
     "LegacyPatched": []
   },
   {
@@ -126,7 +126,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "E812ACF8D4378A5EB9EBE659A2D325A87F4B9D58CAE4330B3A4717184B295F90",
-    "Patched": "BB18E1FFFB27C2506BC8886059483CD6A6D56786C00C33DAB79FC4D0C2630C55",
+    "Patched": "bb18e1fffb27c2506bc8886059483cd6a6d56786c00c33dab79fc4d0c2630c55",
     "LegacyPatched": []
   },
   {
@@ -134,7 +134,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "27FB18E73C8837DBC5BC4ABE8D0EACF2DA0F74F421463029181F06E9B96AD7F1",
-    "Patched": "E22D3BA9626EA2D943DA848B9507328761EC2165BCC9DE2A485F72216C2BF3AF",
+    "Patched": "e22d3ba9626ea2d943da848b9507328761ec2165bcc9de2a485f72216c2bf3af",
     "LegacyPatched": []
   },
   {
@@ -166,7 +166,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "e469571f4a50ae25b66384c509b20c285184053bf3953b795d8e7ffcee3d55bf",
-    "Patched": "a86043fed163edcd3f79029355422238f46abdc20c72fec51f9cbcf8b621a21a",
+    "Patched": "5e23c1491f26f6c44400237ff83b9edae32e248779b4041fddbbcd81cbda712c",
     "LegacyPatched": []
   },
   {
@@ -174,7 +174,7 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "05494905655df548c574c4047e9134b7f3cb16cb027429073f584a13e8286368",
-    "Patched": "95d0fbb92bd459b0a34c3a0e093db7c60ba3d87b2ac5868a9226a364623e8083",
+    "Patched": "65c0247e6d93c5f0ddf3be37f2f08ebb3d89bca48609f0f05d3e899792622361",
     "LegacyPatched": []
   },
   {
@@ -191,6 +191,22 @@
     "Source": "scene",
     "Original": "65F272AEDD19C88732706819135EAA9542C53FC5F02BEF9EA840F2D230DC8443",
     "Patched": "3FAACE3025835F5366991A6A91C1187406E6237791D098BBAB39CE45666A35DE",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_event_inuyasha7daysattendanceevent.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "4a980e1819b09c79b9fd6493cb5bbb7738b640749e0b77d97e2d9beeb77b5cc1",
+    "Patched": "3a67f3b21e26431a36647af94df9818ba2bc0c98dc302b2497368bd9d62091aa",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_pass_arad.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "6c4363a4d7d7cfc2f16cbe0122f5c95e179028643693cbfeb5bcf6aaff16bb5e",
+    "Patched": "7685cd26bcac29a1a063744122fae877b144ad32d702fb709f80f65f868128b9",
     "LegacyPatched": []
   }
 ]

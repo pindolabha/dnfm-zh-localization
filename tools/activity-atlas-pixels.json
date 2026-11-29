@@ -48,6 +48,19 @@
     "KMDFUI_DistortedBondRewardEvent_Btn": "c0e8e7507cd06811be93fb09ea1cc922dcdf93305f9b0b76aa5921aa7ce3b0f6",
     "KMDFUI_DistortedBondRewardEvent_Title": "a159e19f8c60347cba336914741f55064392144e66e67e30f9581dd6670df893"
   },
+  "ui_atlas_contents_event_inuyasha7daysattendanceevent.npk": {
+    "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Complete": "380c9dbde08bf3a6ffb2452a4741214fea2c5531b6dac067e1e8ba595c7afd28",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Notyet": "4e59098684fb829e66439a757def50e34956d7755e98278a5e5096daa642590c",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_Btn_Recieve": "9125f9da52e7079b8a796fce3107ed402a0ecaaeec1ab17c912607058b8eab60",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_01": "f65fc32b8906f09422b63439f6f1f12efd936a0576280ccc3a60691ef844c17a",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_02": "45a3586d1f909684243230af969587aa6448e10f3dd58533631d73042892b327",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_03": "a184e94de8a686d7d92fdc89ae017365048b34d5d9cbbc1327969d7c9655b2d6",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_04": "7ac2c6f01894b8024d694c2fee83297997ce5355d7597ab944ad3fa596b307c9",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_05": "cbc63730c8d108234a7b0966f91ebeb48237daecc4b6c99f0871d1af992192d7",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_06": "28974f4642ba571e8b0f93a820a98c1d1f2b062a2ccd049a1d08bfd9f3a813f1",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_ImgText_07": "a19eaaad3447ccbf9e0459d6177fa5167a602f8648a1afed53610ff6ea3dca04",
+    "KMDFUI_Inuyasha7daysAttendanceEvent_Title": "e7c6effc2c0ddbe7d030e50a7347cfd923371b7d53e0bb91fa305e2e87104eba"
+  },
   "ui_atlas_contents_event_mileageshopevent.npk": {
     "KMDFUI_Mileageshop_BG": "fb622e41fcfc73a10feee31a0cf9019baa4107a706bc6d592f82c27746ad1c13",
     "KMDFUI_Mileageshop_Btn": "7fc8447866882e6bb659389cf369a0c277d7d4931ba8d3ccee166de1f8b0df96"
@@ -59,6 +72,14 @@
     "KMDFUI_UnionOfClashEvent_Btn04": "71cb32369a03777c58f0cd0b49fa26dc8d998cb1e4661a501f66cd6b4adae5bc",
     "KMDFUI_UnionOfClashEvent_SpeechBubble": "76d8203e53d20b2f6639e8a745a16466a16c5c76dca95e1962ed04807e48f663",
     "KMDFUI_UnionOfClashEvent_Title": "007483556e14d07ad4e8791876ed8cd1d8f8ccd28bdc52e9d79baab0cfcfb011"
+  },
+  "ui_atlas_contents_pass_arad.npk": {
+    "KMDFUI_Pass_Arad_Btn_AllReceive": "5200ad8c14b9b9f8f0d2dc32bc9316c4bbee6e99a3dc33ce5dde5f2a86ebb3e2",
+    "KMDFUI_Pass_Arad_ListRewardTitle01": "a59cc433160280f39f8b31132777a91368211057a701ec2388a55ee0ffa2b7c2",
+    "KMDFUI_Pass_Arad_ListRewardTitle02": "c52959d437ee29161051f21fa68f34f92c84ef025ae44612a18dac6709aeacc0",
+    "KMDFUI_Pass_Arad_ListRewardTitle03": "2b2c76345361cae1ed6d46c10c33eb1b9e4b6e21f6e4f0a9b656122fb3c1c87b",
+    "KMDFUI_Pass_Arad_RewardBg": "d5e74df3655f13208c0da038ce6741d0cacdd5f790a3212c67a2c2600d873cb6",
+    "KMDFUI_Pass_Arad_Title": "0d15ac47340216b2c0d465fc2862c40f0a8f6a4cae7148c339ecbc11105c9b4f"
   },
   "ui_atlas_contents_ropeminigame.npk": {
     "KMDFUI_RopeMiniGame_BtnRetry": "3ef410e78f5226082c6101ac810be45a9d84c6e371d16ffb304f3599aea301c6",

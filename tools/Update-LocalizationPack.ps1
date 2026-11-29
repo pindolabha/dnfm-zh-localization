@@ -1,0 +1,139 @@
+#Requires -Version 7.0
+<#
+固定流水线：图集清单 -> 构建 -> 程序审查（字号/溢出）-> 更新清单 -> 合并 -> 校验 -> 可选安装。
+所有输入输出都由固定文件决定：
+  tools/activity-atlas-labels.json      图集与文字规则（固定清单）
+  tools/activity-atlas-pixels.json      原图像素基线
+  tools/windows-localization-files.json 组合包资源清单
+  backups/<版本>/                       原版资源
+失败即停，不写半成品。
+#>
+param(
+    [string] $GameRoot = 'D:\DNFM',
+    [string] $BackupRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\905A3A3BC64C-D17DE83B0C9B'),
+    [switch] $Apply
+)
+
+$ErrorActionPreference = 'Stop'
+
+$project = Split-Path -Parent $PSScriptRoot
+$rulesPath = Join-Path $PSScriptRoot 'activity-atlas-labels.json'
+$catalogPath = Join-Path $PSScriptRoot 'windows-localization-files.json'
+$pipeline = Join-Path $project 'output\pipeline'
+$buildRoot = Join-Path $pipeline 'build-root'
+$atlasOut = Join-Path $pipeline 'atlas'
+$reviewOut = Join-Path $pipeline 'review'
+$packPath = Join-Path $project 'output\windows-localization-ui-labels.zip'
+
+foreach ($directory in @($buildRoot, $atlasOut, $reviewOut)) {
+    if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+}
+New-Item -ItemType Directory -Path (Join-Path $buildRoot 'DNFM_Data\StreamingAssets\bundles') -Force | Out-Null
+
+$rules = Get-Content -Raw -LiteralPath $rulesPath | ConvertFrom-Json
+$atlasNames = @($rules.PSObject.Properties.Name)
+$gameBundles = Join-Path $GameRoot 'DNFM_Data\StreamingAssets\bundles'
+$backupBundles = Join-Path $BackupRoot '.'
+$missing = @()
+foreach ($name in $atlasNames) {
+    $source = Join-Path $BackupRoot $name
+    if (-not (Test-Path -LiteralPath $source)) { $source = Join-Path $gameBundles $name }
+    if (-not (Test-Path -LiteralPath $source)) { $missing += $name; continue }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $buildRoot "DNFM_Data\StreamingAssets\bundles\$name")
+}
+if ($missing.Count -gt 0) { throw ("Missing source atlases: " + ($missing -join ', ')) }
+Write-Host ("[1/6] sources: {0} atlases" -f $atlasNames.Count)
+
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow --with etcpak python (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py') $buildRoot $atlasOut
+if ($LASTEXITCODE -ne 0) { throw 'Atlas build failed.' }
+Write-Host '[2/6] atlas build ok'
+
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Review-AtlasText.py') $buildRoot $atlasOut $rulesPath $reviewOut
+if ($LASTEXITCODE -ne 0) { throw 'Atlas review failed.' }
+$report = @(Get-Content -Raw -LiteralPath (Join-Path $reviewOut 'atlas-text-review.json') | ConvertFrom-Json)
+$failures = @($report | Where-Object { $_.flag -in @('overflow', 'empty', 'missing') })
+$warnings = @($report | Where-Object { $_.flag -in @('size') })
+if ($failures.Count -gt 0) {
+    $failures | ForEach-Object { Write-Host ("FAIL {0}: {1}" -f $_.sprite, $_.flag) }
+    throw 'Atlas review gate failed: text overflows or is missing.'
+}
+$warnings | ForEach-Object { Write-Host ("WARN {0}: height_ratio={1} width_ratio={2}" -f $_.sprite, $_.height_ratio, $_.width_ratio) }
+Write-Host ("[3/6] review ok ({0} rules, {1} warnings)" -f $report.Count, $warnings.Count)
+
+$catalog = @(Get-Content -Raw -LiteralPath $catalogPath | ConvertFrom-Json)
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $atlasOut 'activity-atlases.json') | ConvertFrom-Json
+$list = [Collections.Generic.List[object]]::new()
+foreach ($entry in $catalog) {
+    if ($entry.Source -ne 'atlas' -or $atlasNames -contains $entry.Name) { $list.Add($entry) }
+}
+foreach ($name in $atlasNames) {
+    $value = $manifest.$name
+    if ($null -eq $value) { throw "Atlas missing from build manifest: $name" }
+    $entry = $list | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+    if ($entry) {
+        if ($entry.Original -ne $value.originalSha256) { throw "Atlas original changed without review: $name" }
+        $entry.Patched = $value.patchedSha256
+    } else {
+        $list.Add([pscustomobject]@{
+            Name = $name
+            Directory = 'DNFM_Data\StreamingAssets\bundles'
+            Source = 'atlas'
+            Original = $value.originalSha256
+            Patched = $value.patchedSha256
+            LegacyPatched = @()
+        })
+    }
+}
+$list | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $catalogPath -Encoding UTF8
+Write-Host ("[4/6] catalog: {0} files" -f $list.Count)
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$baseDir = Join-Path $pipeline 'base'
+$sceneDir = Join-Path $pipeline 'scene'
+foreach ($directory in @($baseDir, $sceneDir)) {
+    if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+    New-Item -ItemType Directory -Path $directory | Out-Null
+}
+$zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $packPath).Path)
+try {
+    foreach ($entry in $list) {
+        if ($entry.Source -eq 'base') {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($entry.Name), (Join-Path $baseDir $entry.Name), $true)
+        } elseif ($entry.Source -eq 'scene') {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($entry.Name), (Join-Path $sceneDir $entry.Name), $true)
+        }
+    }
+} finally { $zip.Dispose() }
+$baseZip = Join-Path $pipeline 'base.zip'
+if (Test-Path -LiteralPath $baseZip) { Remove-Item -LiteralPath $baseZip -Force }
+Compress-Archive -LiteralPath (Get-ChildItem $baseDir -File).FullName -DestinationPath $baseZip
+$merged = Join-Path $pipeline 'windows-localization-ui-labels.zip'
+if (Test-Path -LiteralPath $merged) { Remove-Item -LiteralPath $merged -Force }
+pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Merge-WindowsActivityPack.ps1') -BasePath $baseZip -AtlasDirectory $atlasOut -SceneDirectory $sceneDir -OutputPath $merged
+if ($LASTEXITCODE -ne 0) { throw 'Pack merge failed.' }
+Write-Host '[5/6] pack merged'
+
+$check = [IO.Compression.ZipFile]::OpenRead($merged)
+$bad = 0
+try {
+    foreach ($entry in $list) {
+        $item = $check.GetEntry($entry.Name)
+        if ($null -eq $item) { Write-Host ("MISSING {0}" -f $entry.Name); $bad++; continue }
+        $stream = $item.Open()
+        try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) } finally { $stream.Dispose() }
+        if ($hash -ne $entry.Patched) { Write-Host ("MISMATCH {0}" -f $entry.Name); $bad++ }
+    }
+} finally { $check.Dispose() }
+if ($bad -ne 0) { throw 'Pack hash verification failed.' }
+Copy-Item -LiteralPath $merged -Destination $packPath -Force
+Write-Host ("[6/6] pack verified: {0} files" -f $list.Count)
+
+if ($Apply) {
+    if (@(Get-Process -Name 'DNFM', 'NGM64' -ErrorAction SilentlyContinue).Count -gt 0) {
+        Write-Host 'Game is running; skipping install. Restart and let the watcher apply it.'
+    } else {
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-EquipmentPatch.ps1') -GameRoot $GameRoot -Action Install
+        if ($LASTEXITCODE -ne 0) { throw 'Install failed.' }
+        Write-Host 'Installed.'
+    }
+}
