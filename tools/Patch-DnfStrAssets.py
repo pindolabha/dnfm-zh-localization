@@ -60,9 +60,11 @@ def main() -> None:
         index = matches[0]
         before = lines[index]
         suffix = b"\r" if before.endswith(b"\r") else b""
-        line = f"{key}>{text}".encode("utf-8") + suffix
-        if len(before) != len(line):
-            raise SystemExit(f"key {key}: byte length {len(before)} -> {len(line)} would change the file")
+        body = f"{key}>{text}".encode("utf-8")
+        if len(body) + len(suffix) > len(before):
+            raise SystemExit(f"key {key}: replacement is longer than the original line")
+        body += b" " * (len(before) - len(suffix) - len(body))
+        line = body + suffix
         at = start + offsets[index]
         if data[at:at + len(before)] != before:
             raise SystemExit(f"key {key}: line not found inside {TEXT_ASSET}")
@@ -76,3 +78,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
