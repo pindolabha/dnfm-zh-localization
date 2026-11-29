@@ -7,7 +7,12 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 
 - 更新前通过 tools/Restore-Equipment-Test.cmd 还原当前已知旧包。版本包用同一个 ZIP 进行应用、检查与还原。遇到未知哈希，保留文件并确认版本。
 - 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.cmd` 启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。旧八文件包曾实测约 1.5 秒，文件增加后的耗时需要复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
-- 让游戏通过原启动入口完成更新。以新版本的原版脚本资源为输入，运行 tools/Build-WindowsLocalization.ps1。正常重建使用本机 local/translation-memory.json。
+
+## 游戏更新后重建
+
+- 等官方更新完成，确认输入是当前版本原版资源。
+- **文字包入口**：[Build-Updated-Localization.cmd](../../tools/Build-Updated-Localization.cmd)。双击会调用 `tools/Build-WindowsLocalization.ps1`，使用本机 `local/translation-memory.json` 重建版本化文字包，输出到 `output/windows-localization-<版本指纹>.zip`。自动执行或需要指定游戏目录、输出路径时，直接调用同一个 PowerShell 构建脚本。
+- **完整组合包入口**：[技术文档第 5 节](../../docs/technical-workflow.md#5-构建现版组合包)。在文字构建之后检查字体、场景和活动素材，按共享资源清单合并并验证，再更新默认 Apply 读取的 ZIP。
 - 译文按资源 ID、文本键及韩文原文同时匹配。新键、原文变化和标记不兼容的条目保持原文。逐条检查改名或旧键复用，确认含义和占位符后再补录译文。
 - 如果构建报索引或文字解码不兼容，检查资源布局、编码和工具中的构建偏移，以未修改的资源重新验证。保持构建与游戏安装分离。
 - 新 ZIP 的 localization.json 记录原版和输出哈希。使用 Test-EquipmentPatch.ps1 -VersionedPack -ArchivePath <ZIP> -Action Status、Install 或 Restore。新版首次使用先检查选角页及任务栏。
