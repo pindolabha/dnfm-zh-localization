@@ -39,6 +39,44 @@ def draw_label(image, rule, font_file):
     lines = text.splitlines()
     stroke = 1 if style == "clear" and h >= 16 else 0
     inset = 0.96 if style == "clear" else 0.90
+
+    def metrics(line, size):
+        font = ImageFont.truetype(str(font_file), size)
+        b = draw.textbbox((0, 0), line, font=font, stroke_width=stroke)
+        return font, b, (b[2] - b[0], b[3] - b[1])
+
+    def largest(line, cap):
+        for candidate in range(max(4, cap), 3, -1):
+            _, _, (line_width, _) = metrics(line, candidate)
+            if line_width <= w * inset:
+                return candidate
+        raise ValueError(f"Text does not fit sprite {rule[0]}: {line!r}")
+
+    # Art titles keep the original layout: a short headline is larger than a
+    # long subtitle. Size each line to the box width, then scale the whole
+    # block down until it fits the box height. Balanced multi-line text (body
+    # copy, bubbles) falls through to the single-size path below.
+    if style == "clear" and len(lines) > 1:
+        sizes = [largest(line, int(h * inset)) for line in lines]
+        while True:
+            parts = [metrics(line, size) for line, size in zip(lines, sizes)]
+            gaps = [max(1, size // 5) for size in sizes]
+            total = sum(part[2][1] for part in parts) + sum(gaps[:-1])
+            if total <= h * inset or max(sizes) <= 4:
+                break
+            ratio = (h * inset) / total
+            sizes = [max(4, int(size * ratio)) for size in sizes]
+        if max(sizes) / min(sizes) >= 1.35:
+            y = y0 + (h - total) // 2
+            for (line, size), (font, bounds, (line_width, line_height)), gap in zip(
+                zip(lines, sizes), parts, gaps
+            ):
+                x = x0 + (w - line_width) // 2
+                draw.text((x - bounds[0], y - bounds[1]), line, font=font, fill=ink, stroke_width=stroke,
+                          stroke_fill="#4a295b" if stroke else None)
+                y += line_height + gap
+            return image
+
     for size in range(max(8, int(h / len(lines))), 3, -1):
         font = ImageFont.truetype(str(font_file), size)
         bounds = [draw.textbbox((0, 0), line, font=font, stroke_width=stroke) for line in lines]
