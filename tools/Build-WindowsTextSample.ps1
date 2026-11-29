@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)]
     [string] $GameRoot,
 
-    [string] $OutputArchive = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output/windows-inventory-equipment-offline.zip')
+    [switch] $CharacterSelect,
+
+    [string] $OutputArchive = (Join-Path (Split-Path -Parent $PSScriptRoot) $(if ($CharacterSelect) { 'output/windows-character-select-offline.zip' } else { 'output/windows-inventory-equipment-offline.zip' }))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +55,7 @@ if (-not ('WindowsTextSample' -as [type])) {
     $source = @('ScriptBlockReader.cs', 'StrTable.cs', 'AndroidIndexAudit.cs', 'WindowsTextSample.cs')
     Add-Type -Path ($source | ForEach-Object { Join-Path $PSScriptRoot $_ })
 }
-$sample = [WindowsTextSample]::Build($group, $index, $metadata, $assembly)
+$sample = [WindowsTextSample]::Build($group, $index, $metadata, $assembly, $CharacterSelect.IsPresent)
 
 $entries = [ordered]@{
     'script_compressed_kor_1_1_u_p.bytes' = $sample.ScriptGroup

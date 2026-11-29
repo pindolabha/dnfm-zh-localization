@@ -1,0 +1,23 @@
+---
+name: dnfm-localization
+description: Rebuild the Korean DNFM Windows Chinese text pack after game updates, review changed source text, and diagnose missing glyphs.
+---
+
+# DNFM 韩服 Windows 汉化维护
+
+- 更新前通过 tools/Restore-Equipment-Test.cmd 还原当前已知旧包。版本包用同一个 ZIP 进行应用、检查与还原。遇到未知哈希，保留文件并确认版本。
+- 让游戏通过原启动入口完成更新。以新版本的原版脚本资源为输入，运行 tools/Build-WindowsLocalization.ps1。正常重建使用本机 local/translation-memory.json。
+- 译文按资源 ID、文本键及韩文原文同时匹配。新键、原文变化和标记不兼容的条目保持原文。逐条检查改名或旧键复用，确认含义和占位符后再补录译文。
+- 如果构建报索引或文字解码不兼容，检查资源布局、编码和工具中的构建偏移，以未修改的资源重新验证。保持构建与游戏安装分离。
+- 新 ZIP 的 localization.json 记录原版和输出哈希。使用 Test-EquipmentPatch.ps1 -VersionedPack -ArchivePath <ZIP> -Action Status、Install 或 Restore。新版首次使用先检查选角页及任务栏。
+- 任务栏正常、图标或 NPC 名称是方框时，先查这些 UI 用到的字体图集和该文字的字符覆盖。确定受影响的文本键后优先给这些位置保留韩文。只有同一字体的对照文本也显示异常时，再查编码路径。
+- local/translation-memory.json 是本机译文数据。保留本地副本。原始时风 2227.zip 用于初次提取，以及决定导入新增译文时。
+
+## 战令、称号和联动活动
+
+- 更新前保留 local/ui-resources-baseline.json。更新后用 tools/Check-Updated-Ui.cmd 从原版安装生成 output/ui-resources-*.json。报告列出新增、变化和移除的资源，并在变化资源中列出候选韩文字段或图集素材名。现版基线包含 517 个资源。
+- 对文本表继续使用已有译文库。对页面内嵌标签，运行 node tools/Build-PrefabLabels.cjs D:\DNFM <output-directory> local/ui-resources-baseline.json。如果原包变了，只有目标对象 ID、字段偏移、对象字节和出现次数都与已确认基线一致，程序才复用。输出是离线场景包和哈希清单。
+- 报告标为 review 时，先看对应页面和候选字段，确认文本含义、上下文、占位符和长度，再更新该项规则。若只是新活动日期或可复用文本键，沿用现有渠道。成功验证后可把本次报告留作下一版的基线。
+- 当前犬夜叉签到标题、每日卡片和领取按钮位于 ui_atlas_contents_event_inuyasha7daysattendanceevent.npk。妖气活动另用 ui_atlas_contents_event_inuyashafatigueuseevent.npk。先看差异报告，只检查新增或发生变化的图集。复核是确认变化和可复用范围。若韩文确实在图片像素里，再决定是否做替换图片。
+- 时风 2227 的 f1a0 对应战令图集，fb71 对应好友列表一类的缩小版称号资源 sprite_item_title_mdnf_title_kr_resize.npk。缩小称号包的 285 个纹理名与 Windows 对齐。时风样本是 Android ASTC，Windows 这里用 BC3/BC1。比对具体素材、核对图集布局和纹理尺寸后，才生成 Windows 格式的测试副本。
+- 好友服务器名和「若干分钟前」需要单独确认来源。原版社交组件里发现了静态示例 999분전，无法据此认定它决定实际在线时间。

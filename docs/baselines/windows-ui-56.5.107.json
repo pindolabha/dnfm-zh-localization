@@ -1,0 +1,2633 @@
+{
+  "format": "dnfm-ui-resource-inventory-v1",
+  "capturedAt": "2026-11-29T05:42:02.841Z",
+  "files": {
+    "sprite_item_title_mdnf_title_kr_resize.npk": {
+      "kind": "title-image",
+      "sha256": "18F41AB26C8FC8CD741DE8023BF3B37FC20A67B24CE9F2C2DD541078FA47D86B",
+      "bytes": 28743781
+    },
+    "ui_atlas_contents_3rdanniveventshop.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "05DED649D79C553ACB38F57D74669CAA8371257D12003832D5A9A427632F5F69",
+      "bytes": 1925
+    },
+    "ui_atlas_contents_akerium2xevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6487D5497B11DD03934EF59702B0E176D77CEEB620555F7D0150A0ADB1B7FD3C",
+      "bytes": 1923
+    },
+    "ui_atlas_contents_aradfriendsblessingevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "14AECA5A6233AA15FC3085C5045BAF460A6208FB858B2BF1D01BECC96026A512",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_aradfriendsgiftevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D263AF1C9EEDD9479DA2B5A4F113D4C0D5F98A376FBF75ECC4FD263923C65CAF",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_artifactoptionchangeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "283D32757ABFF675764450D64EB234FC936D22923478450E05A4F028B022873D",
+      "bytes": 248677
+    },
+    "ui_atlas_contents_artifactoptionchangeevent2.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "FE858C901D5FA716685C8DC147F6FA3777378CBC51E1C3CF1653F2C5AD76D2E9",
+      "bytes": 179589
+    },
+    "ui_atlas_contents_artifactoptionchangeevent3.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4AF3EE4C7D0331A3A1E3C77F4514AC0E81A93015653969B3F988754470C46966",
+      "bytes": 236910
+    },
+    "ui_atlas_contents_avatartradeevent_new.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E3F0FE4F910DE4A15047E58F2B507AAFB562D4D7E7EED9000D0AC0619566A1B3",
+      "bytes": 787116
+    },
+    "ui_atlas_contents_battlepass.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A7553841FF189CA99EE2769385F70D8ADE987835DEC76942A55FFEDF8D31000D",
+      "bytes": 533311
+    },
+    "ui_atlas_contents_burningbuffevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "B2DFF7BDEBBC468C2989A21960C718D616465CBA45C035C0111FE9B1B403DD2E",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_cardcomposeeventv36.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "97A8C3D7E1EC3B7FBE81075B3265DF391C6E07E99C18353A18AFB43D9F0CBD2D",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_characterpasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3E77F0E37E18F84282C4826A021B4942C49106ABEAA5BCBAC472B1C0F36AACC3",
+      "bytes": 144724
+    },
+    "ui_atlas_contents_choosecuevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3D12D8AD2098B87332FD6916FD38008D1E88250250D54FDD0E30EADC774AB88E",
+      "bytes": 1919
+    },
+    "ui_atlas_contents_crystalfreeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "868FF9016C02B130001A4B5E06D38DF1C16CB1528B28CEB4DC8801EA636133CD",
+      "bytes": 1925
+    },
+    "ui_atlas_contents_elitedungeonpartyevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1F5CDC7E2BC1174CCC5B856206459D99B2B77C6CBC9791233C0A324F6F06DD4A",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_event.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "66385F1231F8DF847AB0ECC4BFE0D10C2FB135F49F99D05A27A767767F24D118",
+      "bytes": 1880989
+    },
+    "ui_atlas_contents_event_2025blackday.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E4088368D00683A8D63743FBD036271F612B76443A86841A6A10444A3A0F4EC7",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_event_2025mileagebonus.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A087D5722F70D8B34CC868F52948F1B1E99C5EE9A45FDE3E8764A6C4B07C6D05",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_2025v33weeklymissionevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5329F567F74434FEC9A3A1AA474FA98B30E45489D3EC3F2927E964648DEB1380",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_2025valentineday.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4C0B3A0DA1E9DEEBAC11AC2B2AD39BF5C6DF9EFE36D80CAAC7E3D6FDADA3B40A",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_event_2026blackday.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9D071F6959D3FE9B6136E97E8CCA42C65C40046BA3A20B4E80A16DBE6CCF0CC7",
+      "bytes": 128314
+    },
+    "ui_atlas_contents_event_2026mileagebonus.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4CDAD2BA7BE48576A2A42BC959853503AE0D488B7B0D3B2B6B441EB0F8355FD1",
+      "bytes": 190360
+    },
+    "ui_atlas_contents_event_2026summerpkgtradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F72541103B46A42A0CF00ADA71FD4D7F1AEEFFEA6FA5A23A7AA3E3DA8C821B4D",
+      "bytes": 491748
+    },
+    "ui_atlas_contents_event_222weeklyattend.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "952FFB16E52606967B1804A3EF1B5066257653D0BB80417563F15BC2B72B82B6",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_3rdfatigue.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "33CB7745EA34F30FF517E31A251C6B09BDEF85F850B385E2811A2C04E2E9D12D",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_event_3rdstamp.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "677D400117C3798F3792F07BAB3A8B4039243E6AE1736E975B950DEF70922FDC",
+      "bytes": 1923
+    },
+    "ui_atlas_contents_event_4thgyehoesikevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "42B8F4DF80BF53C4D76AAB5471B4D6EEEC91BD640537287196C713EE11E84DCC",
+      "bytes": 314199
+    },
+    "ui_atlas_contents_event_4thnexthighway.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "91B8A7FD9236325793CC873EA3F9E270CEDBC81B40F2A39CD39A66E8B33E8675",
+      "bytes": 395901
+    },
+    "ui_atlas_contents_event_85levelmetroexpressevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DD0D16112FA83FC9A789A628AEA024FA6A4DC4C96EA851A4D097C166491E0B57",
+      "bytes": 285679
+    },
+    "ui_atlas_contents_event_85levelmusefanmeetingevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A20A80BA01D211610F894B2A61112D5CD21C085602703E88A4B6A5AF675C554B",
+      "bytes": 333674
+    },
+    "ui_atlas_contents_event_85levelupgrowthevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "14F4869EE30C6E53BE430C30B1C919A4C332349B5D2BA9614603014B1CC41ADD",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_90levelupgrowthevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7F3C424542B0614846FF13FD91960D889284AC9CF576409A9B3BFA534A09E3F4",
+      "bytes": 303970
+    },
+    "ui_atlas_contents_event_adventureofpan.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "681343B6BFCC3058167454CFDC2C7B7852C4170AF6D47DE205BDC1EFE005E135",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_akerium3xevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "642DA6D964B091458509841E6D10A67FF40F79A5509AD13F4CFC5C737F5B0094",
+      "bytes": 1928
+    },
+    "ui_atlas_contents_event_aradadvacademy.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A154C0D65E35861863FAC20136EC8F42C88D64303067D9AF8B5FBCA92E3E5EB7",
+      "bytes": 725684
+    },
+    "ui_atlas_contents_event_aradadvacademyafter.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "24614B45EED7DCE56D83366A00B4327C5DF5F52C6FCF09C08A88106147AA1E2F",
+      "bytes": 514848
+    },
+    "ui_atlas_contents_event_aradaskevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0449E81723102FA43755E43B1F7DD135223B4AB926D7FA98B213F3640F61B5B2",
+      "bytes": 656170
+    },
+    "ui_atlas_contents_event_archercamping.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "77A82079350A37F40783663AD590DAC160369F751626380FA1E2F36F574DD9C5",
+      "bytes": 899199
+    },
+    "ui_atlas_contents_event_asmarevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "170F35A83546536924424D7A5B8E470B3517979F58C8BE6A21D544888927F583",
+      "bytes": 1921
+    },
+    "ui_atlas_contents_event_assistraid.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D4DCF550B553C54A1580CFC8EB44B6DC0AA80C3B9738AEE6A1E9F6DF7E1AE7FC",
+      "bytes": 373185
+    },
+    "ui_atlas_contents_event_baldewafflebaking.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "10DB38D28249969FDB327759AC4E90AE865C7EF099BF177084B958DE73B8FCE9",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_event_beckymonsterkillevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DF9A186ABB0540BA878EE7688585BF7378B631176C7D7DEC048F494C25A46999",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_blackdragonraidevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "91289E321213F5D360D197747ACC9355F1027E0FC69F432A56193A4662E7476C",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_blackroseday.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1117CC946DD047AC588D53A5DDB6522FCDC3E3175F9F6A9BA392EBD43537AED9",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_bladequest.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "2B2202D2B21ED7F7F5E99D747801B3F0E8E779ACB6084708231CC62C26123B88",
+      "bytes": 1925
+    },
+    "ui_atlas_contents_event_bladeshop.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DB11028E01EC6DE7BFB9847EBAA4B75A4671D40D33608403732861C981653060",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_event_bosschallenge.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "18544AB94E2380C18D4A16A0B7CF2C86B0A34BA51E55747BCA71F808DF754DEE",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_event_bungeoppangevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "019BAC7BF2408E87A8EFBCB4DE2A3529FE9502090BF8A8B782F38FCA6214DFD6",
+      "bytes": 309949
+    },
+    "ui_atlas_contents_event_candyjellyminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1886A8959CE1BB5EACBCFCAA8887988A6AF8F48E9CC87E83B0F7CFA5FD443AEF",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_challengetowerevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DAB5F0CCCF9AD5D46B0EAF48B03A817C433974DE64C33E78CBD2A7D1D375ADC4",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_event_chocolateartifactevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6F50EC495D6AEBBF9B886A1C4751ED24F3F38629434C96B6836D5AB0823B45E5",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_christmastreepleaseevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6D980C50F3480FA59F2BAF90F4D00493F2DBC1977CAB4B99DE5FAB79D6A00F18",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_countdownattendevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DD64F5B848E33BC6905C37D828F52D3A5B8448471734C89B4B0FFB11A114BB5E",
+      "bytes": 159801
+    },
+    "ui_atlas_contents_event_dimensiontraveleraradevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6382399D9D4EE0E8641B926C520EF7397AA1A54BC9A2091C71BC3794041931FC",
+      "bytes": 644016
+    },
+    "ui_atlas_contents_event_dimensiontravelerpkgpreview.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D4D63CFE6B63750CFE81FF653A48A5F532E2B19E4DFC50D95A6E27E684C7FC73",
+      "bytes": 215981
+    },
+    "ui_atlas_contents_event_dimensiontravelerpkgtradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5E2A80E4FEA4FBADC854B1BAC77BA56536D2E151C2A08A5D471FF1D75906D1A3",
+      "bytes": 462935
+    },
+    "ui_atlas_contents_event_distortedbondevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6A32A3874A599DF87E3C0693AE30D20923322A2FF4A221FA8B2A98976B054790",
+      "bytes": 441348
+    },
+    "ui_atlas_contents_event_distortedbondrewardevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7B0DBC3BBBE78A3A54A49C5F9C93CC726E18C1219A1B7D8B5833E64CEFB49B46",
+      "bytes": 304542
+    },
+    "ui_atlas_contents_event_dominowheelevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9B02003093ED2AC234441CB7587F379081EF5013ADA25C33A849E4A4973FF712",
+      "bytes": 1928
+    },
+    "ui_atlas_contents_event_dropthegoodsevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4D61432186BF90205D65C9908393DD0CBEA962D1EA1811A2A9331286C761A0EB",
+      "bytes": 183432
+    },
+    "ui_atlas_contents_event_dungeonclearchallengeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0D963DE18E29DD8EAF09CC078799DB1EFD514B15499EC5A62421A9FABF9B3636",
+      "bytes": 1940
+    },
+    "ui_atlas_contents_event_dungeondropevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F3B3190AA99B632EC3A6F455D48B60B1A5EECA571783D9744EDD45366EEF1372",
+      "bytes": 134165
+    },
+    "ui_atlas_contents_event_dungeonpicnic.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0C5AD518D996D2C6FD2B3F1658F1360773448A73FBAAC5AAA5B9D010E8FC80B3",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_event_dungeonrice7daysattendanceevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7C847C53657940F0362DE3A1CC50B346888B585FE01B925FA7BA40726F067794",
+      "bytes": 1945
+    },
+    "ui_atlas_contents_event_dungeonricecollaborationevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6DADE5DA4EA976548D37B462044E5D3B0080504146E267A0665DAEE00D234D1F",
+      "bytes": 1941
+    },
+    "ui_atlas_contents_event_dungeonricecookinevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DDC34FDE154A239416A860085C6E9E8E90CACFEFFECFDDE6ECBEC66C41EC1C73",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_dungeonricemushroomrunevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "B905BFB5081CF53C973ECEDBAF870B3C98FD727038558F2B9677C53817D28DE5",
+      "bytes": 1941
+    },
+    "ui_atlas_contents_event_dungeonsummerpicnic.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F72E4CF8914D6D4A21C32F8DB8D90CEC823C42CF9DE291739EF7203ED5A84AC4",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_elite2hardevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "02C15571F6D7D91F89F26EA92445FC683838DEE98E6F513091DBC920F36D7395",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_elite3dungeon.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "079C435CB5B74157FE927B3E1155342A2AA72B9F8DDA6748A48B2BB70A94445C",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_elite3extremedungeon.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6379E83FF0B16CB2CFB4F685348F7B632A1372D793C859CDB13143F7089B058F",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_elite4dungeon.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "AFEE942642C9865CB9D700C1673A111BEDAEC1DB7AF2B89F6465A28C1705C6A0",
+      "bytes": 397004
+    },
+    "ui_atlas_contents_event_equiprandomdeliveryevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "940BBC04867690B92E6F5FC3B12C2196923D545E82E017A7F45FBA7F6A76AFA6",
+      "bytes": 120778
+    },
+    "ui_atlas_contents_event_extremebuffevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A76EF231F24CF5D32E7447F2EE87E4376F51793A85F22A5657AF2551BD054A2E",
+      "bytes": 1928
+    },
+    "ui_atlas_contents_event_extremehighwaybuffevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "99B7F6543E85C41A1893965EA0E1332C4032BFDBB196110BE2FA8E90C354765C",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_extremehighwaybuffevent2.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6638869A23CB8D53F07AC18EEBFD39671C9B3ABBC5780D5C38DAB175228532E7",
+      "bytes": 1938
+    },
+    "ui_atlas_contents_event_extremehighwaybuffevent3.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1B3B4386BE1ABBE777D9D9A63BBCFE9AA8DCE5D23BD3495F06EB227638150CC8",
+      "bytes": 1938
+    },
+    "ui_atlas_contents_event_extremehighwayevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5CD65328FAD2095FA2A9384FB69186541D32CD79501FBA5F8BF547C7DAE70EB8",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_event_extremehighwayevent2.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "2EBF1CDA2643B8F48624BEFBB95968536EFB7DAFE141A484A14950499B69F03E",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_extremehighwayevent3.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7656BBFE2DF8A6F29314289055262401EDD0085B4F788E5580D66591AAA19D5C",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_extremehighwayevent4.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7D415917D7B38B7E42FEFBA73D988A3BAC4E1F163B6BAE8263CDE83950B1178B",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_extremesecretoperationevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F29171EA494AD15035684F98CD8DF4D526BDD5D9008523968DB0D6E7710910E9",
+      "bytes": 1941
+    },
+    "ui_atlas_contents_event_falldunfarm.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "096B34BB82E70B0945E3B7FC0435FA4F7398554D77D3A675D3727C8232D22057",
+      "bytes": 277685
+    },
+    "ui_atlas_contents_event_fatiguepayback.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "AB252419DE0CE68416F892408D524EB1DA3474B7756C6EB119E9B3C9588DC045",
+      "bytes": 208231
+    },
+    "ui_atlas_contents_event_fatiguepaybackevent2025newyear.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "66B02711D4219901F67298F8E71E39C3AB0D15814B637AFFF8F5B998BE158411",
+      "bytes": 1944
+    },
+    "ui_atlas_contents_event_foolsday.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3D1AB4B5EB1B604B6149CC085C1D4431EA15F988EF5F4FF509A0C3BD06C3F502",
+      "bytes": 1921
+    },
+    "ui_atlas_contents_event_gabrielpresent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BA098AFCCB065BA97668E118816D7DCFA84AEF6C574B13C8A8D2BB4F883BA7CD",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_event_gozelvaattend.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5E05B6AE639C72D9665F91DF600A2DEDA2178EB28F564FFEBD60EB3597479DEA",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_event_growthcostdiscount.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3181D86979ECDE5C863E1819E20BA7E06CF497FA8BA04F4E3D63F10B3D5A5829",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_growthsupportevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5611A5D56B766DFF926CDF3320A2E42543ED68B4CD74D9E71AFCC420F4BC7E0F",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_heartaimluckybagevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E2D2F70287A0F91ADD6DF572FB67C3414CA11E8F9B87DDBB9961BEB1EF447D38",
+      "bytes": 322156
+    },
+    "ui_atlas_contents_event_holidayburningevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "CD381F42911E5358FE4A25D3108652E20CC084A90682B7A205851A7B2E0B38E6",
+      "bytes": 308672
+    },
+    "ui_atlas_contents_event_horsemission.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4355A428FA9A42A73E61111388C50C3803512D08C93A04CE8834D1979522683D",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_inuyasha7daysattendanceevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4A980E1819B09C79B9FD6493CB5BBB7738B640749E0B77D97E2D9BEEB77B5CC1",
+      "bytes": 444409
+    },
+    "ui_atlas_contents_event_inuyashafatigueuseevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F13D90EEC3D6E0E31476BAC82A9922AC81090BEFD09BEA5992DEACF670FA375F",
+      "bytes": 190817
+    },
+    "ui_atlas_contents_event_invitefriendevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "874B9F9D8C8B3D30BAA9A851D8A316ADDE43BADC7A8EEC0A8F8E6DA4E2825A5C",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_jackolanternmaker.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "800BEB9EEBD84C4B1906BBE0508783D4D2A79A2C53B62C126398AA43DFF19F74",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_event_jackolanternsmondayshopevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "564D44DA89DC335054C07B4D53CFC41A49EFD3721EB22149A9F961687901EBB4",
+      "bytes": 1941
+    },
+    "ui_atlas_contents_event_kingdomofthewindsevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "55D2496D924789B203E3EE5A85CCDFEEE93A183CF4FFD895FB27EE0C16039CDA",
+      "bytes": 181742
+    },
+    "ui_atlas_contents_event_knightmissionevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "90D8262A3E2E8B9B73CCC1D284F744B3F4A7F562F690164437FE3670DA8278A5",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_lukeraidevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "34BD6D444582164A3F7C7325421F2AB400219C64288C982BF34EC1BAA0090FD1",
+      "bytes": 254574
+    },
+    "ui_atlas_contents_event_mageteasingevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "FAD863C650E4B54CAA20E100114D100788A48BED797541DDE5441BAE761CB880",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_event_manuspuzzle.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "8BA32A3E6214E62913D85A2442F36FFD6BCE814ECDD1BA22535C9187951A479B",
+      "bytes": 342153
+    },
+    "ui_atlas_contents_event_mileageshopevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E812ACF8D4378A5EB9EBE659A2D325A87F4B9D58CAE4330B3A4717184B295F90",
+      "bytes": 282620
+    },
+    "ui_atlas_contents_event_monsterintrusionburningevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "997A099B75308036888E200DAD168A4C650B00AB1153A4670D502EBFA57F290C",
+      "bytes": 1940
+    },
+    "ui_atlas_contents_event_multidimensionpassui.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6D4C0028B1CD0514C81509F1D2B255780DE38AAF8CEDF50307749699136D1579",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_mysteraluckybagevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "2E2C941C5E69C63F75FCE1C14FFECEBBB026AF7CEDAC0417FA72DF4486136B69",
+      "bytes": 276016
+    },
+    "ui_atlas_contents_event_newcharacterboymagelevelup.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "EECC9CD051473B8CF549F148D85143F06BA173B8F3829F044B244B8B9BAEFAD2",
+      "bytes": 1942
+    },
+    "ui_atlas_contents_event_newcharacterfightermlevelupevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BDEE8DCE18E885AF7DE9D51AA016C2181BE390EB00159600700D584CACCAEB26",
+      "bytes": 341051
+    },
+    "ui_atlas_contents_event_newcharactergirlarcherlevelupevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "730AF0391386824B323FAE2375E62967046665AB9A026510CBA4EBEB506BB4F7",
+      "bytes": 331897
+    },
+    "ui_atlas_contents_event_newcharacterreserve01.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "536C4FFAC43C0FEF95F1D42FF3CF82DE7936EDC891EE6199A344AFE222C6A82B",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_newcharacterreserve02.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "027E3D0625677E66B5BA5FBC780D29BEAC2DC8BA3B84FAE3D058DC686BF96D94",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_newcharacterreserve03.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "CC4C49AD589664E600C4F0C8057C2A8FBF3CD1649C6E39224CF3AA3D7A1A8E40",
+      "bytes": 298861
+    },
+    "ui_atlas_contents_event_newcharacterreserve04.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D18A75906DEF6CAB9EFBF202AE1328E09D575609F2E76AC763E92AACEDB817C1",
+      "bytes": 332204
+    },
+    "ui_atlas_contents_event_newhighwayevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4CECEC4733C8449452525B9EB383BA4D9D941B2093532B407A5AACEE5DAC3677",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_newtownguard.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C05065C4C15D21817A82E139350C00DCF014BB17066BCD09FA21EF5B3052D38F",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_newyear2025present.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4DF3E377B519DCC73A59F8237C94411EE1C14E3DBAFA9B82E5380AAD9FB90BEC",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_newyear2026preview.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7CA64C6007CE647478E1E76E07FBC83D13EB50F21B5A4046CDD4C68DD80682BB",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_newyear2026weeklyattend.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9408E11863E9D1727AB31BBCC32CC0583EE8DAEA040C73EA48F192365A3482AB",
+      "bytes": 1939
+    },
+    "ui_atlas_contents_event_nexon30thheropackage.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "2C0ED63A5B6E1894FAC1FDE166AA764C30E054493BF307B179946713BFF8F008",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_nexonbluegirlburningevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F6FD1C376B7CE867F5FBF4FEB42EAEB4DE19815467AEED0C0636992F6EF39659",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_normaldungeonupevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "ED11E62ACB8844EEEBF79968D7C853A5243600A3E63E5A2CDB677244FF0FB398",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_npcsilhouetteexamminigame.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "455185BFEFEDBB41937AC93D7A3DD7B3054445BA97B18AB4A5E53590C6B3010C",
+      "bytes": 1940
+    },
+    "ui_atlas_contents_event_ontimecharacterburning.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "68CC4DE53B2469A20F35A2BA1FE17EF5E08C58A47EF6CF208279DC9C428A81E5",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_partyclownevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "91C250B5162FB9DCF008212FE9925B74A98E8A017C58F50C74C40A06547AF694",
+      "bytes": 361694
+    },
+    "ui_atlas_contents_event_pkgawaken2025tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "896FFDD37A5D0458F71B13751931E0A50B6BA5B898620D6BDF1BABB4A44E3082",
+      "bytes": 267293
+    },
+    "ui_atlas_contents_event_pkgfall2024.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "CA20D4855BC103A66FCBC27DC3EA3C6A88881277BE35340F1C00A740024C6426",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_pkgfall2024tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1C643E5943DDCEA4FDA1622A7D69100F1350430837D2EC2FEF9DB6E2937DDCEA",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_pkgfall2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "730350E3759D7C35FE169BD31D6FEC300EE71EDD4FA691F05F220AA8C1ECF19B",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_pkgfall2025tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E0CA07CDE04B2420D3E27A91A0E37CA2F3D465E994A6D4B096BA63F3FC2E0B08",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_pkgfall2026previewevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "656AC65E412B377B498B87AE4B324B4012189921EDAD2DC27519FF8DCD56ED48",
+      "bytes": 218221
+    },
+    "ui_atlas_contents_event_pkgfall2026tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "8D20761A1B2772B75E82D74FFA0D6AD0DDBD090FB336CBB1F34B1F715DDF5CA0",
+      "bytes": 527900
+    },
+    "ui_atlas_contents_event_pkginuyashapreviewevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "FD30087FD420ABAE9D7F19E7C5EE72FE4CC4F35ABC618DB882084F12ADF5ADC2",
+      "bytes": 150896
+    },
+    "ui_atlas_contents_event_pkgnewyear2025tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7DADFCB519896817D935C4258DDCCFEA4AC1BC4DF9B237DB572A53F415CCCBD3",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_pkgnewyear2026tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "34C00EBD330703EC0C7B624A134F28613B07D3A72CDC1EEEBF22CCE119D22FD4",
+      "bytes": 1936
+    },
+    "ui_atlas_contents_event_pkgsummer2025tradeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5BB938C13C2B8D0B3B2E42625C270F765A110D1BD2B4BC2EEC90920660E9D60B",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_pkgsummer2026onstage.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4DE8744D5D4443D8EFEEF4B5F07E2EC8C98DF4AA7BE2BFA593D9F2FA8C11C255",
+      "bytes": 79400
+    },
+    "ui_atlas_contents_event_pkgsummer2026previewevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5F782D43DD43F6C9F9614DBB77458FD913222ECB687C3DE14C285EF30B3ADF6B",
+      "bytes": 240701
+    },
+    "ui_atlas_contents_event_popupbookmission.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F9B9A3716765F860E5F8BCB446FFC0C10E8008867C076678A02FDD339FB40B3F",
+      "bytes": 346630
+    },
+    "ui_atlas_contents_event_practicalcorerewardevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E93A6BB8A22860A9B450199C7E7D3F679288C11BB8E3EAC67A73B25C754BF0E8",
+      "bytes": 1938
+    },
+    "ui_atlas_contents_event_proofarenaevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C0E20D135217D856FCA8A30B1E8E68526D97C672D41F5AF0D96F882F59A959A8",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_ranma_7daysattendanceevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "83E0A68B0B7FC35C73D5D23E43F35DDFD4A040AD97D6BC082479DE1E9C748492",
+      "bytes": 119939
+    },
+    "ui_atlas_contents_event_ranma_bannerevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BF0E48B887037A4C2E3DE8C52F03F00BE9ACAC7FBD17819AF1D4304AF7B48A59",
+      "bytes": 189782
+    },
+    "ui_atlas_contents_event_ranma_coinfestival.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BEC3D4C0461FE361605BCD5CE564363E54895BA23E5A6F2171C3DA41A1F4E08A",
+      "bytes": 322588
+    },
+    "ui_atlas_contents_event_rerolldunfarm.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "ACE8270D659A3CF882EC6EDF8F16717C9CD6B3EC7A3D6A7C19E150E2C8C4BD67",
+      "bytes": 412329
+    },
+    "ui_atlas_contents_event_roseday2026.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0BB20C31482C80726BD738578FCF8EF0BB10C5923B0C30069720F2DD2C7EF5EC",
+      "bytes": 317491
+    },
+    "ui_atlas_contents_event_sao7daysattendanceevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "458EF622E4798A3D2D6E42D71A3CCD1ACEB5AE9D1885A2D464EB5B5A3F18134F",
+      "bytes": 1937
+    },
+    "ui_atlas_contents_event_saoasuna.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0E623DEB9471CB98138A0A80357325756A379D12E1A702C5428A585725FB31E7",
+      "bytes": 1922
+    },
+    "ui_atlas_contents_event_saoragoutrabbit.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "77CE86EA7220959CED8A2520E1ED54693AAE3C5138FAD80F588F3931C8797EF9",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_seolluckydrawevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "480AB0A5CBBC5DE09999AFD3A4D0BF6B3113B38F80380676283799C06A901C51",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_event_sharanancientword.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "380221BDEFBFF189D52CD2738C2C47B5C7B25C8ADF3DBD68691137F223009051",
+      "bytes": 383176
+    },
+    "ui_atlas_contents_event_shipinbottle.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C0324B5DB57F15AB7B1B17F0BDFE9EB9CF7F5451CA56A7C1E93DFF511785D76E",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_event_simonadailyfortuneevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4552F0F1E556CD1EB2ECEBBF4FF78E4999E357D6B12C7DF4E66BAF8B222B081B",
+      "bytes": 1143200
+    },
+    "ui_atlas_contents_event_sirocoevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "8D205727E9B389A7836D424C81FDE19FC4121DF5FE3969B13A23A6FDD1986259",
+      "bytes": 390060
+    },
+    "ui_atlas_contents_event_snowmagebeadsgame.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6A934F63C1980B78C1EEEC1E49E311C5161FB5B11AAA9F80337843B3CA878CB5",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_snowmagedungeondropevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3BDFE62741C6632536E1280A147E1BEAD376507667219FC100C09B5421BA3AB7",
+      "bytes": 254973
+    },
+    "ui_atlas_contents_event_snowmageequipmaking.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "ADDBDADA36DE83F4CF574AAEDD66BEDEC51A499FCD517DEFE9F2A6C0818B5F90",
+      "bytes": 347731
+    },
+    "ui_atlas_contents_event_snowmageidle.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "EFF85C0BA2B47A0BF197AC3BA7A7DCE53869F709699472DB6461DD6EC53B9A6F",
+      "bytes": 1132791
+    },
+    "ui_atlas_contents_event_snowmageidleevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "64E820D9968DF6E776D27A4475DC525FE1386782530B702F565C5697768AD13F",
+      "bytes": 609893
+    },
+    "ui_atlas_contents_event_snowmageluckybagevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F4F25D72E4C0C07775F779F62F0680486A9117C9E97E08EB97C98A05268060B7",
+      "bytes": 312701
+    },
+    "ui_atlas_contents_event_snowmagemysteryadvnture.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "B8D5E63190EB5E5872A0CEF233952F714937C1BA6F58AFE4144F7902C7163F19",
+      "bytes": 594024
+    },
+    "ui_atlas_contents_event_snowmagepunchkingevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "99A0387D54DE78347F36135D8D345A8C7DD10FF5172FD157F97BB2089789596B",
+      "bytes": 807122
+    },
+    "ui_atlas_contents_event_snowmagetentionupevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D1BC0C2B2440137FE1D277CBD8EE0C6F9B89164FE9C4C9FCB3EFA8EDC3B55E01",
+      "bytes": 207160
+    },
+    "ui_atlas_contents_event_soldorosdungeon.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "139CB30BA7C4B9863F63F968136EFC2C87AE932B3E9AAA054D198C7759BF3EF8",
+      "bytes": 264807
+    },
+    "ui_atlas_contents_event_specialholidaypkgevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "429BAD336B6115FC9615AC3ECC3154C18F9B7960C35E1ADB2B846A4201736055",
+      "bytes": 258340
+    },
+    "ui_atlas_contents_event_summervolleyballminigame.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C37B058FDAB62888C4E9B3DE8568A5E76EE6EC66C40ADC1774915776FCD5C7F1",
+      "bytes": 1938
+    },
+    "ui_atlas_contents_event_thanksgivingday2026weeklyattend.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "AD06A313EE1F3E93CB9374EBD5AD8925998EDABE41CB55753A01739A4E082D92",
+      "bytes": 570676
+    },
+    "ui_atlas_contents_event_thankyougearevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6B0E17490A8D2C2F27A7EDDF2EF96A11D5EAA0F778A22C33167E963067D0CABB",
+      "bytes": 119749
+    },
+    "ui_atlas_contents_event_thiefdiscountevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BC2F54E57CEC6CD3C9BB922731B8611F80B2EB7512ABED48F7354CC04F5F0594",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_thiefpassevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "98C188E7F4DFFFC882E977D83E8582D9E7FD65B87C626C96145D640A5FB694B0",
+      "bytes": 1928
+    },
+    "ui_atlas_contents_event_tiertransformevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "80D949901CFDA402C37FBC44AAC94E060B981C7CE8DE6E21AC89E242D96A13FC",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_event_titlenamechangeeventui.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0521039F0B774B3414DFBEC890755AD530A1D65269A41A7DA4045801433FC02F",
+      "bytes": 243310
+    },
+    "ui_atlas_contents_event_toreoreevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "8C68842DC3FF8A291E9F568C156F3F136E7BFC9B3C05B00BFB0378BDC25119FF",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_event_trueorfalse.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "4991332D2F674F210267DCB97E9AC3AFCFF85766187B405729D9DACB5CE14BE5",
+      "bytes": 642893
+    },
+    "ui_atlas_contents_event_ttangsbudaeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A74F0F3CB81C0269183A90A19985D6EC891E69B0D2E7273B7F924016D77FA979",
+      "bytes": 243105
+    },
+    "ui_atlas_contents_event_unionofclashevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "408D26D4694A5F086CBA1D568D21014E7FF3BBF44B7298E26171FE3391B0354D",
+      "bytes": 345089
+    },
+    "ui_atlas_contents_event_upgradegolddiscount.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3231BDDA014AB0A04F070B01A6BE3BA0CDC57694ED66B2418A5E8EA973D1F23F",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_voteavatarevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "B4C71D88DD596B475AE89BC8D1048980F880834C7645069554E09FF662A3F3D1",
+      "bytes": 964808
+    },
+    "ui_atlas_contents_event_votecharacterevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "156FD0C96C1B691D1BBCF21202E4F8DCDD99DD18708F6D9D5D1D4F4CF986ADD0",
+      "bytes": 475355
+    },
+    "ui_atlas_contents_event_votecharacterresult.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F04CC7F52A06152DABD4F5DE269D084395583047C586AE325A6699A7EBFD58AF",
+      "bytes": 229350
+    },
+    "ui_atlas_contents_event_voteeverydayevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C050A66BD0B805BE477DBA49E0C69F43EDE2800C7E73AF86854B02144D0BA4B8",
+      "bytes": 141915
+    },
+    "ui_atlas_contents_event_voteweaponevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "08C3DF03521A47E03F4151F800E5949AEEA509960F50FC30DA6051F7E19490CC",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_event_voteweaponresultevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DAC0D474CF8802072B428C1E4E0D9D065AD04E1353E338AB4908D48F94300DE3",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_warmingupattendevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "312FCF2F847B59282576DC1F96FBD394388802A17F579A726A929B5621AD76A5",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_event_welshcorgimondayshop.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "DED135FAB5FC497A39308F18F80D3ADC4C7C61720B87DD05277C1DCEE455C752",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_event_whitedaydunfarm.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "537C781AD14743E0C596C933E14DC78754CDE309808B79B3186A23D140103D0F",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_event_wintercoinshop.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7ADF46EAF600B061CD10A7AF5F56D434E8E40E17E2082850243F10CD85AB4BF0",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_event_winterhobbangartifactevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3987DE00AA33A303A81DEAC37E40C8E82DB84FCF5E2783D796F651D1D7A7BAAF",
+      "bytes": 1941
+    },
+    "ui_atlas_contents_event_winterslidingminigame.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "174229072D41F40C1F827D8072D6637403F6ED66341510170D067E5D2ABC80B4",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_eventavatartrade.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "3428EA227670B4A6E3A43DA5670DD0ED794EAB5C7483ED3B6C3D9DEE2424320E",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_eventavatartrade_new.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7AA7A7B27E30EB16E6CF36FDF0AC24AB4542F0AFC4170C9CE8C5371218E406CF",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_eventselectbg.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1252F7E0AC2771F55A5E4EB5BA9CBA6A164FB403983BA77FA46F33D1385013DF",
+      "bytes": 6111
+    },
+    "ui_atlas_contents_eventshop_snowmagebeadsgame.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "CEDA8892746CD686989ABE68B6AA6673196B8C1D0A152C3498CD55F2EAFDF64E",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_eventsummerupbuff.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F8948144FDB320FF44FDD7E27AB8CBF58ABA666820F45F0C300E7D991CEC3A5F",
+      "bytes": 1925
+    },
+    "ui_atlas_contents_fatigueevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "176C7458EEAD6A101290ABAF54A682E546F4F71F958053598D99FDACA070ACD7",
+      "bytes": 250125
+    },
+    "ui_atlas_contents_fullmoonrabbitgiftevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "84E0C9D419A75FD8581F0727DB510F4FE0DEB57E5ACFDEDDDFBCD22D6C88746C",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_givenewuserevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A9FE894549FCC1231E540AED2B8AE6040C9B6D89C9DD28D0E6945990102D3271",
+      "bytes": 515434
+    },
+    "ui_atlas_contents_growthsupportevent2.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "397B5FEC649CEA403D9E120B4745D332D45BB9A934E466A065DF7B5624EF1821",
+      "bytes": 530018
+    },
+    "ui_atlas_contents_hangulgeacheonattendanceevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A14C3A896B7D5F451330CF0AD7645AACA42F5389AF35ADB51644DBFA65BA0953",
+      "bytes": 1939
+    },
+    "ui_atlas_contents_invitefriendevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E6C8E9D6A46B434EB2D062E45F5C8A9FADC120D7C6AB8CB8EC3D8B0DCD572D58",
+      "bytes": 1925
+    },
+    "ui_atlas_contents_kaiju8ep1event.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "63B482C08BE3BF140B666F80E86E63C8C4D506ABC8C462D4F3F98FB9CF3148AE",
+      "bytes": 1923
+    },
+    "ui_atlas_contents_lotusgoldcardevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D02EC60029BF6DD8510149EF37B48653CA6EDAFC725407C31F4F460029DDFF95",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_magempasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "260223AF1BBE5499DE2459A6C9978557C3D572795D2ECAA5184701A32B49EC4D",
+      "bytes": 1929
+    },
+    "ui_atlas_contents_missionwheelevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "ADC5B70CF1A147B025E661E9319FCB2EF07BC12EE718947254A6FD87431B72C5",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_newpreparationevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D998D7A66C4281F21700C80DF742812D925772EEE63C137B1F6A0CF83B5011E0",
+      "bytes": 263119
+    },
+    "ui_atlas_contents_nexon30thbaramminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "131DDC7D6E00F0162A8DD33D3F7B968724EDC8DB79DD50329F484CACE9BCBCBB",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_nexon30thmapleminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "B130B83032D38D908197FCE8C8272DB948A27B30DD37DC560AFC034878316340",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_ontimeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "081D1D3DFD6006966565B30A3D0C2AC8165812B39022C187A6243AEE52458A83",
+      "bytes": 346362
+    },
+    "ui_atlas_contents_parryingkingminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0A28F80540EBD9147548E807E6DDE4822987ED31BF11DEBEEA45B1ECCC69E47A",
+      "bytes": 1935
+    },
+    "ui_atlas_contents_pkgkaiju8promotionevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "531F71599FB92D5E1C932B80DE659284AEDEBB36E2C2C74FBB3AF948104E4317",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_practicalpasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F2856E7D9AA65AD5A644DB92C156C8D2D612F4D9292A15F2FF4EC9FA67B056C1",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_premissionthiefevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7361C12E97737D2AE95C0FF5CD41C88AD771D124361E02F01097A8275DBB7DC8",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_promotion_aradbeach2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9525529DB9FE7B382E5D97621CFEC764CF16E828E62D575FE327D9BBA2A3BFE7",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_promotion_aradfall2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "49162C477F6F7723CBFFA0AE1D78E7FB3FA8C116E2D396431F8ADB7CCADE4E74",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_promotion_awaken2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9603FEAD4A0916DF672353F22AD6D2675BE5F4147C3564607B7A81F53A955B0A",
+      "bytes": 305953
+    },
+    "ui_atlas_contents_promotion_dimensiontraveler.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D18BD63F0622B09218F021C1BC7BCD5E850D8E7168F5AE31580D06A36439C9E8",
+      "bytes": 331846
+    },
+    "ui_atlas_contents_promotion_dungeonrice.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9BDCEF3127595281D903523A502E06DC5B3C63D02026124B65DDC3D19425B4CB",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_promotion_fall2026.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "8427954691D7BF0A60FFBFEEDB2770AD216D93FFC5D2A1A06D03977FA77D6053",
+      "bytes": 437298
+    },
+    "ui_atlas_contents_promotion_inuyasha.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E2D52EA17488197C0EE2FCDA11F33BF3440449BD199FB7AE881D2C231C3145EE",
+      "bytes": 293427
+    },
+    "ui_atlas_contents_promotion_newyear2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "077555E0AF7DDCCE0615B24C0C0B1BCE01B26BD5F6228A470988053CC407CB87",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_promotion_newyear2026.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1E032C1A3593253DABA48EBFA8409CC9CA5E859BC5838F4D9CAC5871F1B8BC40",
+      "bytes": 271403
+    },
+    "ui_atlas_contents_promotion_ranma.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "25C8C801E0A6F6952E1A8F05F7B472E33149E611447CD58AC402EA7D6E8504E2",
+      "bytes": 262373
+    },
+    "ui_atlas_contents_promotion_sao.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "25979E0EB182F8B38A8A405501FC7AB11FB4A81B33315D9C25F43B1DAD205B7D",
+      "bytes": 1920
+    },
+    "ui_atlas_contents_promotion_summer2026.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "FEEB890A74900144C25A72A381C1CBFBDFC184E62DDE96F68681F60B6C6CB4C0",
+      "bytes": 400156
+    },
+    "ui_atlas_contents_promotionevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "801D2409878CF9F95AB49F5D3317055EBD73D66137CF54D00AE0FDAF30FC0377",
+      "bytes": 1923
+    },
+    "ui_atlas_contents_promotionevent_aradbeach2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "47A657F9AD7AB5B2D90F123C20A8E6D3074710A6F49CCD1B48C8CAA792E84945",
+      "bytes": 1938
+    },
+    "ui_atlas_contents_promotionevent_awaken2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "841A97D8956ADD9461EC7B834EF11FDF974285F4BB78D99A504B97B935DE5D27",
+      "bytes": 209141
+    },
+    "ui_atlas_contents_promotionevent_dungeonrice.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6F65E00E194527142533B7C10843744390B26C5382DC4CED02D2034C182139DF",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_promotionevent_newyear2025.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "7CE4E6A1ECA5C78DE571B90AB130168AEE2CD03344E49532E3A854C3F3BD98D7",
+      "bytes": 1934
+    },
+    "ui_atlas_contents_promotionevent_ranma.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "6959E5E678960BE4AF248C96FD7A991FD1B4A6CEFCF1F9653E87330A4B9B26AC",
+      "bytes": 171431
+    },
+    "ui_atlas_contents_promotionevent_sao.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0634AE8EF069E566021C4A13E057A3CD7B17CB6748ADD1137A867A082025F1C8",
+      "bytes": 1926
+    },
+    "ui_atlas_contents_punchkingminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "46626259E13895A7133999A6B4043EE4B1B7ED668AAEC1F65D19526CFD820744",
+      "bytes": 1932
+    },
+    "ui_atlas_contents_roguelikeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C4B5FB6F0ED155D56B7616F274B5AC707740DCFCDD3ADC95BCF670FCAF79302A",
+      "bytes": 321441
+    },
+    "ui_atlas_contents_shoparadpass.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E469571F4A50AE25B66384C509B20C285184053BF3953B795D8E7FFCEE3D55BF",
+      "bytes": 499001
+    },
+    "ui_atlas_contents_shopavatarpass.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "E10BA9691290C34D5D4381F7E78D15260B836086EBBD90731E99E037C6024289",
+      "bytes": 735619
+    },
+    "ui_atlas_contents_shopblackfridayevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "2C5DEC2A4C80E69B37E5BFB06FA805969B6E552B1114D9350C944E81BB786131",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_skillrunepasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "5574D14083F52351055698DBB6049C4CD75B37D38B1E6DD7E71D361AEA05DF8C",
+      "bytes": 1933
+    },
+    "ui_atlas_contents_specialclassevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C25DCA3E498671AB8337A7E9E07A328F5EA2712ACCDC06A8251C49B92540017B",
+      "bytes": 308908
+    },
+    "ui_atlas_contents_specialclasseventingamehud.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A42AA9A9E8CBA9AF292C707749464C7042FD279A04C2213165A2FE10763CACF0",
+      "bytes": 1628081
+    },
+    "ui_atlas_contents_superburningbuffevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "46A873D64F4560520F695AD9330C34A4E6271B444B28205773A72C8F18C33C86",
+      "bytes": 1931
+    },
+    "ui_atlas_contents_temporaryevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "27FB18E73C8837DBC5BC4ABE8D0EACF2DA0F74F421463029181F06E9B96AD7F1",
+      "bytes": 268892
+    },
+    "ui_atlas_contents_thieflevelbuffevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "196B43E9BFFA6C29D3FAD6BD323D844A961863BA87BCFD29C94D3E1018453797",
+      "bytes": 1927
+    },
+    "ui_atlas_contents_thiefpasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "BDDB46E9E4ECAA1628237424A47CC4A2F3CBDD83B5BD57EE7E865B07B0B84C5D",
+      "bytes": 135040
+    },
+    "ui_atlas_contents_tradeeventguage.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "72A25291AD449CEBB703740F6977D0D52C0BB4B702E7496A12237B2854302F18",
+      "bytes": 9528
+    },
+    "ui_atlas_contents_warriorpassevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "761600C436BF45FDEA2716394D307F2474892FBC29694E54A0FD12913C02FE06",
+      "bytes": 1924
+    },
+    "ui_atlas_contents_warriorpasseventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "24A63D35AEF1E0E22B311C8F8A91316C8BCE6796D90D8856422048758B51A69D",
+      "bytes": 1930
+    },
+    "ui_atlas_contents_yahoofatigueuseevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "F299957E20745541A1B438F7589B6254A5F112C5A0482719390BF89B8C0C977A",
+      "bytes": 104739
+    },
+    "ui_atlas_contents_yutminigameevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "27C47FB3FD60C330F90DBC7BE9272F2BD1F5BCE36D6AD352AF708D9E9EF6FB3F",
+      "bytes": 1925
+    },
+    "ui_atlas_scene_pandoraeventwindow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "07B5AC4D0F626BE42380E80B7B2B581AA0B76A203D555A39D1C023D109D5825A",
+      "bytes": 9644
+    },
+    "ui_atlas_scene_returnusereventnoticepopup.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C4255F35725C5EDFA1D63768A7545128D814D1C7A2DAF36C8137A111244F8C00",
+      "bytes": 165106
+    },
+    "ui_rawimage_eventaradadvacademys01.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "759D6F3DC3F5E6AA307D9BE11743C289494BC4573C952622EB2C491DD4819521",
+      "bytes": 5744590
+    },
+    "ui_rawimage_eventshopbanner.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "96A1EE89CD044E60962D2FD61E89FA96D4F40967095361E88E2815035E680DDE",
+      "bytes": 223185
+    },
+    "ui_rawimage_eventshopbanner_inuyasha.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D4A19F54DA4D7FBC99B08D2ACDE3BFF138CE331919B1BBFEE90C236E73ABE6DB",
+      "bytes": 259066
+    },
+    "ui_rawimage_eventshopbanner_sao.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9342092F2E5ED913620DEAA46AE03013DB03687A757BD4F96C58F8E02A99832F",
+      "bytes": 70252
+    },
+    "ui_rawimage_eventspecialattack.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "FF3E0B340E7C7E5ACD332722957D7AB35839DB6EC9D15D5AFFF8990B6C42F98F",
+      "bytes": 8520912
+    },
+    "ui_rawimage_eventspecialattackdynamic_black.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "9D7A9991A51EF441F6C931A380C1FD05E9901A7AA9F1B35A9483A48B93B04F5C",
+      "bytes": 20202692
+    },
+    "ui_rawimage_eventspecialattackdynamic_gizel.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "C9B3F36657B1BF53A8A06618C60725A2C621F540B21DC7CE7771A105F725F341",
+      "bytes": 14612880
+    },
+    "ui_rawimage_eventspecialattackdynamic_nagor.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "1409564E2379855EBD0FAD831E2CBE08975D50441199F62CB85F81BD3D3E46D1",
+      "bytes": 19376458
+    },
+    "ui_rawimage_eventspecialattackdynamic_ririty.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "83CF1E746143D40061CC6C96568C0706B200453B8C5E7C3A7DB3D67799479782",
+      "bytes": 20946584
+    },
+    "ui_rawimage_eventtitlebanner.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "A3829F8CF29CD6C847CF30E64CED8778ED2C2680EC3B143FE50490EB54AEA9F1",
+      "bytes": 49780
+    },
+    "ui_rawimage_eventyahoofatigueuse.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "62C6EB11E059026A9C88FB09E769375E91B949E6BD11DEDD0EB2C957B324FCB4",
+      "bytes": 175334
+    },
+    "ui_rawimage_loading_bg_ui_loading_bladeevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "0FFA87A67608B3BD1CE5393A8BAC2EABC801B6EF2464D92840B2C962BFCF9D0F",
+      "bytes": 297159
+    },
+    "ui_rawimage_pkgsummer2026onstageevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "24B3D804FE7BC08B9E9F614CE05F5C74C358FAD874D514F89CB4D101C2854149",
+      "bytes": 2121810
+    },
+    "ui_rawimage_specialattackpopupsecond_seventhflow.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "D8B4BFD8987F62AB26EB240A75E3B4929E2EFBDB7629ABEAD386E0916FAC9447",
+      "bytes": 18088122
+    },
+    "ui_rawimage_votecharacterevent.npk": {
+      "kind": "event-or-pass-image",
+      "sha256": "968DD6B5BE6B0A98ED81F45FB87A01BBB866240C0F9DBEB82B5A922865E5AE28",
+      "bytes": 1087506
+    },
+    "ui_scene_2024v21weeklymissioneventselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6F3F0680E8BA2DE1D13D3CBABE0F43E8403E8FBF0066877F0EE69593F8BE312F",
+      "bytes": 22399
+    },
+    "ui_scene_2024v21weeklymissioneventselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "77E8395ECC50322CA248BA0C22BA068748D7CABB2B8D72EDBB16C90F1128E1DB",
+      "bytes": 122865
+    },
+    "ui_scene_2024v24weeklymissioneventselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "14EEC0F839FEB6CEB97846E211C248287CA643A3B7C553244E15154CDEEB31B1",
+      "bytes": 22370
+    },
+    "ui_scene_2024v24weeklymissioneventselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F78929D7C3AFFAE3CDDDB99C19915F90AB201D021E1A43A6486ACC5DA050261D",
+      "bytes": 122869
+    },
+    "ui_scene_2025valentinedayeventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3F0D638CFF808F7F90FD2410B26410B6589430F0536D81083DD5B21EF2C97963",
+      "bytes": 46664
+    },
+    "ui_scene_2025valentinedayeventpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "60BBDF1BF194820F8836FEED9D7D3666D5BEE01E7BD688D8E2E9B32EB98B2211",
+      "bytes": 29669
+    },
+    "ui_scene_3rdstampeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "68B0C7FA504622AA5270573FD574A184B0BF0B54A33FB519FE8CCA5BDC6D567A",
+      "bytes": 19873
+    },
+    "ui_scene_3rdstampeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "B01387DD915BC64F4EFA4E4F5BDAB6687091A5B97FF976E288A8A771BE8C0FA6",
+      "bytes": 19393
+    },
+    "ui_scene_4thgyehoesikeventpreviewpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "31DF1A2538EA681DC4B52DF6956FDC8F9DA21A1E6719AC9D0674508DB044E1E2",
+      "bytes": 45946
+    },
+    "ui_scene_adventurermakereventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1E4F1DC617E51F665B3CAA8E6D98D26551FE51E212964D9B5BD3D8B4ED6AA68B",
+      "bytes": 76777
+    },
+    "ui_scene_adventurermakereventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2D4ADA43F66F139DBAFD8C734D5EDEB804E5E078B9D1669F4F5A24F8CB7B6112",
+      "bytes": 57668
+    },
+    "ui_scene_adventurermakereventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4C5A5D10EA05549B5073CB60EE8BEC13BB18222516B5487A799D7281FC4936B6",
+      "bytes": 5137
+    },
+    "ui_scene_aradadvacademyaftergachaeventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CC910CD5589F1738D45982F8FE60AAD0CB87E0630A1218CE786A399E51333616",
+      "bytes": 52551
+    },
+    "ui_scene_avatarpassbuylevelpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AF38CD34CC5AF540B9AE778FD07591E7CF488616D6BD0CD2A505343638E27AD3",
+      "bytes": 24631
+    },
+    "ui_scene_avatarpassinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "85FA7C436411BA1063CE9C5A4F99F9B48F789A83B46612AA3B0F8FA2B597D286",
+      "bytes": 14770
+    },
+    "ui_scene_avatarpassmainwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AE14E42EE393271F3B13059390A949E99658BBF8E992F03E4C80FC4DB503F77A",
+      "bytes": 75295
+    },
+    "ui_scene_avatarpassmainwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5D44C7BBD67B4422E95DBA32D75942BFCE9BBC174D37FA678D0EC29A6ACEE026",
+      "bytes": 79755,
+      "ruleStatus": "reusable",
+      "ruleAnchors": {
+        "일괄 받기": [
+          "-7248101049908522459:148:31BA68C4EF5C82857725884593A5E6EE13F713BAC69C77044C625F0AE907E335",
+          "4888922599417421988:148:642FEF344D4EAC05ABCC003330D5CD3C01FB08C7FAF439CAAF581A4BCC9BD413"
+        ]
+      }
+    },
+    "ui_scene_avatartradeeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "101EEA1D66FE10C809A840B14FCC0F5EA40AF530479F1F6BAC1DA67FD9EAEA23",
+      "bytes": 17953
+    },
+    "ui_scene_avatartradeeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1DF7B10E5F5F616F4A0EA737E97D71EDAA15E16E459FE7A70FE3690EDA02DDC8",
+      "bytes": 18962
+    },
+    "ui_scene_battlepassbuylevelpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5700B1489902A5DA3AD6EAE589CDB0D5EFE27775A7735A5079C4A88BC132E812",
+      "bytes": 24575
+    },
+    "ui_scene_battlepassbuylevelpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0C39F83EF2DA5D1FE719DF3D2B660A40CEF966528813E5B707589A75E6AED500",
+      "bytes": 23415
+    },
+    "ui_scene_battlepassinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "44CB031C6106C29F5A9D8C89CA90BA73FC87C1EDC398E76D1E784E7F5244B5D1",
+      "bytes": 14319
+    },
+    "ui_scene_battlepassinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3067ADF22526B0CB0DC88B81D967F6E54AD0ABC5F354569F5CBB08EEDCB84EBB",
+      "bytes": 16780
+    },
+    "ui_scene_battlepassmainwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "289F1AAE9CAC48B7030D26ADBF7B96BC57D2D8BD3B92F1B7C526E7A967CFC104",
+      "bytes": 75776
+    },
+    "ui_scene_battlepassmainwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "040C1857CC98A27043EAA3B9FA6B3FFB8ACD48D9FCAE9DA05C412A7EFF545D97",
+      "bytes": 50556
+    },
+    "ui_scene_battlepassmainwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "B91667CECF62770E4C59854EFE2A391A2B4FDC7E1EC61F4861F01444B475F4D7",
+      "bytes": 81033,
+      "ruleStatus": "reusable",
+      "ruleAnchors": {
+        "일괄 받기": [
+          "-481607458048922524:148:33E982090FE093D2F219582A3E3FE0EEBAADE4DC6B3CEDE775B4990E65FD715C",
+          "1957906324998259719:148:25AF058EB9BF0B1D13A68A446A7C778759A25DA6F9F395614E8862C1B858F514"
+        ]
+      }
+    },
+    "ui_scene_blackrosedayeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "113DB9C3669F5F6AF0CE170923B98E4205D87185834875B3A75FD2F95D8F955D",
+      "bytes": 11309
+    },
+    "ui_scene_blackrosedayeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E97456DE23B593F72A0A71788C2E1796BE569BB06E1E68AF1402D03CEBCB682D",
+      "bytes": 13849
+    },
+    "ui_scene_bladepassbuylevelpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "997D3E8F31BE550B263EE65FF35B84610231FD5868AFE6311BE119938A90425F",
+      "bytes": 24486
+    },
+    "ui_scene_bladepassbuylevelpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6B9EC85049272D99039B2FCF2627447E9BDD60822E3DDBBC0DADAF8DBA9E3F21",
+      "bytes": 23412
+    },
+    "ui_scene_bladepassinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "703490107FF4FE8CF2B89EA145C4CFDEAD0A1A0FE0F18924051C11C988A7D84A",
+      "bytes": 14249
+    },
+    "ui_scene_bladepassinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "EF44015B4826907C665005D59577B32B4D8E704E435F098D9300A6E26907D751",
+      "bytes": 16652
+    },
+    "ui_scene_bladepassmainwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2E6221D6690A41EBD2856450A225E4E8AA1D68A55193BC1E18EBAC6AAC4AEEA7",
+      "bytes": 141691
+    },
+    "ui_scene_bladepassmainwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "89224E6AB3729E881CA5ADC5AAE98DAEF540187E3D58A5838815E2AF35580B86",
+      "bytes": 50550
+    },
+    "ui_scene_bladepassmainwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "11D88E2924E2C864179A8C143CE474E2F3E6CDE913528A4970318BDEFABCA797",
+      "bytes": 224101
+    },
+    "ui_scene_breakingeventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "EB72C2F74332915A15DC29E966853F4487D55ED5FD5A4D67F0329A0ED274AF60",
+      "bytes": 193209
+    },
+    "ui_scene_breakingeventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3561DD05D390EBDC77CE2CF5F8B1BFC0738F8042BC21BCD9648BCCB75712EFE6",
+      "bytes": 172449
+    },
+    "ui_scene_breakingeventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C890DDD451A18E524EB649B86DA3F0FA9AE06DF1CD14328568815C869048E442",
+      "bytes": 6331
+    },
+    "ui_scene_breakingeventrankingpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "ACD23693C688AA0D6C8E15F6D7998BCC21343E9BA5303AC3C700D4F02A58E775",
+      "bytes": 28711
+    },
+    "ui_scene_breakingeventrankingpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D6D7307104D339838B8D24449D4685C0F615794BE00B89B6FDDDC809609E45B5",
+      "bytes": 28737
+    },
+    "ui_scene_breakingeventrankingpopupui_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E8D47998F9DB8C7B9CD3B6D111E28669F7468E7A712936E326201DA943E959C1",
+      "bytes": 12109
+    },
+    "ui_scene_breakingeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2033C3E10B7B4075BF56F1CF1F44A9A9CED28EA1167365BC8E900428E2D70C84",
+      "bytes": 21774
+    },
+    "ui_scene_breakingeventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1F9EC84BFC0B3006ACEA82F9583F8B40451871DF7C12F73178AB0BDF59C12057",
+      "bytes": 34233
+    },
+    "ui_scene_breakingeventrewardpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1DC6BED8D97D785882B444F8773E5C8147945E2CF480EF622391D7AD7407F4DC",
+      "bytes": 13848
+    },
+    "ui_scene_breakingeventrewardpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F49071F29DA280BF5AB4796585F60A3AB9CFBC458B227BE7BB2E1328CB0F4F89",
+      "bytes": 16122
+    },
+    "ui_scene_breakingeventrewardpopupui_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AFFFFF93684DF5A2447FA2B9A4C9679858DB907806FC9F70332E8F81653969D9",
+      "bytes": 35945
+    },
+    "ui_scene_characterpasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "308FB88366A7D60CBE6834CE967F29DB3E17116F32086F948DC8B19796CDDE05",
+      "bytes": 16713
+    },
+    "ui_scene_characterpasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1DF17DA6EB2553823A3511BFA45D52F961E0624558E7C8EEA6F20691A9820055",
+      "bytes": 104561
+    },
+    "ui_scene_chemicaleventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "72AB8EF515B3457201D7A165727CA2C0DD09CE619500E47293C378BCA23DC859",
+      "bytes": 147722
+    },
+    "ui_scene_chemicaleventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E5AA84B5222CBAE914C2DA0350E3A6C3EC6ABBE6B1C2DC678E02C4D6B0099A23",
+      "bytes": 129574
+    },
+    "ui_scene_chemicaleventrankingpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4687CE75CAE7FD9D4159F129DC3C457CC4A28CD2D6E8F0E0F0159D6706FB7317",
+      "bytes": 29012
+    },
+    "ui_scene_chemicaleventrankingpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "343BC7A2704CBF939DF0C8ADFF6FB7C3436681986CE2904F8C5E2AAF5F5E7112",
+      "bytes": 28703
+    },
+    "ui_scene_chemicaleventrankingpopupui_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5D8381009526500A18D1CC29776BF74366035922E092CBADD551480CCAF096C9",
+      "bytes": 12099
+    },
+    "ui_scene_chemicaleventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CA8C1512AE3FCE7B178EF1CD5B90EC4DF076890F5BD4FFDF1558F45B2C07A29E",
+      "bytes": 20772
+    },
+    "ui_scene_chemicaleventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "792BD70C04AB46B01035F209C3E0AB0E2977E7BC4663598E70AB4BE1E3DE7230",
+      "bytes": 20957
+    },
+    "ui_scene_chemicaleventrewardpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F3394A152B46472F09FE515057FC3747D4FC1181F9687CD6F3253F483234610E",
+      "bytes": 16682
+    },
+    "ui_scene_chemicaleventrewardpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "08ACD4B4DF74833DFCFEFCFCD1D3965383A0F01C98974ED93EF85AE664DCE448",
+      "bytes": 18538
+    },
+    "ui_scene_chemicaleventrewardpopupui_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FCB673154B684ABDD2CB27038E7DCCAFEA28C0FEE5DBDCF4229109BA9F0E3737",
+      "bytes": 24717
+    },
+    "ui_scene_cherryblossomcafeeventexchangepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "313BD5CD255A11EAE7C2427E394BB4266AF250A16D41FB97A2316BE4E68D9C2F",
+      "bytes": 48752
+    },
+    "ui_scene_cherryblossomcafeeventexchangepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AFC6FD4ECC00BBA92E0E388A53C3CF3AC973A01E566F175155C0091F32A3B235",
+      "bytes": 49042
+    },
+    "ui_scene_cherryblossomcafeeventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "28C0F6E2D7B154A2622007EB39E56D8D98FC40D8E2117B96BACC8ABA13FA2BDF",
+      "bytes": 34376
+    },
+    "ui_scene_cherryblossomcafeeventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C11856B3354D34486D66A7CEBD5DFB181F4B6225FAAA89CB21FB4FC14ECD37A2",
+      "bytes": 16246
+    },
+    "ui_scene_cherryblossomcafeeventrecipepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7315C89244A69604BD37BC64F26641E8ECCDE06D63599F1D6C15F7202AE0360A",
+      "bytes": 17004
+    },
+    "ui_scene_cherryblossomcafeeventrecipepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CC0B6E5AFD6EE98CED106C99E80799EB6CBDEC168BE7030C1F03467903859AF2",
+      "bytes": 16021
+    },
+    "ui_scene_chocolateartifacteventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7E631BD844648BCC0A43F17D524D20DAC857B542F0CA1EEE5D69BEE64DC0B0BD",
+      "bytes": 95074
+    },
+    "ui_scene_chocolateartifacteventpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "76138D7204B0EA526C3245ED7D21FB6A776A4A146A11C4DBCD91E713CD5EEC50",
+      "bytes": 90937
+    },
+    "ui_scene_chuseokeventexchangepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6079F8B033CA10181A2020696472D43CDD5BEC8F74F997E5A39E2FF29C136788",
+      "bytes": 8601
+    },
+    "ui_scene_chuseokeventexchangepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9047C2F3D284944FCBF91AE4D838BA0896789947A3D5BEFD61C24A3992BD067A",
+      "bytes": 21769
+    },
+    "ui_scene_chuseokeventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "890FA701C20C8A69E2447BE011D781C75A5AF0D4D8B5F2E9C69ADB92205B2AB7",
+      "bytes": 34751
+    },
+    "ui_scene_chuseokeventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "32CFE530A902F18A6EE23F89DD7E9F0C9F49E7B3BEFFE77CE13F349907D933C3",
+      "bytes": 16496
+    },
+    "ui_scene_chuseokeventrecipepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1D37B998871010A7798FC2027A436C61506B57169604D60C5A8964991FF0D3A9",
+      "bytes": 33812
+    },
+    "ui_scene_chuseokeventrecipepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FCE220A09DC72805E4214533594FF9701A63BD31895219D65B9409F5089189C3",
+      "bytes": 17164
+    },
+    "ui_scene_commonpotioneventexchangepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "65C000825650C4F220F589CB8DB03203C183AC7E852E4DD8E5EC1FE3BFB7B07E",
+      "bytes": 48738
+    },
+    "ui_scene_commonpotioneventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0810E3A9E6053817E027F6E032EFEB78B606858F53DC39B30C82599380F92F85",
+      "bytes": 18438
+    },
+    "ui_scene_crafteventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3616C3922C32F30AEF8464AB33F3B126191D0891DC62A106420114680CB6BB22",
+      "bytes": 14046
+    },
+    "ui_scene_creaturereturnitemeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A9B02289AA03029AB6A0EDD52BD118BB71C911AB807C6B87CC1D477C1739E601",
+      "bytes": 10021
+    },
+    "ui_scene_creaturereturnitemeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "496D32D1799966E4382165E1A119B3870D74F6F562C2AD8904CDD38D0BD041EE",
+      "bytes": 13150
+    },
+    "ui_scene_dimensiontraveleraradeventbuffpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E58F558EFA717CBB904FFA65C65A1C3FB4E083F439B34DE7E68B98D5C3C614E1",
+      "bytes": 13626
+    },
+    "ui_scene_dominowheeleventpizzamissioninfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F044BE3F343CCB4A02301B33402383A4BC6B49AD8C87E3179DBDFE013CF04DFB",
+      "bytes": 25496
+    },
+    "ui_scene_dominowheeleventpizzamissioninfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0EA0ABFA7693751B0B80755120C26C3B9B2D6D40D2C8B685CE6D4990998CC337",
+      "bytes": 29245
+    },
+    "ui_scene_dominowheeleventspinpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "BFE47583E712EA20DD1158714B784A3EF0079BF54A1A4A3C7800AE6F90AB33EB",
+      "bytes": 42638
+    },
+    "ui_scene_dominowheeleventspinpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7D80D50208DDCB55365256F542A192CA2913E5ACE13D88D02D7AF617ACE21ED3",
+      "bytes": 16703
+    },
+    "ui_scene_dominowheeleventspinresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3324A2E804E303FC9F570320530F8FA034A8B222B656466B848E1E93DE680F64",
+      "bytes": 57323
+    },
+    "ui_scene_dominowheeleventspinresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8E5264E15AD317C78B22B36238576E7A3505FCA9E54BCA87DDB70EC03EEB07C7",
+      "bytes": 55160
+    },
+    "ui_scene_dunfarmartifacteventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "B7F60EC3A55B689E699155DF0D62CA8E0C9DFADC56DFB37601B741B1619D72E2",
+      "bytes": 92279
+    },
+    "ui_scene_dunfarmartifacteventpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D883BCDCC2C8731DE349BA4999EC4062CFAFCC9F31373AB3B1890767E69D3C0E",
+      "bytes": 90485
+    },
+    "ui_scene_dungeonricecookineventbookpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F94431E00CBE13EE1B538BDC201623F9F5442988BD9AF8C018EB0D452666173C",
+      "bytes": 37757
+    },
+    "ui_scene_dungeonricecookineventbookpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "DBE93E01F1C318E0482563F3E981937003F86D473B3F7C9C71D1626CE1DB6708",
+      "bytes": 14258
+    },
+    "ui_scene_dungeonricecookineventcardpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CAA93DA4B98058ADB195DF23C557EF6BEAD2CAD4167439595639AA84782FD020",
+      "bytes": 12642
+    },
+    "ui_scene_dungeonricecookineventcardpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "38315451ED8841304393467C5FE325AC90347CCCF824C34FF30E2317045145DB",
+      "bytes": 15075
+    },
+    "ui_scene_dungeonricecookineventfoodcompletionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "22EA32850ECE19F23F4B09D0C7EE1DE8663A80A7D417AC1228ADC2DD274C1A11",
+      "bytes": 117906
+    },
+    "ui_scene_dungeonricecookineventfoodcompletionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "67862C9A5EB83CDA006A6C4CC789A2CE1067071D9ADAB54D77F464EA793E7194",
+      "bytes": 103549
+    },
+    "ui_scene_dungeonricecookineventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0E7CF8469EC80990415AA4783D5A0B87C0E0F259C392BAC4E7F7CA10252858FC",
+      "bytes": 12894
+    },
+    "ui_scene_dungeonricecookineventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0BEC227FEF1100B3C15139BC4F10D5CA764FC42E1AB5BCCABA9D741872BCE80F",
+      "bytes": 14787
+    },
+    "ui_scene_equiprandomdeliveryeventpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0DA5DAB36F713C7433BF0035F2612FDBDF1642D0A3709912BF07667B532BDFCE",
+      "bytes": 18257
+    },
+    "ui_scene_eventcharacterselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0C5BDB7ED5C19E2A68876BB70A0E1F628C1743C1EA24154CB22E60A76CA42E0D",
+      "bytes": 16105
+    },
+    "ui_scene_eventcharacterselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C41596B013C91C0B440047987E3615C7962CC99C49A78BED38C767C17807A312",
+      "bytes": 17187
+    },
+    "ui_scene_eventdialogwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "83808CB5B62DAA7FC6849C5C693D638545C1C5696903F4C999DFD32B16DF9468",
+      "bytes": 15025
+    },
+    "ui_scene_eventdialogwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E17CD4C2B31AACDE50167DF7F71BB912BD574084E53B330B3623A41FE1FAC379",
+      "bytes": 16022
+    },
+    "ui_scene_eventeffectpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FB533FD16FFDB3A4D477B9C66B2A84A7CCD75FF33D3A543FC8C3B22CDB839A3D",
+      "bytes": 6460
+    },
+    "ui_scene_eventeffectpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3DC45BDA4CFE336B38E0A56CA7EA749F83ACBC933DAF951B31E3E407C40E3A6E",
+      "bytes": 9673
+    },
+    "ui_scene_eventgameentrancenotice.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "892D31AC9FA04572E0CF4F8871D94899CCE8C7B0209C1E3FE97ADF845C10C3D4",
+      "bytes": 14714
+    },
+    "ui_scene_eventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "46CC7A1FAFFA514C4C21886BE45C092EACBB28BE574CFC203CA8D6053633AB55",
+      "bytes": 48301
+    },
+    "ui_scene_eventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D32B3F669863AAFCD0D67BD7087458D79CF74DF2CFDD1FA16218CB37EDB9F08A",
+      "bytes": 15511
+    },
+    "ui_scene_eventnoticepopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FFC4CF2F62B296A6EF1D0DB1F6582CB75554839A5885535EF0017D0C1B89B815",
+      "bytes": 10524
+    },
+    "ui_scene_eventnoticepopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "DB69279314ED5A08F8284739B34B9AEA803AE6A25E0959EC67E12B9184F89E1A",
+      "bytes": 12138
+    },
+    "ui_scene_eventpartyboardwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7FBB0E845B8F64CFC2101DF839E4CD227713160074FF71D436EA03179DCCBFE5",
+      "bytes": 24418
+    },
+    "ui_scene_eventpartyboardwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5284EC46A60B07A1B3ACA0665B2D6F9FFE37F71C8FE2D9291FF8FA6983267F64",
+      "bytes": 18571
+    },
+    "ui_scene_eventpartywindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4EC6EFA13FCB37D80AB1918ECBCEC45F0D93BE03C9BD529BAF0811131DDE2F96",
+      "bytes": 205721
+    },
+    "ui_scene_eventpartywindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "BB4980F917E782663B89F397DD5BBD52BEE97529060F44BB09CA7E39D2A2FB93",
+      "bytes": 88542
+    },
+    "ui_scene_eventtournamenthudui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F2462FD5F7A5241413EFD497BFCE901F675E53989A358660AFBCBFCD12F4005A",
+      "bytes": 137987
+    },
+    "ui_scene_eventtournamenthudui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "ED68C0AF522591FC83845051D9F22F7BFBF91ED67554B3AFD86DAF68DC25DD14",
+      "bytes": 113627
+    },
+    "ui_scene_eventtournamentwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AF017D4043F8C971D0A6A0861B8C85B1A7A8923420FB6A8A8E50C5341ABD6A83",
+      "bytes": 14651
+    },
+    "ui_scene_eventtournamentwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "637EC1313C1A9D8FECF2BAAA2AD3577C8961E2FAD8D065FE028E1811358BE9FB",
+      "bytes": 15501
+    },
+    "ui_scene_eventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "BDF7C05902F12EE04988C847F2B79D2FF2066BFDEBDBE0D843CAECB1C03F8978",
+      "bytes": 443686
+    },
+    "ui_scene_eventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5F5C11466CF6F10E48991BF985FA9CB2EB5F399845332F2534D906F1EB64F732",
+      "bytes": 45724
+    },
+    "ui_scene_eventwindow_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7AE0779A7067D1238DC2B46B2FE9C75F583547A715DDAAA658A1BC262B550ACA",
+      "bytes": 4370
+    },
+    "ui_scene_eventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4FF1BE15CF9A21E4444208F5E6DF90A223E34EDFA41A4E0AFCD9886F0A0CDFDA",
+      "bytes": 4375905
+    },
+    "ui_scene_extremehighwayeventimagetooltippopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "012B3A7B9CF63674AE18F1F4354C16DEAD57BEA6A6467BCCF383F6560967F461",
+      "bytes": 10437
+    },
+    "ui_scene_extremehighwayeventimagetooltippopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "B305EDAFE2D17DDC158ACE57BCCDF6D678BF2593242E681BBD5ED49CB95DE1A1",
+      "bytes": 13311
+    },
+    "ui_scene_falldunfarmeventconfirmpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "ADF08542023AC78D05543D9DB2A90826924C4931EC75DB1B82EDBEF2A1EFFC73",
+      "bytes": 16662
+    },
+    "ui_scene_falldunfarmeventguidepopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8E587490629F124CEA9DC36E71FA45E8E37C6884F1E0DE80B9832D55A7EAAE8E",
+      "bytes": 24580
+    },
+    "ui_scene_givenewusereventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0B5B30C98A6F4F000E4D5A338C8AAEDB866D2CAFBB94EAB18A91F21657FE4032",
+      "bytes": 70022
+    },
+    "ui_scene_givenewusereventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9CF47332FD59E7B94DC65EBE2FD577FFD778BCDFA319BD19E75A6BC969706D52",
+      "bytes": 49607
+    },
+    "ui_scene_givenewusereventwindow_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "498AD51967A798129F37858FBFE71E97E8FA2D48D45DDBE3E5548DEBBC5A29FE",
+      "bytes": 2477
+    },
+    "ui_scene_givenewusereventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "49629157E4C2C9E876F98952C230EB67BFE2B2FAC93EB0FC15F82EEBD2AFAF5F",
+      "bytes": 83424
+    },
+    "ui_scene_growtheventcharacterselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CA4ACC16962105D73E6A67A3B1A345188D90A67DB34871FFC42E8AEFD99D32AF",
+      "bytes": 16732
+    },
+    "ui_scene_growtheventcharacterselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "880A1D9B8F434D47BDADBCC2788B47358DB6A0CF8EFD32079571B1DD10DD19C1",
+      "bytes": 17611
+    },
+    "ui_scene_horsemissioneventstory.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "119E9AB8B816C309351BBA8D18D472E658463469859E82FC96A5549BE1ACB9EA",
+      "bytes": 35747
+    },
+    "ui_scene_knightmissioneventletterpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E438DC9FFAC865AA0F1AEB3F3E32299CD93A2FC2B6DDB135824163D350D0E19B",
+      "bytes": 9300
+    },
+    "ui_scene_knightmissioneventletterpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6D48BEB78F1354A3BB6777D839822C9BBAC926FAAD84E2E1805F455615A16EE8",
+      "bytes": 12184
+    },
+    "ui_scene_magempasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1A6820089EC38C5B180F2023D3CEFEFD61D52D10DB098BB256541CF855CE02FD",
+      "bytes": 16651
+    },
+    "ui_scene_magempasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "E84D51AAF2E5440F719F158A4DE5AE8079DC2915D59F8CBABDB0E231AECB82D1",
+      "bytes": 198285
+    },
+    "ui_scene_magepasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4F856AA97473F8152DE1FD52A923E00A65BF992E2DE7FB2F743AE0E7F83B9C02",
+      "bytes": 16586
+    },
+    "ui_scene_magepasseventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "652E10F199DE63818D5026DC6FC7AEBE3323950427245431C4CC92454537DD26",
+      "bytes": 17694
+    },
+    "ui_scene_magepasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "13B8A31172A7DDF103A4D534673993337473763684B448064839B991D26C3BEF",
+      "bytes": 181591
+    },
+    "ui_scene_makeeventpartypopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F52EDB19328C11736949C76D03746033F819B06171E1552A93AD8002786CB769",
+      "bytes": 15814
+    },
+    "ui_scene_makeeventpartypopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7EE371A30193D7C8954BB85BF6831B8CA3FE8F73C733547AC822A946812279D7",
+      "bytes": 17947
+    },
+    "ui_scene_missionwheeleventspinpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A3F82C28CC874B811010044A3E0315CA208734D8E7992A41FADE7638E671A227",
+      "bytes": 140411
+    },
+    "ui_scene_missionwheeleventspinpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D09BE751BE889EA553C82C0A76D956B670EC4963F7AAD63D558643F042B66058",
+      "bytes": 51311
+    },
+    "ui_scene_missionwheeleventspinresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0F7EDCB801F92EBEBDE8DA7E83A9AF154537BEB0CCAC88FD5D5A62B06BBB8F88",
+      "bytes": 62816
+    },
+    "ui_scene_missionwheeleventspinresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "326765437DE38D4A07EA3F633A67B4FBFD77C54B94E8C39554EC047A06A51EC1",
+      "bytes": 57811
+    },
+    "ui_scene_mixedboxitemlistpopupui.npk": {
+      "kind": "scene",
+      "sha256": "15244BF6E1C349A58DF9832D7E0502C1DC37B82CA70CE31DDB7BAA3EF88441C8",
+      "bytes": 79112,
+      "ruleStatus": "reusable",
+      "ruleAnchors": {
+        "되돌리기": [
+          "8215870342476255662:148:4ED35BF1B3564C63DB107283ABEE9508A2454D25102DA923A4043565C74F5B2D"
+        ]
+      }
+    },
+    "ui_scene_monthlyattendanceeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2F5CFEF059CE1D9A679BE832B13F36E6786A34EA54EFE46909F42D65042FB103",
+      "bytes": 11422
+    },
+    "ui_scene_monthlyattendanceeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "14AEAD990849F6BAD16D587FF16ED5E9AF14B04B4C60263762B653BDF7696D71",
+      "bytes": 14167
+    },
+    "ui_scene_nationaldayeventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6AF427D664D14C5A76CC3B6A915786404FA201AD86B2006D04174F3DAFA462A1",
+      "bytes": 121714
+    },
+    "ui_scene_nationaldayeventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3DCB09B47850823F7D8D1AFB80DEC34AADC724960EF2D3175513B5230F5ECE8B",
+      "bytes": 84161
+    },
+    "ui_scene_nationaldayeventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CAD2675D6489AA3EBC3774B7CC161F8C30A8A93ED115E9B3EE4093DF7AA6DE8C",
+      "bytes": 50375
+    },
+    "ui_scene_nationaldayeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1EE7E3A48BEA73571498DC47150697E536579F9B1932C51270DA0E6363ED38BA",
+      "bytes": 78781
+    },
+    "ui_scene_nationaldayeventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "92EE95A6BFFB3D8455C0C5473D5CE90021D58E8C07DBF923FD4CEC79EBB79764",
+      "bytes": 64924
+    },
+    "ui_scene_newtownguardeventpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9FB5FB60ED7EC37D085EECCD1F9C3C5FD774FC0D499122B9FA4F559DE1D46B06",
+      "bytes": 11543
+    },
+    "ui_scene_newtownguardeventpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "422FEE511C367BBE33892CA40B3625769DE8E63ECC3A6C4E3FDDDF382ED1B0BD",
+      "bytes": 14105
+    },
+    "ui_scene_newyearachievementeventselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0A8DE611C9508789BE164543BD14B8AAC12721672A1054B2A2D6516F45F7D28A",
+      "bytes": 322162
+    },
+    "ui_scene_newyearachievementeventselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "624408C299DA72991681E78896A27E32A65DCACB47A3C82F90A4EAEFA8DAD76F",
+      "bytes": 123756
+    },
+    "ui_scene_nexon30thbaramminigameeventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "57754FCD5C999559926E3DE1D3042018E5647BAAB5B10C4388D695B54FFCB68A",
+      "bytes": 250729
+    },
+    "ui_scene_nexon30thbaramminigameeventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D4EFC3B2F3F6CB48A5054E48CC409EED32218EF5C08714B78A68F8C09D317DF4",
+      "bytes": 171407
+    },
+    "ui_scene_nexon30thbaramminigameeventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A728FECA6D2FFA4BF2D275D9884D88742E8827A916D652D0AB44E59E9C433FA7",
+      "bytes": 6405
+    },
+    "ui_scene_nexon30thbaramminigameeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "29AC5F1CC6E0F2C277AB3EB4818C8E54A8164A3BF7F641ADD4FBFAFD93020D4B",
+      "bytes": 15286
+    },
+    "ui_scene_nexon30thbaramminigameeventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "39558E16B9B4EE3441473FE774F3407F4A0DED64A9638D332064067539E2B7C9",
+      "bytes": 17103
+    },
+    "ui_scene_nexon30thmapleminigameeventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5B243B2565FF672757CF732CC77DA2912D8BFD038E125581EE6EA40D4D31371A",
+      "bytes": 1434
+    },
+    "ui_scene_nexon30thmapleminigameeventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "006816A55F42E42C54ACD3FF90241A636983C1111ED6AE645F50BDE0E7CAA6C1",
+      "bytes": 88346
+    },
+    "ui_scene_nexon30thmapleminigameeventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1F79878B00B689EA56AC097036ABE5F50EA35E90CEAB1B02FEBEFEDF94BC2BED",
+      "bytes": 28010
+    },
+    "ui_scene_nexon30thmapleminigameeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "DE4C519B5EA22B0D5F5123C522C9D5498E3E7708F0EBFB5C15F2F86B1E18BF67",
+      "bytes": 14322
+    },
+    "ui_scene_nexon30thmapleminigameeventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4804D6810E8D701C6C90419C0B12253191EE6F1AB03700D2EAD646A2DC637AE5",
+      "bytes": 16303
+    },
+    "ui_scene_oranandjuiceeventexchangepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "59DB1A9FC8172372819EB5709FCE337BDAA7E587559A88407B038DC730382E3B",
+      "bytes": 49822
+    },
+    "ui_scene_oranandjuiceeventexchangepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8B9265F68E94B3ECBFD228334EC8F9DDBEEBDAD411354BE6FE24C968E2154DA2",
+      "bytes": 48908
+    },
+    "ui_scene_oranandjuiceeventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6C8337079DA99A37DC9A9EE5438D5786A1F8E858B7577ABB09128375F01344D4",
+      "bytes": 31373
+    },
+    "ui_scene_oranandjuiceeventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "785A8B9932EC419BE09862E3699552CCCD3D8126B5C0F9B9A7E9CEBDF3475CB9",
+      "bytes": 16244
+    },
+    "ui_scene_oranandjuiceeventrecipepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1F8765D90DD04D7A568D2970F80A90F6F75550F6F56B8B0A493844BF1D9D60EB",
+      "bytes": 16678
+    },
+    "ui_scene_oranandjuiceeventrecipepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D0C846BC01D6B56207B226C7E3199C227D4D468078D9D14FCFEB0962C494BCF6",
+      "bytes": 16034
+    },
+    "ui_scene_partyclowneventnpcpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "79D4D6583F5DC00D9B55E916B6CBF00446D55938CEB0D56DF9737672C77739CB",
+      "bytes": 32072
+    },
+    "ui_scene_partyclowneventrarityinfopopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2B2123158EF13CF146557C03A33F9239CA77058DEC6D56641017BA76A35ECB70",
+      "bytes": 13463
+    },
+    "ui_scene_partypartyeverydayeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "600BE3E4F1ACDBD158C1A5E08F6A2D6BDE46226DE83D750620D14A80F72887CF",
+      "bytes": 15861
+    },
+    "ui_scene_partypartyeverydayeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9DB074B8C312C31D865716BC01DBD367A731A3A2A87B5B1EEBE87FE91CC7AC20",
+      "bytes": 17535
+    },
+    "ui_scene_passmainwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CBB8443ABAD92284ECEAF4A1C854DC2D6E817E942D104CE63988595C6A7497F2",
+      "bytes": 19121
+    },
+    "ui_scene_passmainwindow_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AAECF537ADFFCD3B68C9FE8D00870CCDCCF876A87510E9CDA52D2D34DFB025F3",
+      "bytes": 2940
+    },
+    "ui_scene_passmainwindow_uisublayer_passbody_aradpass.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3431882A7518908D348C25C50A9A817785E541E2E442BE86BAFE214892073ABD",
+      "bytes": 181926,
+      "ruleStatus": "reusable",
+      "ruleAnchors": {
+        "일괄 받기": [
+          "-1208539711758125231:148:1AF43F2BC11D4E2E1D2F56A863B9368CA5A9312EE56F91B55121E2197B32A968",
+          "-7709853376422906075:148:A78C9CED485521445B39A8A6E724F39F6FC35353E9B6C038B5C29DF59ED04E9D",
+          "8194083338290019319:148:4316A0188AC93FD97B8FAEDA2A040FD882A9D89DEC431F0386E15612890B173C",
+          "9193006185481012480:148:CCE4D803B56CE77D6DE3C0DF8E8E33F8F4F2F7B6F95D896F3082D2E3F4C2F38A"
+        ],
+        "최종보상 미리보기 Lv.80": [
+          "2832889837627011444:148:D76EE225C7B17E51F6EF0DAF1B67163F9B13FE963AB5CFF89C3558144A294B0D",
+          "6888458463594921353:148:0495C4E141858BD88ACB07CA50912D125974F28F6003573D184473B949AE00DA"
+        ]
+      }
+    },
+    "ui_scene_passmainwindow_uisublayer_passbody_avatarpass.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "55F1FD4B4A80BD05DAA935D3665334BC7730F0DAF86DBD95DBE1C044DB037BC3",
+      "bytes": 166640,
+      "ruleStatus": "reusable",
+      "ruleAnchors": {
+        "일괄 받기": [
+          "-4767547261048563588:148:C1E94A95146AD586FF6F8CD4F59E94F19F9E83B0553CBE899B6FF8309CBBF782",
+          "-6040602891908083177:148:A0F79B6698982ABD81407087F2AB67A2312BA7FCF828317940FCDF1270C67309",
+          "-9029706364297431720:148:014DD4AF76BE65F6F4BA1A5E3061526C7309ED697199ECED9FA1AD78D5635B17",
+          "4498437578536529663:148:85E804F0683ABE058E03B0B24E40A021746410AE29F4EF54DEF01EDE990CE489"
+        ]
+      }
+    },
+    "ui_scene_practicalpasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2C61DF4B36BB9AD87573486D457D3BDA0BB8D3398BFAE86BC86B9B33C9EDE9B0",
+      "bytes": 13814
+    },
+    "ui_scene_practicalpasseventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2D224679A5B645117B67DE7692B5F567AA1168956EF8CF59028135168BA57277",
+      "bytes": 15710
+    },
+    "ui_scene_practicalpasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "33386D6E7480CDCDEB3AFD1EF08C687B07F8D32EC752CFFC1D4733ED241E2A75",
+      "bytes": 184341
+    },
+    "ui_scene_premissionthiefeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "612FCCC08CCD3B806B3C314632CBDE959316E210D7B2BD553A83D563DFA4E411",
+      "bytes": 12225
+    },
+    "ui_scene_premissionthiefeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D06531B1DBEEF4E8E34465AD3D3F27E9B04902EBF1797F9BCA924772D5F3CE24",
+      "bytes": 14843
+    },
+    "ui_scene_promotionevent2window.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "764967D0C5C5048A555099D2F03BF93D14C1D1101BF63B65FD2155440A403A57",
+      "bytes": 65898
+    },
+    "ui_scene_promotionevent2window.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CDC280186E47E5D6DB0C7A76EAC2B07CABA340C608159EAC81DA3FB2A360745D",
+      "bytes": 45966
+    },
+    "ui_scene_promotionevent2window_uishopsublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "BA3C4E45A1192C1E693A248E983B652F01202633E3932E464955379688C9DAF2",
+      "bytes": 16108
+    },
+    "ui_scene_promotionevent2window_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "B75B91F41E2FC0EB688BA44D1FB8F0A5E61523CF1FD588624B7BD6E242B97DA8",
+      "bytes": 443038
+    },
+    "ui_scene_promotionevent2window_uisublayer_kaiju.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5A8F0683E09AA4780C0AAE4A51EF95C571A4516203D395C6B15099931E6A29B7",
+      "bytes": 79877
+    },
+    "ui_scene_promotioneventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "87D534CBED0BB6E8922CA7F058AB6847D6009555464083560219B80D755C5928",
+      "bytes": 98606
+    },
+    "ui_scene_promotioneventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C0176293C92A3D66E18D45EC3CD30B2F52E50D58E5DA87524AE0CBD2C078E9C9",
+      "bytes": 45818
+    },
+    "ui_scene_promotioneventwindow_ranma.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "00610E36D0191AF84E40204EB71BE19478D2D1B187A8784A1E6B59466009C1F5",
+      "bytes": 44505
+    },
+    "ui_scene_promotioneventwindow_ranma_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "277686922D8A3F7AD079A2A431DCDEB3D358CBD3049F90F9D9FB333CF5E204C7",
+      "bytes": 2592
+    },
+    "ui_scene_promotioneventwindow_ranma_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "991DC075DC70383CC662E88C08CBC6371C2A83A60990A7F4A0B25885ABAAFD81",
+      "bytes": 1741074
+    },
+    "ui_scene_promotioneventwindow_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A73EBD8D3927C5337CBDE2A544AF71B543EEDDD713DC7DAEFF2611C6A8990F21",
+      "bytes": 2826
+    },
+    "ui_scene_promotioneventwindow_special.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1AAE67C8AE3876037EA94862BDEA08AC05866422C671A8DB0EC34380EB4EF1FD",
+      "bytes": 47903
+    },
+    "ui_scene_promotioneventwindow_special.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FA33A6F058470058E3893C213FFE0276B9124176EA92F76568EF42445BDB46FC",
+      "bytes": 45806
+    },
+    "ui_scene_promotioneventwindow_special_scriptableobject.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "66AC8C3649D616EFB65D7FCAF355E444F964415856DD140FF53227DAA911460B",
+      "bytes": 2688
+    },
+    "ui_scene_promotioneventwindow_special_uishopsublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "780F6F8D55D1918630291FD66DACC9DE5109D31BFCC6A41A69BA6FDBE2B20EE4",
+      "bytes": 19707
+    },
+    "ui_scene_promotioneventwindow_special_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "25B272F9A3F57E2FAF38CCE494FAA1AC8936AAC0B66A624DF141626F8EB051F1",
+      "bytes": 198142
+    },
+    "ui_scene_promotioneventwindow_uishopsublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "32BBE390A93ED1710C0D1B91213CFCB979B82F6C5385CD10FAA99C3919AD292A",
+      "bytes": 25913
+    },
+    "ui_scene_promotioneventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7BF5B72D0731058FD7B4CB15B21922396EDB4CDFD5067F89C631C47BD53C2284",
+      "bytes": 400453
+    },
+    "ui_scene_promotionlinkersystempopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A949A9B957746E8B16AAC4E360AA2859610DA03F89B6F461E3AC3454CFCE1417",
+      "bytes": 20472
+    },
+    "ui_scene_promotionlinkersystempopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9B5D9BD426172F1967B74F0F50EF6CE41BFC0B2D71A968C256061F46707E9E89",
+      "bytes": 33224
+    },
+    "ui_scene_ranmaminigameeventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D2B9173D1957CE44C70A9D46ED83A72A5CE718BC94EB46AAA726DEB0A5112E75",
+      "bytes": 198436
+    },
+    "ui_scene_ranmaminigameeventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CCF2751907F9A75029FDA0F9C8D716621C9C14BF4192A0610D3AE171C824D532",
+      "bytes": 1404420
+    },
+    "ui_scene_ranmaminigameeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2426C81C04C89DDBE75B7D529557B958301A2C4A46ED7EE24D64B689406BC9C1",
+      "bytes": 15122
+    },
+    "ui_scene_reformeventwebviewminigamepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "377A839C6CDF9231FB0A5C405BB5266206E31D645AAC2EC3270B3EC91C0AD3BF",
+      "bytes": 4880
+    },
+    "ui_scene_returnusereventnoticepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "051700FF01F4B39EDCE3D91F58E02A33D8855A7F785A3A1A19844B17EA6813A0",
+      "bytes": 11849
+    },
+    "ui_scene_returnusereventnoticepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "60B502FCC9D1B86CF625B97B3E9776D2562105876B189E3AC48A939F0F01B309",
+      "bytes": 14474
+    },
+    "ui_scene_returnusereventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "92A5FB9D07BE30F21C8DD27B6D2F2E52B08A7485D75342201A302B78F6A33157",
+      "bytes": 194655
+    },
+    "ui_scene_returnusereventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "109D64CAF16A50415CB6B900D1D8682DFBA554A25EC97E5A6AD0389D98138524",
+      "bytes": 41324
+    },
+    "ui_scene_returnusereventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "353950FD9645E2894AE5B255F4E2EDFEE8A8964F509C11D927C944EC5D9AF43E",
+      "bytes": 181586
+    },
+    "ui_scene_shipinbottleeventresultpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FE26C0DC035122F6555F306398B8DA5688C45385CE024E75FE060974418C46E3",
+      "bytes": 13920
+    },
+    "ui_scene_shoppackageeventboxlistpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "D72AA3E316B9945D91D370C3A02E5387298A90A7758D578F645B056E64AB0727",
+      "bytes": 19313
+    },
+    "ui_scene_shoppackageeventboxlistpopupui.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "43001AE292D136FADE237C4C344589638FCC961727B2665BAC20DFC174A57DCC",
+      "bytes": 19582
+    },
+    "ui_scene_simonadailyfortuneeventresultpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1C0C125725F645C1093991624D83E19C6A7B18D63F4C1262C0AF65660347ABF2",
+      "bytes": 48961
+    },
+    "ui_scene_skillrunepasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "4071729C9BFCF1F8158FC7E89ED8AA1E45D97C8820BC9B27201C4DCBB23C8654",
+      "bytes": 13813
+    },
+    "ui_scene_skillrunepasseventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "FC8F811519C4F29495FBB4FE0CA7ED47767E31DA4FD59166456864A29B1C34CD",
+      "bytes": 15546
+    },
+    "ui_scene_skillrunepasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "6E7E8EBF78D143FCF2AE15318FA5925839C906015A8249CB9F884A8C40E7C7C3",
+      "bytes": 185296
+    },
+    "ui_scene_snowmageequipmakingeventequiplistpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C194A97D79FDD85E132E3154A1931E2BB5AC7A247EB9B554F43807F9D7EDDD7F",
+      "bytes": 32864
+    },
+    "ui_scene_snowmageequipmakingeventitemlistpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2F1DDB827A6302808B1794A53CC398ADE9AACE3CD023878714A192D575C31A0D",
+      "bytes": 18272
+    },
+    "ui_scene_snowmageequipmakingeventregionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "01CD0D10D018B12D49F45FD73F75E50B809F606E368B4B0073E68F0AAB35B1B7",
+      "bytes": 15908
+    },
+    "ui_scene_snowmagepunchkingeventpreviewpopupui.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1FB3DB54141A873543A5AFE435050E881F734F49B2C7EF205200495BE280A217",
+      "bytes": 13869
+    },
+    "ui_scene_specialclasseventingamehud.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0396935DC898E92538FFFAC1C20CE7F224097154E010DBA840B8350FA5D9657A",
+      "bytes": 77454
+    },
+    "ui_scene_specialclasseventingamehud.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F0167CA68C063BF6C2786B4FF410CA71F82BBE573EB3DB12ECD277E3F3A42BD7",
+      "bytes": 58544
+    },
+    "ui_scene_specialclasseventingamehud_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F911B0D142C1EFBDFD4AA8D7283A6A59749556C62C3D0A942399C1A2C8B9DD5B",
+      "bytes": 5089
+    },
+    "ui_scene_specialpackageeventdungeonenterpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "C8EEBDAC0B6B563830DC9CD5BD925F12276512F8E91E8B6527DE9BFF177DAA7A",
+      "bytes": 151287
+    },
+    "ui_scene_specialpackageeventdungeonenterpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9ED8FAE16E9B7656C51955B6BB3BBD3F6378A66691C2949FD6EBA0E54F403E66",
+      "bytes": 74357
+    },
+    "ui_scene_thiefpartyeventinfopopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8CB5EFFB7E36DED331190B8617B0CFC79F60A3159F7D044D94373862345BC6B4",
+      "bytes": 21552
+    },
+    "ui_scene_thiefpartyeventinfopopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "3967C2ABC2EDBA32FF7A0B17CDDD351F7B1227B5E5BB642FF72B262EACC74F72",
+      "bytes": 20793
+    },
+    "ui_scene_thiefpasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "7598562BB258FE46E25056CF5E25DBA54523A02C05AD7D43347092B09120D4D1",
+      "bytes": 16628
+    },
+    "ui_scene_thiefpasseventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A6E6AA6FE342FF42C49FA39FC9A7CDADEB1342108BED6EB9434AFB2761C344D1",
+      "bytes": 17544
+    },
+    "ui_scene_thiefpasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8E318F432D01A1A3B76A501ADD27F0B6C00A85867B76DAE3C19E429279CD6CF0",
+      "bytes": 182492
+    },
+    "ui_scene_trueorfalseeventquizhistorypopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9CA65D55059106674F3F2DAAFBB38EDF2638FBD4969E199ECB2BB66D8CD08AC3",
+      "bytes": 12994
+    },
+    "ui_scene_trueorfalseeventselectfalsepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AA64CF15199C05CB4BFFCBEE3462E63496680F1E0F46DF1143B6126C0BFAC391",
+      "bytes": 9622
+    },
+    "ui_scene_votecharactereventtournermentpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2CA654A078DE3062ECE66571B9BD87FDEE127C9CE2C1CF2B3BA813DF200FC1FD",
+      "bytes": 18826
+    },
+    "ui_scene_voteweaponeventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "AC9F834408A24B09296331613532873D0CD4259D0167A5E31A349847C646368A",
+      "bytes": 103067
+    },
+    "ui_scene_voteweaponeventpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "0DC9172EC32C34B2E7AE6B587D0C66B3DA4390EC139231988C9F5923055BC143",
+      "bytes": 52129
+    },
+    "ui_scene_voteweaponresulteventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "CC7642C7C84D3C531F31FE1608236F90316261DFC38BC8213A3895A5925485A4",
+      "bytes": 103352
+    },
+    "ui_scene_warofpancakeeventexchangepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9937D6ED66D2F939CBA0851C434CC57208676AA04A2A10B3AB3F1A461E3A8D3C",
+      "bytes": 47661
+    },
+    "ui_scene_warofpancakeeventexchangepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "5F3F0CCD040FB6360891D1FA4981588FCF0FA2A5C246374F9E773AB489145D0F",
+      "bytes": 48883
+    },
+    "ui_scene_warofpancakeeventmissionpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "19BCAC50327CC827FFD9BD604660AA32393F096944EC14BD8086ABAE6E2B72FC",
+      "bytes": 31552
+    },
+    "ui_scene_warofpancakeeventmissionpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "9560E614A86C5C1E088DFF2D9A22A00DD77FA968E9EBF586BCA67C23ADC39D9F",
+      "bytes": 16245
+    },
+    "ui_scene_warofpancakeeventrecipepopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A4AC964D808F51D757BE1DC5D609B785F437658F3E3A09CF15B949C758515C23",
+      "bytes": 16781
+    },
+    "ui_scene_warofpancakeeventrecipepopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "A96E7AADB3ABB8E9FE7053731E2AA377786655A8E5D40F755CD04D5A880D0A00",
+      "bytes": 16034
+    },
+    "ui_scene_warriorpasseventwindow.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "8E4AC41E25AC676C54269C6EC0980CF937CDCDD5000DAC1E619AF01336926694",
+      "bytes": 16629
+    },
+    "ui_scene_warriorpasseventwindow.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "F8BE775B32400A09DA769694431538CDFF8DE4406BAC098F38126BEE82B97A4C",
+      "bytes": 17726
+    },
+    "ui_scene_warriorpasseventwindow_uisublayer.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "2F9E522AC3749C9F09FE83B9C8A305255F0ECE2ADDEAF935EBE7A0091AD9DE3D",
+      "bytes": 190501
+    },
+    "ui_scene_weeklymissioneventselectpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "490C300FC6F970D21DF6561A4C6AAC1834A24DE3015E592B5A66749DAEBE8591",
+      "bytes": 43849
+    },
+    "ui_scene_weeklymissioneventselectpopup.unity.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "594C8EBFBCD7F0B71800B573DCF406FA1A81B6F12C5894ECEA1A769FAA3A80EE",
+      "bytes": 128041
+    },
+    "ui_scene_winterhobbangartifacteventpopup.npk": {
+      "kind": "event-or-pass-scene",
+      "sha256": "1869AA6C485B86EABD374C097E0A9EE7DAD693D5AA5B1A840E18B272ED2170E4",
+      "bytes": 94875
+    }
+  }
+}

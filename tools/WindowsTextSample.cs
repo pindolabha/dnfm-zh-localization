@@ -107,7 +107,7 @@ public static class WindowsTextSample
         }
     }
 
-    public static Sample Build(string groupPath, string indexPath, string metadataPath, string assemblyPath)
+    public static Sample Build(string groupPath, string indexPath, string metadataPath, string assemblyPath, bool characterSelect = false)
     {
         byte[] group = File.ReadAllBytes(groupPath);
         byte[] index = ScriptBlockReader.Read(File.ReadAllBytes(indexPath));
@@ -121,16 +121,17 @@ public static class WindowsTextSample
         string koreanText = Utf8.GetString(originalText);
         var koreanRows = StrTable.ReadPairs(koreanText);
         var chineseRows = StrTable.ReadPairs(Utf8.GetString(StrTable.Transform(DecodeRecord(group, chinese), mask)));
-        string before = koreanRows[Key];
-        string after = chineseRows[Key];
-        if (before != "\uC7A5\uBE44" || after != "\u88C5\u5907")
-            throw new InvalidDataException("Unexpected inventory equipment values.");
+        string key = characterSelect ? "Start_Game" : Key;
+        string before = koreanRows[key];
+        string after = characterSelect ? "\u5F00\u59CB\u6E38\u620F" : chineseRows[key];
+        if (characterSelect ? before != "\uAC8C\uC784\uC2DC\uC791" : before != "\uC7A5\uBE44" || after != "\u88C5\u5907")
+            throw new InvalidDataException("Unexpected sample text values.");
 
-        string oldLine = Key + ">" + before;
+        string oldLine = key + ">" + before;
         int position = koreanText.IndexOf(oldLine, StringComparison.Ordinal);
         if (position < 0 || position != koreanText.LastIndexOf(oldLine, StringComparison.Ordinal))
             throw new InvalidDataException("Expected exactly one sample text record.");
-        string edited = koreanText.Remove(position, oldLine.Length).Insert(position, Key + ">" + after);
+        string edited = koreanText.Remove(position, oldLine.Length).Insert(position, key + ">" + after);
         byte[] sampleText = Utf8.GetBytes(edited);
         if (sampleText.Length != originalText.Length)
             throw new InvalidDataException("The sample should preserve the decoded text length.");
@@ -182,14 +183,14 @@ public static class WindowsTextSample
         var verifiedRows = StrTable.ReadPairs(Utf8.GetString(verifiedText));
         int changedRows = koreanRows.Count(pair => !verifiedRows.TryGetValue(pair.Key, out string value) || value != pair.Value);
         if (!verifiedText.AsSpan().SequenceEqual(sampleText.AsSpan()) ||
-            changedRows != 1 || verifiedRows.Count != koreanRows.Count || verifiedRows[Key] != after)
+            changedRows != 1 || verifiedRows.Count != koreanRows.Count || verifiedRows[key] != after)
             throw new InvalidDataException("Repacked resource failed the single-record verification.");
 
         return new Sample
         {
             ScriptGroup = newGroup,
             ScriptIndex = newIndex,
-            Key = Key,
+            Key = key,
             Before = before,
             After = after,
             RecordOffset = target.Offset,

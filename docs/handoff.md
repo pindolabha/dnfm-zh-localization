@@ -2,6 +2,15 @@
 
 截至 2026-11-29。对象是韩服 DNFM Windows 客户端。若本地文件丢失，先按[恢复说明](recovery.md)取回已归档的样本与工具。
 
+## 最新验收
+
+- Windows 已在游戏中显示选角页、任务、装备和装备描述的简体中文。时风 f6bc 提供的 Pretendard Added Medium 字体替换已在城镇验证，先前只加备用字体名称的尝试仍出现方框。
+- 从已验证的四类锚点扩展到 49 张文字表，复用 241,036 条译文。tools/Build-WindowsLocalization.ps1 可从一次导入生成 local/translation-memory.json，之后按资源 ID、键和韩文原文复用。
+- tools/Build-SetEffectsSample.cjs 补入独立 dnf.str 的 28 条属性和套装说明。tools/Build-PrefabLabels.cjs 补入战令及宠物预览场景里的 15 处文字，已验证资源往返、哈希、覆盖与还原。上述两批补丁的游戏内结果仍待回报。
+- tools/Check-Updated-Ui.cmd 和 [Windows 界面基线](baselines/windows-ui-56.5.107.json) 支持查看下一版新增或发生变化的资源。已在副本验证无关资源变化时继续复用旧规则，目标对象变化时提示复核。实际下一版尚未发布。
+- 本机路径为 D:\github\dnfm-zh-localization。研究 APK 和时风 ZIP 保存在 local。此前的 Godot 目录内实验归档到 local/legacy-windows-tests。构建产物、原版备份及大体积日志留在本地。
+- 下方保留早期实验记录。新任务优先使用 [维护 Skill](../skills/dnfm-localization/SKILL.md) 和当前构建入口。
+
 ## 实现顺序
 
 1. **维护译文库。** 以文本键关联韩文与简中。通用原版表已匹配 7,616 个键。技能、装备和任务仍需补充译文来源。每次更新比对键与韩文原文，标记新增和原文变化的项目。
