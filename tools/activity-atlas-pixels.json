@@ -1,4 +1,15 @@
 {
+  "ui_atlas_contents_battlepass.npk": {
+    "GLBUI_AvatarPass_NormaliconTxt": "3a10835ba82784161b851977a483d3d124ca59a0de80bce0d5d090cfca5d46f1",
+    "GLBUI_AvatarPass_PremiumIconTxt": "124e8eb5aa7e03aa9514372202e7ea0f82865b16c70ed5bf11c5784b21e90132",
+    "GLBUI_AvatarPass_UltimateIconTxt": "770d8917634f7483cbcfded70d4fc35d6dba95d4fcc36d45e86342d26d958a74",
+    "GLBUI_BattlePass_Blade_NormaliconTxt": "0a7d3c453803f81f963775788f4bed4e2dc1b3902ac0438ada980f97ca6e0c94",
+    "GLBUI_BattlePass_Blade_PremiumIconTxt": "f091b61bcce114b3bc8a1ce4f68d3059ad47ec1c48771633727097f900bc8fd2",
+    "GLBUI_BattlePass_Blade_UltimateIconTxt": "40ebe0788c20e8ce5c35319e1834e7c254f677ee6a7c56385ef894be30c17f4c",
+    "GLBUI_BattlePass_NormaliconTxt": "5c2bb3566cc6b896fe7c7281d196beda0e9597f294d4238ae66854895990b02d",
+    "GLBUI_BattlePass_PremiumIconTxt": "f366cb1573a4339f43edd323940b74d11b971ee8d888d0ea7354f48188963f2b",
+    "GLBUI_BattlePass_UltimateIconTxt": "f8f89d96437f9ed738ef6b99712ae2b7aeac5d9fb254ebb702cd1d37f08c77b4"
+  },
   "ui_atlas_contents_event.npk": {
     "KMDFUI_MonthlyAttendance_MainBG02": "a00a58396332b4e078be42b9b29d43e2d6402e8b45daf6001b2a65fdff7ba3fe",
     "KMDFUI_MonthlyAttendance_SecondBtn01": "205e1ce4968de08537ad26eb481eaf03ceebb2bf16ad3953ffe5b56e5e23c399",
@@ -87,6 +98,15 @@
     "KMDFUI_Pass_Arad_ListRewardTitle03": "2b2c76345361cae1ed6d46c10c33eb1b9e4b6e21f6e4f0a9b656122fb3c1c87b",
     "KMDFUI_Pass_Arad_RewardBg": "d5e74df3655f13208c0da038ce6741d0cacdd5f790a3212c67a2c2600d873cb6",
     "KMDFUI_Pass_Arad_Title": "0d15ac47340216b2c0d465fc2862c40f0a8f6a4cae7148c339ecbc11105c9b4f"
+  },
+  "ui_atlas_contents_pkginuyashavendingmachine.npk": {
+    "KMDFUI_PKGInuyasha_VendingMachine_Btn_Refill": "4931a18043eacad5e4343e77700ff090a20ee58b3b36efb39090b6936ae1914c",
+    "KMDFUI_PKGInuyasha_VendingMachine_Get": "ab441ffedcd4840ce03e6eb58e4a8a35974e8dc348ce0897f5a2f1503c62d802",
+    "KMDFUI_PKGInuyasha_VendingMachine_List_Title01": "fa03b2edcdea6dd85c4f5240c71cfa701881d857ca8d50fc6dc20c3a237f4025",
+    "KMDFUI_PKGInuyasha_VendingMachine_List_Title02": "904dab4a6748cb9005378fde91d746706b3e6f8afe5fc0052675c28220c496b8",
+    "KMDFUI_PKGInuyasha_VendingMachine_Txt01": "543e00c5ae3e3ae4d7687d1bd80ab95ea45dcab74cf117855d992ff438f5ecdc",
+    "KMDFUI_PKGInuyasha_VendingMachine_Txt02": "68474a58f797337b7d458e116b190ea500bd512c0a00735f8e18b3e1cbd372f0",
+    "KMDFUI_PKGInuyasha_VendingMachine_Txt03": "ad6af4a1675fa0e8f7dd519869d416162f1390322d45540a0027d0f52b1c1300"
   },
   "ui_atlas_contents_ropeminigame.npk": {
     "KMDFUI_RopeMiniGame_BtnRetry": "3ef410e78f5226082c6101ac810be45a9d84c6e371d16ffb304f3599aea301c6",

@@ -216,5 +216,21 @@
     "Original": "f13d90eec3d6e0e31476bac82a9922ac81090befd09bea5992deacf670fa375f",
     "Patched": "46ee65a7ef7609ce0087bf6f8f38d6892e57d802359afe17bb924c76c663f4a6",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_pkginuyashavendingmachine.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "a8bfeb8039883e0a5477566bc872ce6b1582be04791e75a294e53d9a7b3efd4a",
+    "Patched": "b1f40d02ebf81ff82400af60a01bf918b35b97a0b11ca2f6f4f78c0a9bce162a",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_battlepass.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "a7553841ff189ca99ee2769385f70d8ade987835dec76942a55ffedf8d31000d",
+    "Patched": "83e09b14a068d0b4c5fe3b3df24115303ca3ce42b4bad5b1f61598796bc3fb3b",
+    "LegacyPatched": []
   }
 ]
