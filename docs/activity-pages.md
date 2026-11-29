@@ -12,6 +12,11 @@
 | 冒险家们无聊时玩的游戏 | `ropeminigame`，标题、开始、状态、领取及部分游戏内提示 |
 | 积分商城 | `event_mileageshopevent`，背景标题、说明、对话和入口 |
 | 左侧「新」标签 | `temporaryevent`，活动页 `New` 节点引用的共用图片 |
+| 商店·犬夜叉特别礼包 | `shopavatarpkg_pkginuyasha`，标题、底部说明、购买促销按钮 |
+| 商店·卡娜会员 | `shop_kannamembership`，标题、权益说明、购买奖励和价格 |
+| 商店·阿拉德通行证 | `shoparadpass`，标题、皇家／终极通行证、前往按钮 |
+| 商店·月卡泰拉充能 | `packageterasupply_s6`，标题、副标题、I／II 档位和最高发放 |
+| 商店·希莫娜泰拉补给 | `shoppkgterashuffle`，标题、周／月礼包和泰拉数量 |
 
 场景包 `ui_scene_eventwindow_uisublayer.npk` 额外改了四条 UTF-8 字段，包括鲫鱼饼的两个套件统计和白斯的两条任务文案。时风 2227 的 `ec36` 和 `fa56` 里相关原图仍有韩文，本版直接以 Windows 原版图集为输入。
 
@@ -27,7 +32,7 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 - `activity-atlas-labels.json` 保存素材名、中文、绘制方式、局部区域和配色。区域坐标以 Sprite 的左上角为原点，宽高分别归一化到 1000。独立文字用透明背景重新排字。含底图的素材只绘制目标区域。
 - `activity-atlas-pixels.json` 保存已复核的原图像素 SHA-256。程序按 Sprite 名定位，校验像素后才复用规则，只替换发生变化的 BC3 块。输出会重新解析，逐项导出 PNG。
 - `activity-scene-labels.json` 保存场景包原版 SHA-256、韩中词条和命中数。构建器检查 UTF-8 字段容量和记录边界。
-- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 17 个文件。Apply、Check 和 Restore 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
+- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 22 个文件。Apply、Check 和 Restore 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
 
 ## 更新后如何复用
 

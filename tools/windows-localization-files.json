@@ -144,5 +144,45 @@
     "Original": "4FF1BE15CF9A21E4444208F5E6DF90A223E34EDFA41A4E0AFCD9886F0A0CDFDA",
     "Patched": "4FABC64BA6830770B319EBA304695BFBD96B9256EA87E25B5DAB9A05F4A702B9",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_shopavatarpkg_pkginuyasha.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "44760593522f737c3d2c93af872549e4b011436207d470d2d45f1b4c12a8ed27",
+    "Patched": "82ca1bd4b99eb7b92c7a84e2fea3fbfed13eab028c2e59acdcbcd979e6244c65",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_shop_kannamembership.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "2e8b1a171aa62c3cb198eacaa56816ef4fec1c75a563620acb2f1da9cbd402ca",
+    "Patched": "98f60dae47ffa1aee41ea212efe1ae5a60c93b17f0dc280cf3a37faf48bfbf40",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_shoparadpass.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "e469571f4a50ae25b66384c509b20c285184053bf3953b795d8e7ffcee3d55bf",
+    "Patched": "a86043fed163edcd3f79029355422238f46abdc20c72fec51f9cbcf8b621a21a",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_packageterasupply_s6.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "bc8d25b8c2655d15d87e3008b02ee1863f141cc0f7cab3df7ed15c08e49e157d",
+    "Patched": "71b899691d38270a3c800066b4cac4638182064c83776b0aa074c9573cee7a9c",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_contents_shoppkgterashuffle.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "05494905655df548c574c4047e9134b7f3cb16cb027429073f584a13e8286368",
+    "Patched": "95d0fbb92bd459b0a34c3a0e093db7c60ba3d87b2ac5868a9226a364623e8083",
+    "LegacyPatched": []
   }
 ]

@@ -131,7 +131,7 @@ $zip = Join-Path $work 'windows-localization-ui-labels.zip'
 ./tools/Merge-WindowsActivityPack.ps1 -BasePath $base -AtlasDirectory $atlases -SceneDirectory $eventScenes -OutputPath $zip
 ~~~
 
-如已建过，换一个工作子目录。打包与 Apply 共用 [安装资源清单](../tools/windows-localization-files.json)。清单记录本版全部 17 个资源的目标目录及哈希，ZIP 中的资源都位于根目录。验证后将组合包放到 `output/windows-localization-ui-labels.zip`，原有 Apply 入口便会读取它。
+如已建过，换一个工作子目录。打包与 Apply 共用 [安装资源清单](../tools/windows-localization-files.json)。清单记录本版全部 22 个资源的目标目录及哈希，ZIP 中的资源都位于根目录。验证后将组合包放到 `output/windows-localization-ui-labels.zip`，原有 Apply 入口便会读取它。
 
 清单和组合包验证后，趁游戏文件仍是原版，运行一次备份：
 
