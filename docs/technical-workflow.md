@@ -88,9 +88,9 @@ pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot 'D:\DNFM' -ArchivePat
 
 输出 ZIP 包含两份脚本资源和 `localization.json`。清单记录游戏和程序集指纹、每份原版与构建资源的 SHA-256，以及翻译、未命中和原文变化等统计。这个版本化入口用于脚本文字包。
 
-## 5. 离线复现现版八文件测试包
+## 5. 构建现版组合包
 
-现版组合包由两份脚本资源、一份 `resources.assets` 和五份场景包组成。下面从原版安装和归档的时风 ZIP 生成各部分。这里给文字构建传空的韩文回退规则，以复现配合新字体使用的全中文文字包。字体取自时风的 `f6bc`，套装和属性的 28 条译文来自 `ec82` 中的 `dnf.str`。两个构建依次修改同一个 Windows 资源副本。最后构建战令和宠物预览的场景包。
+现版组合包由两份脚本资源、一份 `resources.assets`、基础五份场景包和九份活动页资源组成。下面从原版安装和归档的时风 ZIP 生成各部分。这里给文字构建传空的韩文回退规则，以复现配合新字体使用的全中文文字包。字体取自时风的 `f6bc`，套装和属性的 28 条译文来自 `ec82` 中的 `dnf.str`。两个构建依次修改同一个 Windows 资源副本。最后构建战令和宠物预览的场景包。
 
 ~~~powershell
 $game = 'D:\DNFM'
@@ -118,13 +118,20 @@ Expand-Archive -LiteralPath $textZip -DestinationPath $stage
 Copy-Item -LiteralPath $assets -Destination (Join-Path $stage 'resources.assets')
 Get-ChildItem -LiteralPath $prefabs -File -Filter '*.npk' | Copy-Item -Destination $stage
 $files = @(Get-ChildItem -LiteralPath $stage -File | Where-Object Name -ne 'localization.json')
-if ($files.Count -ne 8) { throw '测试包应包含八个文件' }
+if ($files.Count -ne 8) { throw '基础包应包含八个文件' }
+$base = Join-Path $work 'windows-localization-base.zip'
+Compress-Archive -LiteralPath $files.FullName -DestinationPath $base
+$atlases = Join-Path $work 'activity-atlases'
+$eventScenes = Join-Path $work 'activity-scene'
+python ./tools/Build-ActivityAtlases.py $game $atlases
+if ($LASTEXITCODE -ne 0) { throw '活动图集构建失败' }
+node ./tools/Build-PrefabLabels.cjs $game $eventScenes - --activity
+if ($LASTEXITCODE -ne 0) { throw '活动场景构建失败' }
 $zip = Join-Path $work 'windows-localization-ui-labels.zip'
-Compress-Archive -LiteralPath $files.FullName -DestinationPath $zip
-$files | Get-FileHash -Algorithm SHA256
+./tools/Merge-WindowsActivityPack.ps1 -BasePath $base -AtlasDirectory $atlases -SceneDirectory $eventScenes -OutputPath $zip
 ~~~
 
-如已建过，换一个工作子目录。组合包要求八个文件都位于 ZIP 根目录，并符合[现版应用脚本](../tools/Test-EquipmentPatch.ps1)里的目标哈希。ZIP 自身的 SHA-256 可以因压缩参数或文件时间不同而变化。安装核对的是解包后的八个资源。
+如已建过，换一个工作子目录。打包与 Apply 共用 [安装资源清单](../tools/windows-localization-files.json)。清单记录本版全部 17 个资源的目标目录及哈希，ZIP 中的资源都位于根目录。验证后将组合包放到 `output/windows-localization-ui-labels.zip`，原有 Apply 入口便会读取它。
 
 ## 6. 手动覆盖、检查和还原
 
@@ -134,7 +141,7 @@ $files | Get-FileHash -Algorithm SHA256
 | --- | --- |
 | `script_compressed_kor_sh.bytes`、`script_compressed_kor_1_1_u_p.bytes` | `DNFM_Data/StreamingAssets/script/` |
 | `resources.assets` | `DNFM_Data/` |
-| 五份场景 `.npk` | `DNFM_Data/StreamingAssets/bundles/` |
+| 场景及活动图集 `.npk` | `DNFM_Data/StreamingAssets/bundles/` |
 
 手工操作时，先准备齐所有源文件和备份，再替换，并重新核对整组哈希。如果中途失败，用同版本的原版备份恢复已经改变的文件。应用脚本会先验证原版和补丁，再用与目标同目录的临时文件替换。每个文件单独替换，完成后需要检查整组。失败时脚本只回滚仍匹配刚写入哈希的对象。
 

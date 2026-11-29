@@ -27,7 +27,7 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 - `activity-atlas-labels.json` 保存素材名、中文、绘制方式、局部区域和配色。区域坐标以 Sprite 的左上角为原点，宽高分别归一化到 1000。独立文字用透明背景重新排字。含底图的素材只绘制目标区域。
 - `activity-atlas-pixels.json` 保存已复核的原图像素 SHA-256。程序按 Sprite 名定位，校验像素后才复用规则，只替换发生变化的 BC3 块。输出会重新解析，逐项导出 PNG。
 - `activity-scene-labels.json` 保存场景包原版 SHA-256、韩中词条和命中数。构建器检查 UTF-8 字段容量和记录边界。
-- 两份清单都记录输入和输出哈希。测试 ZIP 的 9 个 NPK 对应 `DNFM_Data/StreamingAssets/bundles/`。需要本地测试时，以清单核对当前原版并单独备份，之后可按文件 SHA-256 恢复。项目原有八文件组合包是另一份构建产物。
+- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 17 个文件。Apply、Check 和 Restore 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
 
 ## 更新后如何复用
 

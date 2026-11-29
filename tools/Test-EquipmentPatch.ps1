@@ -16,20 +16,10 @@ function Get-Sha256([string] $Path) {
 
 $root = (Get-Item -LiteralPath $GameRoot).FullName
 $resources = Join-Path $root 'DNFM_Data\StreamingAssets\script'
-$files = @(
-    [pscustomobject]@{
-        Name = 'script_compressed_kor_1_1_u_p.bytes'
-        Original = 'D17DE83B0C9B2ACC00DAC7BECFE26487B9D65267FE72FF461731DA53245AC237'
-        Patched = 'C4415843662F9B42A461C1A2315AC45674B2507E92A562C3032EA70B9B8F4F5F'
-        LegacyPatched = @('719E015ED401A6F0D952AAC108CC7461B1C648E0777A26EAB4E00BF790654872','7227BD9F5B7D1950265BABC14DC0E70796F05DF19C27EE1CAA5203C009352F35','FB8F69B186F24238EAD2F0E6615D608DBD6E48EBA1D39C28302876AEDA84BEDE')
-    }
-    [pscustomobject]@{
-        Name = 'script_compressed_kor_sh.bytes'
-        Original = '905A3A3BC64CC5F3BCAF9AB175C788BD7E3135C14F4EE2323D4C3305374EE97F'
-        Patched = '6687CADFB14C3300DBC884549E1F93F38E1FFE2C38BB577566A0123F98779255'
-        LegacyPatched = @('40B536965AC5BB83B2FA43E674B69F46C6DC0F299F924BAC701E3DBF0EECE2B2','AB33620CE6BDAB709B93C82FC8DE80F315D25E91D18DB6B4B9DFB7B44EC1E768')
-    }
-)
+$files = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json)
+if ($VersionedPack) {
+    $files = @($files | Where-Object { $_.Directory -eq 'DNFM_Data\StreamingAssets\script' })
+}
 
 $expectedExe = '7FBD5763A3E550B9C6CDB3B37DE62455411B7626D971F7368712384CCBDC5250'
 $expectedAssembly = $null
@@ -65,49 +55,7 @@ if ($VersionedPack) {
     }
 }
 
-if (-not $VersionedPack) {
-    $files += [pscustomobject]@{
-        Name = 'resources.assets'
-        Original = '624EB744BDBF603728FB80308D2DE1C232DB6E4E098464F48315FDF4A6972F5B'
-        Patched = 'F9FC111E4F01A265E89032CA160861196A04CEF86DA2BEA4977545FB70505C1D'
-        LegacyPatched = @('983450C9BE216AF79B15998D849BABECC9AE0E912FE8A2CF025C94E7CE5655BD','9C16C9280CDCB977BDD7CDD0EB3004DA132541446124877D1B434E3200C15792')
-    }
-}
-
 $bundles = Join-Path $root 'DNFM_Data\StreamingAssets\bundles'
-if (-not $VersionedPack) {
-    $files += [pscustomobject]@{
-        Name = 'ui_scene_passmainwindow_uisublayer_passbody_aradpass.npk'
-        Original = '3431882A7518908D348C25C50A9A817785E541E2E442BE86BAFE214892073ABD'
-        Patched = '79B765E25FAE47CFB5A2E1016A2CAD627EC95C05421ECFEDFCD4639C4CAA1516'
-        LegacyPatched = @()
-    }
-    $files += [pscustomobject]@{
-        Name = 'ui_scene_passmainwindow_uisublayer_passbody_avatarpass.npk'
-        Original = '55F1FD4B4A80BD05DAA935D3665334BC7730F0DAF86DBD95DBE1C044DB037BC3'
-        Patched = '395CFC9B9EB4A3A1E33A8F718D9EC5549126A3A89637618182BE38296B80E7E1'
-        LegacyPatched = @()
-    }
-    $files += [pscustomobject]@{
-        Name = 'ui_scene_battlepassmainwindow_uisublayer.npk'
-        Original = 'B91667CECF62770E4C59854EFE2A391A2B4FDC7E1EC61F4861F01444B475F4D7'
-        Patched = 'D8E14A82A4D4425D75D5AF77399DB564FE0C727D1DC27F05C18976DC833F6560'
-        LegacyPatched = @()
-    }
-    $files += [pscustomobject]@{
-        Name = 'ui_scene_avatarpassmainwindow_uisublayer.npk'
-        Original = '5D44C7BBD67B4422E95DBA32D75942BFCE9BBC174D37FA678D0EC29A6ACEE026'
-        Patched = '5BCC5B49293443BB81B2BDD18E255F76C7BDC35D02C635B8D91F3B1C7F997568'
-        LegacyPatched = @()
-    }
-    $files += [pscustomobject]@{
-        Name = 'ui_scene_mixedboxitemlistpopupui.npk'
-        Original = '15244BF6E1C349A58DF9832D7E0502C1DC37B82CA70CE31DDB7BAA3EF88441C8'
-        Patched = '32588ADE2C9D1F64AF382920E03008A3001953FD6CF74474A48F1457D3A41518'
-        LegacyPatched = @()
-    }
-}
-
 $resourceDirectories = @($root, (Join-Path $root 'DNFM_Data'), (Join-Path $root 'DNFM_Data\StreamingAssets'), $resources)
 if (-not $VersionedPack) { $resourceDirectories += $bundles }
 foreach ($directory in $resourceDirectories) {
@@ -125,7 +73,7 @@ if ($backup.Equals($root, [StringComparison]::OrdinalIgnoreCase) -or
 
 function Get-ResourceState {
     foreach ($file in $files) {
-        $directory = if ($file.Name -eq 'resources.assets') { Join-Path $root 'DNFM_Data' } elseif ($file.Name.EndsWith('.npk')) { $bundles } else { $resources }
+        $directory = Join-Path $root $file.Directory
         $path = Join-Path $directory $file.Name
         $item = Get-Item -LiteralPath $path -Force
         if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -250,7 +198,7 @@ try {
     if ($VersionedPack) {
         Write-Host 'Localization pack applied.'
     } else {
-        Write-Host 'Localization pack applied. Check battle pass, reward previews, and set effects.'
+        Write-Host 'Localization pack applied. Check activities, battle pass, and set effects.'
     }
 } finally {
     foreach ($stage in $stagedPackage.Values) {

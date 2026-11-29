@@ -13,7 +13,7 @@
 
 ## 启动时自动重新覆盖
 
-`NGM64.exe` 每次启动都会先把被改过的资源写回原版，写完才关闭 `Nexon Patcher` 窗口。`tools/Start-AutoLocalize.ps1` 是**手动启动的会话级监听**：双击启动后它等待 `NGM64.exe`，在更新窗口关闭的瞬间调用 `Test-EquipmentPatch.ps1 -Action Install`（与 `Apply-Equipment-Test.cmd` 同一套逻辑），随后校验 8 个文件全部为 Patched。它不写任何自启动项，重启后需要重新双击启动。
+`NGM64.exe` 每次启动都会先把被改过的资源写回原版，写完才关闭 `Nexon Patcher` 窗口。`tools/Start-AutoLocalize.ps1` 是**手动启动的会话级监听**：双击启动后它等待 `NGM64.exe`，在更新窗口关闭的瞬间调用 `Test-EquipmentPatch.ps1 -Action Install`（与 `Apply-Equipment-Test.cmd` 同一套逻辑），随后按共享清单校验全部文件为 Patched（当前 17 项）。它不写任何自启动项，重启后需要重新双击启动。
 
 实测（2026-11-29，`windows-localization-ui-labels.zip`）：
 
@@ -21,7 +21,7 @@
 | --- | --- |
 | `Nexon Patcher` 关闭 | 0 ms |
 | 开始覆盖 | +152 ms |
-| 覆盖完成，8/8 Patched | +1,501 ms |
+| 旧版覆盖完成，8/8 Patched | +1,501 ms |
 | `DNFM.exe` 启动 | +1,726 ms |
 | 游戏窗口出现 | +2,490 ms |
 
