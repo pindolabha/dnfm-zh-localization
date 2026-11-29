@@ -6,7 +6,7 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 # DNFM 韩服 Windows 汉化维护
 
 - 更新前通过 tools/Restore-Equipment-Test.cmd 还原当前已知旧包。版本包用同一个 ZIP 进行应用、检查与还原。遇到未知哈希，保留文件并确认版本。
-- 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.vbs`（无窗口；`Start-AutoLocalize.cmd` 会显示提示）启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。旧八文件包曾实测约 1.5 秒，文件增加后的耗时需要复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
+- 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.vbs`（无窗口；`Start-AutoLocalize.cmd` 会显示提示）启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。17 文件包在离线副本上覆盖并校验约 2.1 秒，真实启动时序仍待复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
 
 ## 游戏更新后重建
 
@@ -38,5 +38,5 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 
 - `tools/windows-localization-files.json` 是组合包唯一的安装资源清单。每项记录文件名、目标目录、构建来源、原版及补丁 SHA-256。打包、Apply、Check、Restore 都读取这份清单。
 - 活动页或任何新资源验收后，更新清单并重建 `output/windows-localization-ui-labels.zip`。在离线副本上核对全量 Apply、旧组合包升级和 Restore。构建和应用通过同一份清单与同一批文件同步。
-- 备份目录由清单里 `script_compressed_kor_sh.bytes` 与 `script_compressed_kor_1_1_u_p.bytes` 的原版哈希前 12 位自动命名（如 `backups/905A3A3BC64C-D17DE83B0C9B`）。游戏版本更新、原版哈希变化后会自动换目录，不会和旧版备份混用。Apply 在替换前写入备份并逐个校验，任何一个不匹配就整体中止。
+- 备份目录由清单里 `script_compressed_kor_sh.bytes` 与 `script_compressed_kor_1_1_u_p.bytes` 的原版哈希前 12 位自动命名（如 `backups/905A3A3BC64C-D17DE83B0C9B`）。游戏版本更新、原版哈希变化后会自动换目录，不会和旧版备份混用。备份缺失或与清单不一致时，只要游戏里当前文件是原版就从它重写备份；只有当前文件也不是原版时才整体中止。
 - 覆盖或还原成功后自动删除旧版本备份目录，只保留当前版本这一套；`-KeepOldBackups` 可关闭清理。清理只匹配 `<原版12>-<原版12>` 命名的目录，跳过当前目录，不碰其他文件。

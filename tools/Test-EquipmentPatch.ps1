@@ -209,9 +209,13 @@ try {
 
     foreach ($entry in $current) {
         $original = Join-Path $backup $entry.File.Name
-        if (-not [IO.File]::Exists($original) -and $entry.State -eq 'Original') { [IO.File]::Copy($entry.Path, $original) }
-        if ((Get-Sha256 $original) -ne $entry.File.Original) {
-            throw "Backup hash mismatch: $original"
+        $backupHash = if ([IO.File]::Exists($original)) { Get-Sha256 $original } else { $null }
+        if ($backupHash -ne $entry.File.Original) {
+            # Refresh only when the installed file is verifiably the stock
+            # resource; otherwise the file and its backup cannot be trusted.
+            if ($entry.State -ne 'Original') { throw "Backup hash mismatch: $original" }
+            [IO.File]::Copy($entry.Path, $original, $true)
+            if ((Get-Sha256 $original) -ne $entry.File.Original) { throw "Backup write failed: $original" }
         }
     }
 
