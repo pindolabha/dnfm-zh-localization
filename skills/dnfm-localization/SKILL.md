@@ -8,6 +8,12 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 - 更新前通过 tools/Restore-Equipment-Test.cmd 还原当前已知旧包。版本包用同一个 ZIP 进行应用、检查与还原。遇到未知哈希，保留文件并确认版本。
 - 日常启动可以不用手动覆盖：先双击 `tools/Start-AutoLocalize.vbs`（无窗口；`Start-AutoLocalize.cmd` 会显示提示）启动会话级监听（不写自启动项，重启后需再双击一次），它会在 `Nexon Patcher` 关闭时——此时 `NGM64.exe` 已把资源写回原版——自动重新应用 ui-labels 包并校验资源清单中的全部文件。日志在 `output/auto-localize.log`，停止用 `tools/Stop-AutoLocalize.cmd`。17 文件包在离线副本上覆盖并校验约 2.1 秒，真实启动时序仍待复测。包与当前 `DNFM.exe` 不匹配时只记录 ABORT，需要先重建包。
 
+## 程序与 AI 的分工
+
+- **程序负责（能逻辑确定的一律走程序）**：图集/场景文件清单、构建、按原文字形定尺寸、溢出与缺失审查、资源清单与哈希、合并、安装、备份、启动监听、场景残留审计、图集 OCR 发现未覆盖项（`Update-LocalizationPack.ps1 -Discover`）。
+- **AI/Skill 负责（需要判断）**：中文译文与用词、样式选择（clear/panel/bubble/颜色）、判断某个 Sprite 是否会被 UI 拉伸（资源里没有可直接读取的数据）、新页面的语义和取舍。
+- **约定**：能写成确定规则的一律进程序或配置；只有判断性内容写进本 Skill。新增页面先把图集加进 `activity-atlas-labels.json` 并写规则，跑 `Update-LocalizationPack.cmd`；失败按报错修规则，不手改输出文件。
+
 ## 游戏更新后重建
 
 - 等官方更新完成，确认输入是当前版本原版资源。

@@ -11,7 +11,8 @@
 param(
     [string] $GameRoot = 'D:\DNFM',
     [string] $BackupRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\905A3A3BC64C-D17DE83B0C9B'),
-    [switch] $Apply
+    [switch] $Apply,
+    [switch] $Discover
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,6 +113,29 @@ if (Test-Path -LiteralPath $merged) { Remove-Item -LiteralPath $merged -Force }
 pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Merge-WindowsActivityPack.ps1') -BasePath $baseZip -AtlasDirectory $atlasOut -SceneDirectory $sceneDir -OutputPath $merged
 if ($LASTEXITCODE -ne 0) { throw 'Pack merge failed.' }
 Write-Host '[5/6] pack merged'
+
+if ($Discover) {
+    $ocrOut = Join-Path $pipeline 'ocr'
+    if (Test-Path -LiteralPath $ocrOut) { Remove-Item -LiteralPath $ocrOut -Recurse -Force }
+    $ocrArgs = @()
+    foreach ($name in $atlasNames) { $ocrArgs += @('--atlas', $name) }
+    uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow python (Join-Path $PSScriptRoot 'Scan-ActivityAtlasText.py') $buildRoot $ocrOut @ocrArgs
+    if ($LASTEXITCODE -ne 0) { throw 'OCR discovery failed.' }
+    $ocr = Get-Content -Raw -LiteralPath (Join-Path $ocrOut 'activity-ocr.json') | ConvertFrom-Json
+    $uncovered = 0
+    foreach ($row in @($ocr.sprites)) {
+        if ($row.status -ne 'korean') { continue }
+        $prefix = $rules.$($row.atlas)[0]
+        $covered = @($rules.$($row.atlas)[1] | ForEach-Object { $_[0] })
+        $short = $row.sprite
+        if ($prefix -and $short.StartsWith($prefix)) { $short = $short.Substring($prefix.Length) }
+        if ($covered -notcontains $short) {
+            Write-Host ("UNCOVERED {0} :: {1}" -f $row.atlas, $row.sprite)
+            $uncovered++
+        }
+    }
+    Write-Host ("[discover] uncovered Korean sprites: {0}" -f $uncovered)
+}
 
 $check = [IO.Compression.ZipFile]::OpenRead($merged)
 $bad = 0
