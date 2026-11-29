@@ -16,3 +16,4 @@
 *.vhd
 *.vhdx
 *.db
+__pycache__/
