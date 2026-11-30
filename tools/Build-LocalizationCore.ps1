@@ -35,7 +35,7 @@ switch ($Config.textSource) {
 $reader = [IO.Compression.ZipFile]::OpenRead($textZip)
 try {
     foreach ($entry in $reader.Entries) {
-        if ($entry.Name -eq 'localization.json') { continue }
+        if ($entry.Name -notlike '*.bytes') { continue }
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $baseDir $entry.Name))
     }
 } finally { $reader.Dispose() }

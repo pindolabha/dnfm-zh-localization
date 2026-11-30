@@ -110,6 +110,15 @@ $manifest = [ordered]@{
     outputSha256 = $hashes
 }
 $entries['localization.json'] = [Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Depth 5))
+if (-not $fromShifeng) {
+    $jsonOptions = [System.Text.Json.JsonSerializerOptions]::new()
+    $jsonOptions.PropertyNamingPolicy = [System.Text.Json.JsonNamingPolicy]::CamelCase
+    $jsonOptions.DefaultIgnoreCondition = [System.Text.Json.Serialization.JsonIgnoreCondition]::WhenWritingNull
+    $jsonOptions.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::Create([System.Text.Unicode.UnicodeRanges]::All)
+    $jsonOptions.WriteIndented = $true
+    $entries['pending-translations.json'] = [System.Text.Json.JsonSerializer]::SerializeToUtf8Bytes(
+        $pack.PendingTranslations, $pack.PendingTranslations.GetType(), $jsonOptions)
+}
 $null = [IO.Directory]::CreateDirectory($parent)
 $temporary = Join-Path $parent ('.dnfm-localization-' + [guid]::NewGuid().ToString('N') + '.zip')
 try {

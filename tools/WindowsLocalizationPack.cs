@@ -25,6 +25,9 @@ public static class WindowsLocalizationPack
         {46,"f646"}, {47,"f2b8"}, {49,"fa8e"}, {51,"f909"}, {62,"ef37"}, {64,"f574"}
     };
 
+    public sealed record PendingTranslation(string ResourceId, string Key, string Source,
+        string Reason, string PreviousSource = null, string PreviousTranslation = null);
+
     public sealed class Result
     {
         public byte[] Group { get; set; }
@@ -36,6 +39,7 @@ public static class WindowsLocalizationPack
         public int ChangedSourceRows { get; set; }
         public int FallbackRows { get; set; }
         public Dictionary<ulong, Dictionary<string, string[]>> TranslationMemory { get; } = new Dictionary<ulong, Dictionary<string, string[]>>();
+        public List<PendingTranslation> PendingTranslations { get; } = new List<PendingTranslation>();
         public List<string> SkippedTables { get; } = new List<string>();
         public List<string> Tables { get; } = new List<string>();
     }
@@ -138,6 +142,7 @@ public static class WindowsLocalizationPack
         {
             int row = pair.Key;
             ulong id = Id(originalIndex, row);
+            string resourceId = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
             byte[] recovered = null;
             string translated = null;
             var original = StrTable.ReadPairs(pair.Value);
@@ -167,6 +172,8 @@ public static class WindowsLocalizationPack
             else if (!memory.TryGetValue(id, out saved))
             {
                 result.UnmatchedRows += original.Count;
+                foreach (var entry in original)
+                    result.PendingTranslations.Add(new PendingTranslation(resourceId, entry.Key, entry.Value, "missingTranslation"));
                 continue;
             }
             fallback.TryGetValue(id, out var originalTextKeys);
@@ -183,11 +190,13 @@ public static class WindowsLocalizationPack
                     if (!saved.TryGetValue(key, out var entry) || entry == null || entry.Length != 2)
                     {
                         result.UnmatchedRows++;
+                        result.PendingTranslations.Add(new PendingTranslation(resourceId, key, before, "missingTranslation"));
                         return match.Value;
                     }
                     if (entry[0] != before)
                     {
                         result.ChangedSourceRows++;
+                        result.PendingTranslations.Add(new PendingTranslation(resourceId, key, before, "changedSource", entry[0], entry[1]));
                         return match.Value;
                     }
                     after = entry[1];

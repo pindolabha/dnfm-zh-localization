@@ -1,6 +1,6 @@
 ---
 name: dnfm-localization
-description: Rebuild the Korean DNFM Windows Chinese text pack after game updates, review changed source text, and diagnose missing glyphs.
+description: Rebuild the Korean DNFM Windows Chinese text pack, translate new and changed Korean text into Simplified Chinese, and diagnose missing glyphs.
 ---
 
 # DNFM 韩服 Windows 汉化维护
@@ -10,22 +10,28 @@ description: Rebuild the Korean DNFM Windows Chinese text pack after game update
 
 ## 程序与 AI 的分工
 
-- **程序负责（能逻辑确定的一律走程序）**：图集/场景文件清单、构建、按原文字形定尺寸、溢出与缺失审查、资源清单与哈希、合并、安装、备份、启动监听、场景残留审计、图集 OCR 发现未覆盖项（`Update-LocalizationPack.ps1 -Discover`）。
-- **AI/Skill 负责（需要判断）**：中文译文与用词、样式选择（clear/panel/bubble/颜色）、判断某个 Sprite 是否会被 UI 拉伸（资源里没有可直接读取的数据）、新页面的语义和取舍。
+- **程序负责**导出脚本文字待译清单、校验格式标记、重建文字包，以及图集/场景文件清单、按原文字形定尺寸、溢出与缺失审查、资源清单与哈希、合并、安装、备份、启动监听、场景残留审计和图集 OCR 发现未覆盖项（`Update-LocalizationPack.ps1 -Discover`）。
+- **AI 负责**翻译新增和变更的韩文，按项目用词写回译文库，再重建并检查结果。图集样式选择（clear/panel/bubble/颜色）、Sprite 是否会被 UI 拉伸、新页面的语义和取舍也由 AI 判断。
 - **约定**：能写成确定规则的一律进程序或配置；只有判断性内容写进本 Skill。新增页面先把图集加进 `activity-atlas-labels.json` 并写规则，跑 `Update-LocalizationPack.cmd`；失败按报错修规则，不手改输出文件。
 
 ## 游戏更新后重建
 
 - 等官方更新完成，确认输入是当前版本原版资源。
 - **文字包入口**：[Build-Updated-Localization.cmd](../../tools/Build-Updated-Localization.cmd)。双击会调用 `tools/Build-WindowsLocalization.ps1`，使用本机 `local/translation-memory.json` 重建版本化文字包，输出到 `output/windows-localization-<版本指纹>.zip`。自动执行或需要指定游戏目录、输出路径时，直接调用同一个 PowerShell 构建脚本。
-- 译文库 `local/translation-memory.json` 的结构是「表 ID → 键 → [韩文原文, 中文译文]」。构建只在表 ID、键和韩文原文三者都一致时复用；新键或原文变化会保留韩文并计入 `unmatchedRows` / `changedSourceRows`。译文库丢失时用 `-ArchivePath ./local/2227.zip -SaveTranslationMemory` 从时风包重新导入；补译时把对应键的 `[韩文, 中文]` 写进同一结构再重建。
+- 译文库 `local/translation-memory.json` 的结构为「资源 ID → 文本键 → [韩文原文, 中文译文]」。构建按这三项匹配并校验格式标记。缺译和原文变化逐条写入新 ZIP 的 `pending-translations.json`，由 AI 按下节补译。译文库丢失时，可在匹配的原版构建上用 `-ArchivePath ./local/2227.zip -SaveTranslationMemory` 从时风包重新导入。
 - **完整组合包入口**：[技术文档第 5 节](../../docs/technical-workflow.md#5-构建现版组合包)。在文字构建之后检查字体、场景和活动素材，按共享资源清单合并并验证，再更新默认 Apply 读取的 ZIP。
 - 组合包和清单更新后，趁游戏文件仍是原版运行一次 `Test-EquipmentPatch.ps1 -Action Backup`，生成当前版本唯一的原版备份并删除旧版本目录。Apply 只在备份缺失或与清单不一致时按文件补齐，不会每次复制整包。
-- 译文按资源 ID、文本键及韩文原文同时匹配。新键、原文变化和标记不兼容的条目保持原文。逐条检查改名或旧键复用，确认含义和占位符后再补录译文。
 - 如果构建报索引或文字解码不兼容，检查资源布局、编码和工具中的构建偏移，以未修改的资源重新验证。保持构建与游戏安装分离。
 - 新 ZIP 的 localization.json 记录原版和输出哈希。使用 Test-EquipmentPatch.ps1 -VersionedPack -ArchivePath <ZIP> -Action Status、Install 或 Restore。新版首次使用先检查选角页及任务栏。
 - 任务栏正常、图标或 NPC 名称是方框时，先查这些 UI 用到的字体图集和该文字的字符覆盖。确定受影响的文本键后优先给这些位置保留韩文。只有同一字体的对照文本也显示异常时，再查编码路径。
 - local/translation-memory.json 是本机译文数据。保留本地副本。原始时风 2227.zip 用于初次提取，以及决定导入新增译文时。
+
+### AI 补译脚本文字
+
+1. 用目标版本的原版 Windows 客户端文件和现有译文库构建文字包，从 ZIP 中读取 `pending-translations.json`。`missingTranslation` 是缺译，`changedSource` 是原文变更，后者附有 `previousSource` 和 `previousTranslation`。
+2. AI 根据 `source` 翻成简体中文，参考同表相邻文本和译文库中的既有术语。旧译文供对照，遇到改名或旧键复用时以新版原文和当前语境为准。保留占位符、格式标签及 `\n`、`\r`、`\t` 等转义标记的原样和顺序。只有格式标记或没有可译文本的条目沿用原文，含义无法确定的条目留待复核。
+3. 用 JSON 解析和序列化按 `resourceId` 和 `key` 合并已完成的条目，写入 `[source, 中文译文]`，保留其他译文。资源 ID 按字符串处理，`source` 与报告中的值逐字一致。中文可以直接写入 JSON。
+4. 用同一版本的原版资源重建到新的 `-OutputArchive`。检查已补译的键是否从待译清单移除，并核对它们是否实际写入资源。待译清单只记录缺译和原文变更，格式校验失败和回退规则都可能让条目继续沿用原文。结合 `localization.json` 的 `preservedRows`、`fallbackRows` 和目标文字表读回结果，报告仍需复核的条目。
 
 ## 战令、称号和联动活动
 

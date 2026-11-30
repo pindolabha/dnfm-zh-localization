@@ -88,6 +88,10 @@ pwsh -File ./tools/Build-WindowsLocalization.ps1 -GameRoot 'D:\DNFM' -ArchivePat
 
 输出 ZIP 包含两份脚本资源和 `localization.json`。清单记录游戏和程序集指纹、每份原版与构建资源的 SHA-256，以及翻译、未命中和原文变化等统计。这个版本化入口用于脚本文字包。
 
+用译文库重建的 ZIP 还包含 `pending-translations.json`。每条记录有 `resourceId`、`key`、`source` 和 `reason`。`missingTranslation` 表示译文库缺少可匹配的条目。`changedSource` 表示原文已变，同时附上 `previousSource` 和 `previousTranslation` 供复核。补译后，在 `local/translation-memory.json` 对应资源 ID 和键下保存 `[source, 新中文译文]`，再重建一次。构建期间只读取译文库。
+
+生成清单需要目标版本的 Windows 客户端文件 `DNFM.exe`、`GameAssembly.dll`、`global-metadata.dat`，以及同版本原版脚本索引和第 1 组分包。有现成安装目录或备份就可离线读取。
+
 ## 5. 构建现版组合包
 
 常规构建双击 `tools/Update-LocalizationPack.cmd`。它读取 `tools/windows-localization-build.json`，用本版原版安装或同哈希备份重建文字、字体、场景、普通图集与艺术字，校验通过后写入默认 Apply ZIP。旧 ZIP 只供可选的画面对照。只生成候选包时运行 `pwsh -File tools/Update-LocalizationPack.ps1 -ReviewOnly`。`preserved-art.json` 记录仍保留原画的规则。
@@ -121,7 +125,7 @@ $stage = Join-Path $work 'archive'
 Expand-Archive -LiteralPath $textZip -DestinationPath $stage
 Copy-Item -LiteralPath $assets -Destination (Join-Path $stage 'resources.assets')
 Get-ChildItem -LiteralPath $prefabs -File -Filter '*.npk' | Copy-Item -Destination $stage
-$files = @(Get-ChildItem -LiteralPath $stage -File | Where-Object Name -ne 'localization.json')
+$files = @(Get-ChildItem -LiteralPath $stage -File | Where-Object Extension -in '.bytes','.assets','.npk')
 if ($files.Count -ne 8) { throw '基础包应包含八个文件' }
 $base = Join-Path $work 'windows-localization-base.zip'
 Compress-Archive -LiteralPath $files.FullName -DestinationPath $base
