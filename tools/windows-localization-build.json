@@ -1,9 +1,9 @@
 {
   "format": "dnfm-windows-localization-build-v1",
   "gameRoot": "D:\\DNFM",
-  "originalBackup": "backups/905A3A3BC64C-D17DE83B0C9B",
+  "originalBackup": "backups/538BD216806B-BC623D3BB847",
   "shifengArchive": "local/2227.zip",
-  "textSource": "shifeng",
+  "textSource": "memory",
   "translationMemory": "local/translation-memory.json",
   "atlasRules": "tools/activity-atlas-labels.json",
   "atlasSourceBaseline": "tools/activity-atlas-pixels.json",

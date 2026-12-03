@@ -19,6 +19,11 @@ public static class WindowsLocalizationPack
     private static readonly Regex Han = new Regex(@"[\u3400-\u9FFF]");
     private static readonly Regex TextLine = new Regex(@"(?m)^([^>\r\n]+)>([^\r\n]*)");
     private static readonly Regex Tokens = new Regex(@"\{[^{}\r\n]+\}|%(?:\d+\$)?[-+#0 .\d]*[a-zA-Z%]|<[^<>\r\n]+>|\\[nrt]");
+    private static readonly Regex VisibleLabel = new Regex(
+        @"^<(?![^<>]*::)(?=[^<>]*[\u3400-\u9FFF\uAC00-\uD7A3])[^<>/=\x60\\{}#\r\n]+>$");
+    private static readonly Regex SpecialTitle = new Regex(
+        @"^<special=\x60(?=[^<>\x60]*[\u3400-\u9FFF\uAC00-\uD7A3])[\w .\-]+\x60>$");
+    private static readonly Regex TitleNumber = new Regex(@"[0-9]+(?:\.[0-9]+)?");
     private static readonly Dictionary<int, string> PackageGroups = new Dictionary<int, string>
     {
         {1,"f959"}, {2,"f7c3"}, {14,"f0df"}, {15,"f988"}, {16,"f9b9"}, {39,"f015"},
@@ -87,7 +92,16 @@ public static class WindowsLocalizationPack
         return output.ToArray();
     }
 
-    private static string[] GetTokens(string value) => Tokens.Matches(value).Select(match => match.Value).ToArray();
+    private static string[] GetTokens(string value) => Tokens.Matches(value)
+        .Select(match => GetTokenShape(match.Value)).ToArray();
+
+    private static string GetTokenShape(string token)
+    {
+        if (VisibleLabel.IsMatch(token)) return "<visible label>";
+        if (SpecialTitle.IsMatch(token))
+            return "<special title:" + string.Join(",", TitleNumber.Matches(token).Select(match => match.Value)) + ">";
+        return token;
+    }
 
     public static Result Build(string archive, string game, string originalRoot, string memoryPath, string fallbackPath)
     {
