@@ -13,7 +13,9 @@
 
 ## 启动时自动重新覆盖
 
-`NGM64.exe` 每次启动都会先把被改过的资源写回原版，写完才关闭 `Nexon Patcher` 窗口。`tools/Start-AutoLocalize.ps1` 是**手动启动的会话级监听**：双击启动后它等待 `NGM64.exe`，在更新窗口关闭的瞬间调用 `Test-EquipmentPatch.ps1 -Action Install`（与 `Apply-Equipment-Test.cmd` 同一套逻辑），随后按共享清单校验全部文件为 Patched（当前 24 项）。它不写任何自启动项，重启后需要重新双击启动。
+`NGM64.exe` 启动时会检查游戏资源，并可能把改过的资源写回原版。`tools/Start-AutoLocalize.ps1` 是手动启动的会话级监听。它检测更新器的启动，在更新器退出后调用 `Test-EquipmentPatch.ps1 -Action Install`，再按共享资源清单校验补丁。电脑重启后需要重新双击启动监听。
+
+更新器退出、汉化校验通过且游戏启动后，监听脚本会保护两个脚本文字文件，游戏仍可读取。游戏退出、监听器停止或检测到更新器重新启动时，文件保护会解除。日志中的 `PROTECT enabled` 和 `PROTECT released` 分别表示保护开始和结束。需要关闭会话保护时，可通过 `Start-AutoLocalize.ps1 -NoSessionProtection` 启动监听。
 
 实测（2026-11-29，`windows-localization-ui-labels.zip`）：
 

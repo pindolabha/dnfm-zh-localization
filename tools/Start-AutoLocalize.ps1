@@ -4,7 +4,8 @@ param(
     [string] $BackupRoot = '',
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\auto-localize.log'),
     [int] $PollMilliseconds = 250,
-    [int] $ApplyRetries = 20
+    [int] $ApplyRetries = 20,
+    [switch] $NoSessionProtection
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,6 +58,7 @@ if ([string]::IsNullOrWhiteSpace($effectiveBackupRoot)) {
 }
 
 $scriptTargets = @($targets | Where-Object { $_.Name -in @('script_compressed_kor_sh.bytes', 'script_compressed_kor_1_1_u_p.bytes') })
+$gameExe = [IO.Path]::GetFullPath((Join-Path $GameRoot 'DNFM.exe'))
 
 function Get-PatchedCount {
     $patched = 0
@@ -103,7 +105,7 @@ function Invoke-PackInstall([string] $Reason) {
     $patched = Get-PatchedCount
     Write-Log ('APPLY done exit={0} elapsed={1:N0} ms patched={2}/{3}' -f $code, $elapsed, $patched, $targets.Count)
     $versionMismatch = @($lines | Where-Object { [string]$_ -match 'does not match this (sample|localization pack)|unknown version' }).Count -gt 0
-    return [pscustomobject]@{ Ok = ($patched -eq $targets.Count); VersionMismatch = $versionMismatch; Patched = $patched }
+    return [pscustomobject]@{ Ok = ($code -eq 0 -and $patched -eq $targets.Count); VersionMismatch = $versionMismatch; Patched = $patched }
 }
 
 function Invoke-TriggeredApply {
@@ -113,28 +115,82 @@ function Invoke-TriggeredApply {
         Start-Sleep -Seconds 1
         $waited++
     }
+    if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) {
+        Write-Log 'WARN updater is still running; leaving the resources available to the updater'
+        return $false
+    }
     $ok = $false
     for ($attempt = 1; $attempt -le $ApplyRetries -and -not $ok; $attempt++) {
+        if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) {
+            Write-Log 'WARN updater started again; deferring localization'
+            return $false
+        }
         $result = Invoke-PackInstall ("attempt $attempt")
         $ok = $result.Ok
         if (-not $ok -and $result.VersionMismatch) {
             Write-Log 'ABORT pack does not match the installed game version; rebuild the pack first'
-            return
+            return $false
         }
         if (-not $ok) { Start-Sleep -Seconds 2 }
     }
     if (-not $ok) {
         Write-Log 'WARN could not apply the pack; the game will start in Korean'
-        return
+        return $false
     }
     Start-Sleep -Milliseconds 1500
     $patched = Get-PatchedCount
     if ($patched -ne $targets.Count -and @([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -eq 0) {
         Write-Log ('RE-RESTORED patched={0}/{1}; applying once more' -f $patched, $targets.Count)
-        $null = Invoke-PackInstall 're-apply after re-restore'
-        $patched = Get-PatchedCount
+        $result = Invoke-PackInstall 're-apply after re-restore'
+        $patched = $result.Patched
+        $ok = $result.Ok
     }
     Write-Log ('VERIFY patched={0}/{1}' -f $patched, $targets.Count)
+    return ($ok -and $patched -eq $targets.Count)
+}
+
+function Protect-SessionScripts {
+    if ($scriptTargets.Count -ne 2) { return }
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    $game = $null
+    while ($deadline.Elapsed.TotalSeconds -lt 15) {
+        if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) { return }
+        $game = Get-Process -Name DNFM -ErrorAction SilentlyContinue |
+            Where-Object Path -eq $gameExe | Select-Object -First 1
+        if ($game) { break }
+        Start-Sleep -Milliseconds $PollMilliseconds
+    }
+    if (-not $game) { return }
+
+    $streams = [Collections.Generic.List[IO.FileStream]]::new()
+    $protected = $false
+    try {
+        foreach ($target in $scriptTargets) {
+            if ($game.HasExited -or @([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) { return }
+            $resource = Get-Item -LiteralPath $target.Path -Force
+            if ($resource.PSIsContainer -or ($resource.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Expected a regular script file: $($target.Name)"
+            }
+            # Verify through the same handle that keeps other writers out.
+            $stream = [IO.File]::Open($target.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            $streams.Add($stream)
+            if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $target.Patched) {
+                throw "Script changed before protection started: $($target.Name)"
+            }
+        }
+        if ($game.HasExited -or @([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) { return }
+        $protected = $true
+        Write-Log ('PROTECT enabled for {0} scripts (pid={1})' -f $streams.Count, $game.Id)
+        while (-not $game.WaitForExit($PollMilliseconds)) {
+            if (@([Diagnostics.Process]::GetProcessesByName('NGM64')).Count -gt 0) { break }
+        }
+    } catch {
+        Write-Log ('WARN session protection stopped: ' + $_.Exception.Message)
+    } finally {
+        foreach ($stream in $streams) { $stream.Dispose() }
+        $game.Dispose()
+        if ($protected) { Write-Log 'PROTECT released' }
+    }
 }
 
 $state = 'idle'
@@ -209,8 +265,13 @@ try {
                     }
                 }
                 Write-Log ('TRIGGER {0}' -f $reason)
-                Invoke-TriggeredApply
-                $state = 'cooldown'
+                $applied = Invoke-TriggeredApply
+                if ($applied -and -not $NoSessionProtection) {
+                    Protect-SessionScripts
+                    $state = 'idle'
+                } else {
+                    $state = 'cooldown'
+                }
                 continue
             }
 
