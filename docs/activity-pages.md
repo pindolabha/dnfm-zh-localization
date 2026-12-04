@@ -62,6 +62,22 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 
 `activity-ocr.json` 中 `korean` 表示 OCR 发现了韩文字形候选。`box` 是相对于原图左上角的像素坐标，顺序为左、上、右、下。先复核这些命中，再看 `reviewPriority` 为 true 的疑似按钮、标题、背景等。OCR 对艺术字、极小字和复杂背景可能漏判或误判。复核结束后保留新版 `sprite-baseline.json`，用作下一轮输入。确认需要翻译的位置后，再更新图集规则和共享安装清单。
 
+### 开发预览：自动重绘简单图片
+
+使用 `--propose` 可以从本地 OCR 结果自动生成透明独立字图、纯色按钮的中文 PNG 候选。先安装 Windows 韩文「光学字符识别」语言功能（不需要切换系统显示语言）。例如，使用已有 Python 依赖扫描活动、商城和通行证图集：
+
+~~~powershell
+python tools/Scan-ActivityAtlasText.py D:/DNFM/DNFM output/image-localization-pilot --atlas ui_atlas_contents_event.npk --atlas ui_atlas_contents_shop.npk --atlas ui_atlas_contents_shoparadpass.npk --propose tools/config/text/image-ui-glossary.json
+~~~
+
+输出目录必须是游戏目录之外的新目录。`image-localization.json` 记录原文、建议译文、改动范围、预览或跳过原因；`image-previews/` 保存原图和生成的中文图。没有提供 `--baseline` 时会扫描所有选中图片；提供基线时只检查新增或变化的图片。
+
+自动预览要求两种预处理的 OCR 在同一位置识别出一致的单行韩文、原文精确命中词库、背景足够简单、中文放得下。默认将海报、艺术字、复杂底图或识别不一致的条目留作复核。
+
+想直接去字重排时，在上面的命令加 `--cover`（并用新的输出目录）。它在 OCR 框内按颜色估计原字像素，擦除后用同色中文重排，匹配原字的可见高度，不会为了塞下长译文而缩小文字。`--font` 可指定有中文字形的原字体；默认微软雅黑粗体，图片本身不记录原字体名称。渐变、描边或斜字可能留边，也不会自动复刻斜排，因此先看 `*-comparison.png`（左原图、右候选）。该模式仍要求 OCR 一致和词库命中。
+
+`preview` 不是审核通过。本功能不打包 NPK、不写游戏文件，也不接入桌面助手。使用 Python 3.12、UnityPy 1.25.4、Pillow 13.0.0；可用 `python tests/test_image_localization.py -v` 运行离线测试。
+
 ## 艺术字和画面验收
 
 `preserve` 保留原图并记录待翻译标题。它用于与插画、装饰、描边或商标合成的艺术字。普通文字图继续用局部规则构建。艺术字有可用中文源图时优先导入匹配版本的字图。需要重绘时先分离字层或恢复字底，逐张对比原图和重绘的轮廓、阴影、渐变、视觉尺寸和页面位置。
