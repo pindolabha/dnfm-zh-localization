@@ -1,18 +1,18 @@
 #Requires -Version 7.0
 [CmdletBinding(DefaultParameterSetName = 'Rebuild')]
 param(
-    [string] $GameRoot = 'D:\DNFM',
+    [string] $GameRoot,
     [Parameter(Mandatory, ParameterSetName = 'Import')] [string] $ArchivePath,
     [Parameter(ParameterSetName = 'Rebuild')]
     [string] $TranslationMemory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'local\translation-memory.json'),
     [Parameter(ParameterSetName = 'Import')] [switch] $SaveTranslationMemory,
-    [string] $HudOriginalTextPath = (Join-Path $PSScriptRoot 'town-hud-original-text.json'),
+    [string] $HudOriginalTextPath = (Join-Path $PSScriptRoot 'config/text/town-hud-original-text.json'),
     [string] $OriginalScriptRoot,
     [string] $OutputArchive
 )
 
 $ErrorActionPreference = 'Stop'
-$game = (Resolve-Path -LiteralPath $GameRoot).Path
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $fromShifeng = $PSCmdlet.ParameterSetName -eq 'Import'
 $archive = if ($fromShifeng) { (Resolve-Path -LiteralPath $ArchivePath).Path } else { '' }
 $memory = if ($fromShifeng) { '' } else { (Resolve-Path -LiteralPath $TranslationMemory).Path }
@@ -43,7 +43,7 @@ $knownPatchedIndexes = @(
     '1427372F5F76ABBB5EA7A65B6FF397FA964E5F28F2E4D785CCC4FE67DF0416AC'
 )
 if ($originalHashes[$group] -in $knownPatchedGroups -or $originalHashes[$index] -in $knownPatchedIndexes) {
-    throw 'Build from unmodified game files or specify a verified original backup with -OriginalScriptRoot.'
+    throw 'Build from unmodified game files.'
 }
 $buildFingerprint = (Get-FileHash -LiteralPath (Join-Path $game 'GameAssembly.dll') -Algorithm SHA256).Hash
 $exeHash = (Get-FileHash -LiteralPath (Join-Path $game 'DNFM.exe') -Algorithm SHA256).Hash

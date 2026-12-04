@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)] [string] $AtlasDirectory,
     [Parameter(Mandatory)] [string] $SceneDirectory,
     [Parameter(Mandatory)] [string] $OutputPath,
-    [string] $CatalogPath = (Join-Path $PSScriptRoot 'windows-localization-files.json')
+    [string] $CatalogPath = (Join-Path $PSScriptRoot 'config/windows-localization-files.json')
 )
 
 $ErrorActionPreference = 'Stop'

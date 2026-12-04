@@ -1,11 +1,9 @@
 param(
-    [ValidateSet('Install', 'Restore', 'Status', 'Backup')]
+    [ValidateSet('Install', 'Status')]
     [string] $Action = 'Status',
     [switch] $VersionedPack,
-    [string] $GameRoot = 'D:\DNFM',
-    [string] $ArchivePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
-    [string] $BackupRoot = '',
-    [switch] $KeepOldBackups
+    [string] $GameRoot,
+    [string] $ArchivePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,9 +13,9 @@ function Get-Sha256([string] $Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
-$root = (Get-Item -LiteralPath $GameRoot).FullName
+$root = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $resources = Join-Path $root 'DNFM_Data\StreamingAssets\script'
-$files = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json)
+$files = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'config/windows-localization-files.json') | ConvertFrom-Json)
 if ($VersionedPack) {
     $files = @($files | Where-Object { $_.Directory -eq 'DNFM_Data\StreamingAssets\script' })
 }
@@ -50,21 +48,6 @@ if ($VersionedPack) {
     foreach ($digest in $digestList) {
         if ($digest -notmatch '\A[0-9a-fA-F]{64}\z') { throw 'Invalid file fingerprint in manifest.' }
     }
-    if (-not $PSBoundParameters.ContainsKey('BackupRoot')) {
-        $backupName = $files[1].Original.Substring(0, 12) + '-' + $files[0].Original.Substring(0, 12)
-        $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "backups\$backupName"
-    }
-} elseif (-not $PSBoundParameters.ContainsKey('BackupRoot')) {
-    # Combined pack: key the backup directory by the two script originals so a
-    # new game build can never be restored from another build's backups.
-    $groupFile = @($files | Where-Object { $_.Name -eq 'script_compressed_kor_1_1_u_p.bytes' })
-    $indexFile = @($files | Where-Object { $_.Name -eq 'script_compressed_kor_sh.bytes' })
-    if ($groupFile.Count -eq 1 -and $indexFile.Count -eq 1) {
-        $backupName = $indexFile[0].Original.Substring(0, 12) + '-' + $groupFile[0].Original.Substring(0, 12)
-        $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "backups\$backupName"
-    } else {
-        $BackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\equipment-test'
-    }
 }
 
 $bundles = Join-Path $root 'DNFM_Data\StreamingAssets\bundles'
@@ -75,12 +58,6 @@ foreach ($directory in $resourceDirectories) {
     if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Expected a regular directory: $directory"
     }
-}
-
-$backup = [IO.Path]::GetFullPath($BackupRoot)
-if ($backup.Equals($root, [StringComparison]::OrdinalIgnoreCase) -or
-    $backup.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Keep the backup outside the game directory.'
 }
 
 function Get-ResourceState {
@@ -102,7 +79,7 @@ function Get-ResourceState {
 
 function Assert-GameBuild {
     if ((Get-Sha256 (Join-Path $root 'DNFM.exe')) -ne $expectedExe) {
-        throw 'DNFM.exe does not match this sample. If files need recovery, use the official repair.'
+        throw 'DNFM.exe does not match this sample.'
     }
 }
 
@@ -112,66 +89,23 @@ if ($VersionedPack) {
     }
 }
 
-function Write-Resource([string] $Source, [string] $Target, [string] $FromHash, [string] $ToHash) {    $staged = Join-Path (Split-Path -Parent $Target) ('.equipment-test-' + [guid]::NewGuid().ToString('N'))
-    try {
-        [IO.File]::Copy($Source, $staged)
-        if ((Get-Sha256 $staged) -ne $ToHash -or (Get-Sha256 $Target) -ne $FromHash) {
-            throw "Resource changed before replacement: $Target"
-        }
-        [IO.File]::Replace($staged, $Target, [System.Management.Automation.Language.NullString]::Value)
-    } finally {
-        if ([IO.File]::Exists($staged)) { [IO.File]::Delete($staged) }
-    }
-}
-
 if ($Action -eq 'Status') {
     Get-ResourceState | ForEach-Object { Write-Host "$($_.State)  $($_.File.Name)" }
     return
 }
 
 Assert-GameBuild
-$null = [IO.Directory]::CreateDirectory($backup)
-$lock = [IO.File]::Open((Join-Path $backup 'operation.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$rootHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($root.TrimEnd('\').ToUpperInvariant())))
+$lock = [Threading.Mutex]::new($false, "Local\DNFM-Install-$rootHash")
+$locked = $false
 $stagedPackage = @{}
+$rollbackFiles = @{}
 try {
+    try { $locked = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
+    if (-not $locked) { throw 'Another localization install is already running for this game directory.' }
     $current = @(Get-ResourceState)
     if ($current.State -contains 'Unknown') {
-        throw 'One or more resources have an unknown version. Use the official repair if they need recovery.'
-    }
-
-    if ($Action -eq 'Backup') {
-        # Build-time snapshot: requires the installed resources to still match
-        # the catalog, so the backup always describes this exact build.
-        $notOriginal = @($current | Where-Object State -ne 'Original')
-        if ($notOriginal.Count -gt 0) {
-            throw ('Backup requires unmodified resources; not original: ' + (($notOriginal | ForEach-Object { $_.File.Name + '(' + $_.State + ')' }) -join ', '))
-        }
-        foreach ($entry in $current) {
-            $target = Join-Path $backup $entry.File.Name
-            $targetHash = if ([IO.File]::Exists($target)) { Get-Sha256 $target } else { $null }
-            if ($targetHash -ne $entry.File.Original) {
-                [IO.File]::Copy($entry.Path, $target, $true)
-                if ((Get-Sha256 $target) -ne $entry.File.Original) { throw "Backup write failed: $target" }
-            }
-        }
-        Write-Host ('Backup for this build: ' + $backup)
-        return
-    }
-
-    if ($Action -eq 'Restore') {
-        $patched = @($current | Where-Object State -in @('Patched', 'LegacyPatched'))
-        foreach ($entry in $patched) {
-            $original = Join-Path $backup $entry.File.Name
-            if ((Get-Sha256 $original) -ne $entry.File.Original) {
-                throw "Backup hash mismatch: $original"
-            }
-        }
-        foreach ($entry in $patched) {
-            Write-Resource (Join-Path $backup $entry.File.Name) $entry.Path $entry.Hash $entry.File.Original
-        }
-        if (@(Get-ResourceState | Where-Object State -ne 'Original').Count) { throw 'Restore verification failed.' }
-        Write-Host 'All selected files now match the originals.'
-        return
+        throw 'One or more resources have an unknown version.'
     }
 
     $pending = @($current | Where-Object State -ne 'Patched')
@@ -183,12 +117,13 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $ArchivePath).FullName)
     try {
-        foreach ($file in $files) {
+        foreach ($target in $current) {
+            $file = $target.File
             $entry = $zip.GetEntry($file.Name)
             if ($null -eq $entry -or $entry.Length -le 0 -or $entry.Length -gt 32MB) {
                 throw "Invalid sample entry: $($file.Name)"
             }
-            $stage = Join-Path $backup ('.sample-' + [guid]::NewGuid().ToString('N'))
+            $stage = Join-Path (Split-Path -Parent $target.Path) ('.dnfm-install-' + [guid]::NewGuid().ToString('N'))
             $stagedPackage[$file.Name] = $stage
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $stage)
             if ((Get-Sha256 $stage) -ne $file.Patched) {
@@ -199,32 +134,26 @@ try {
         $zip.Dispose()
     }
 
-    foreach ($entry in $current) {
-        $original = Join-Path $backup $entry.File.Name
-        $backupHash = if ([IO.File]::Exists($original)) { Get-Sha256 $original } else { $null }
-        if ($backupHash -ne $entry.File.Original) {
-            # Refresh only when the installed file is verifiably the stock
-            # resource; otherwise the file and its backup cannot be trusted.
-            if ($entry.State -ne 'Original') { throw "Backup hash mismatch: $original" }
-            [IO.File]::Copy($entry.Path, $original, $true)
-            if ((Get-Sha256 $original) -ne $entry.File.Original) { throw "Backup write failed: $original" }
-        }
-    }
-
-    $applied = [Collections.Generic.List[object]]::new()
     try {
         foreach ($entry in $pending) {
-            Write-Resource $stagedPackage[$entry.File.Name] $entry.Path $entry.Hash $entry.File.Patched
-            $applied.Add($entry)
+            $stage = $stagedPackage[$entry.File.Name]
+            if ((Get-Sha256 $stage) -ne $entry.File.Patched -or (Get-Sha256 $entry.Path) -ne $entry.Hash) {
+                throw "Resource changed before replacement: $($entry.Path)"
+            }
+            $rollbackFiles[$entry.Path] = "$stage.previous"
+            [IO.File]::Replace($stage, $entry.Path, $rollbackFiles[$entry.Path])
         }
         if (@(Get-ResourceState | Where-Object State -ne 'Patched').Count) { throw 'Install verification failed.' }
     } catch {
-        foreach ($entry in $applied) {
-            if ((Get-Sha256 $entry.Path) -ne $entry.File.Patched) { continue }
+        foreach ($entry in $pending) {
+            $previous = $rollbackFiles[$entry.Path]
+            if (-not [IO.File]::Exists($previous)) { continue }
             try {
-                Write-Resource (Join-Path $backup $entry.File.Name) $entry.Path $entry.File.Patched $entry.File.Original
+                if ((Get-Sha256 $entry.Path) -eq $entry.File.Patched -and (Get-Sha256 $previous) -eq $entry.Hash) {
+                    [IO.File]::Replace($previous, $entry.Path, [System.Management.Automation.Language.NullString]::Value)
+                }
             } catch {
-                Write-Warning "Rollback failed for $($entry.File.Name). Close the game and run Restore."
+                Write-Warning "Install rollback failed for $($entry.File.Name)."
             }
         }
         throw
@@ -235,8 +164,12 @@ try {
         Write-Host 'Localization pack applied. Check activities, battle pass, and set effects.'
     }
 } finally {
-    foreach ($stage in $stagedPackage.Values) {
-        if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) }
+    try {
+        foreach ($path in @($stagedPackage.Values) + @($rollbackFiles.Values)) {
+            [IO.File]::Delete($path)
+        }
+    } finally {
+        if ($locked) { $lock.ReleaseMutex() }
+        $lock.Dispose()
     }
-    $lock.Dispose()
 }

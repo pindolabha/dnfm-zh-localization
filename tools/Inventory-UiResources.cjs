@@ -3,8 +3,8 @@ const path = require('node:path');
 const { unpack, unityObjects, rules, ruleAnchors, anchorsMatch, digest } = require('./Build-PrefabLabels.cjs');
 
 const schema = 'dnfm-ui-resource-inventory-v1';
-const activityAtlasNames = new Set(Object.keys(require('./activity-atlas-labels.json')));
-const activitySceneRules = require('./activity-scene-labels.json');
+const activityAtlasNames = new Set(Object.keys(require('./config/atlas/activity-atlas-labels.json')));
+const activitySceneRules = require('./config/scene/activity-scene-labels.json');
 const knownRules = new Map([...rules, ...activitySceneRules].map(([name, hash, labels]) => [name, { hash, labels }]));
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 

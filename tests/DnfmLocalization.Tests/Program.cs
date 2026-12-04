@@ -1,0 +1,313 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+if (args is ["--mock-game"])
+{
+    Console.WriteLine("ready");
+    await Task.Delay(Timeout.Infinite);
+    return;
+}
+
+const string Mask = "test-key";
+var root = Path.Combine(Path.GetTempPath(), "dnfm-desktop-test-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var applied = CreateFixture(root, "apply");
+    var alternate = CreateFixture(root, "alternate");
+    Require(GameDirectory.Detect(applied.Game, [alternate.Game], () => throw new Exception("Unexpected install search")).Path == applied.Game,
+        "Saved selection was not preferred");
+    Require(GameDirectory.Detect("relative", [applied.Game], () => throw new Exception("Unexpected install search")).Path == applied.Game,
+        "A unique running game was not preferred");
+    Require(GameDirectory.Detect(null, [], () => [applied.Game, applied.Game + Path.DirectorySeparatorChar]).Path == applied.Game,
+        "Duplicate locations were treated as separate installs");
+    Require(GameDirectory.Detect(null, [], () => [applied.Game, alternate.Game]) is { Path: null, Multiple: true },
+        "Multiple valid installations should require manual selection");
+    Require(GameDirectory.Detect(null, [], () => [root]) is { Path: null, Multiple: false },
+        "An invalid location was treated as a game directory");
+    Console.WriteLine("Passed: game directory priority, deduplication, ambiguity, and missing-install fallback.");
+    byte[] originalGroup = File.ReadAllBytes(applied.Group), originalIndex = File.ReadAllBytes(applied.Index);
+    var guard = new GuardSchedule();
+    guard.Settle("applied");
+    Require(guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
+        guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(false, true, "original") == GuardSchedule.Action.RefreshAfterUpdater &&
+        guard.Observe(false, false, "original") == GuardSchedule.Action.RefreshAfterUpdater,
+        "Updater exit must refresh regardless of whether the game is already running");
+    guard.Settle("applied");
+    Require(guard.Observe(false, true, "unexpected") == GuardSchedule.Action.WaitForGame &&
+        guard.Observe(false, false, "unexpected") == GuardSchedule.Action.Refresh,
+        "Without a completed updater session, refresh must wait for the game to exit");
+    guard.Reset();
+    Require(guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(true, false, null, updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(true, false, null) == GuardSchedule.Action.RefreshBeforeGame &&
+        guard.Observe(true, true, null) == GuardSchedule.Action.RefreshBeforeGame,
+        "Window closure must trigger refresh even when the game has started");
+    guard.AppliedBeforeGame();
+    Require(guard.Observe(true, true, null) == GuardSchedule.Action.None &&
+        guard.Observe(false, true, "applied") == GuardSchedule.Action.RefreshAfterUpdater,
+        "After early application, wait for updater exit before verifying again");
+    LocalizationJob.PreparedBuild preparedBuild = null;
+    var result = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => Mask, () => File.OpenRead(applied.Memory),
+        onBuildVerified: build => preparedBuild = build);
+    Require(result.Summary is { ChangedRows: 1, ChangedTables: 1, UnmatchedRows: 4, ChangedSourceRows: 1, PreservedRows: 1 }, "Incorrect summary");
+    using var report = JsonDocument.Parse(File.ReadAllText(result.Report));
+    var rows = report.RootElement.EnumerateArray().ToDictionary(entry => entry.GetProperty("key").GetString());
+    Require(rows.Count == 5 && rows["Added"].GetProperty("reason").GetString() == "missingTranslation" &&
+        rows["Changed"].GetProperty("reason").GetString() == "changedSource" &&
+        rows["Changed"].GetProperty("previousTranslation").GetString() == "继续", "Incorrect pending rows");
+    var updatedIndex = ScriptBlockReader.Read(File.ReadAllBytes(applied.Index));
+    var updatedGroup = File.ReadAllBytes(applied.Group);
+    string firstTable = Encoding.UTF8.GetString(StrTable.Transform(ScriptBlockReader.Read(updatedGroup[..BitConverter.ToInt32(updatedIndex, 26)]), Mask));
+    Require(firstTable == "Known>装备栏 {0}\r\nChanged>새 문구\r\nAdded>신규\r\nBadFormat>보상 {0}\r\nData>123\r\n", "Unexpected written text");
+    var repeat = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => throw new Exception("Rescanned patched data"), () => File.OpenRead(applied.Memory));
+    Require(repeat.AlreadyApplied && repeat.Report == result.Report, "Repeat click did not reuse the original report");
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, verifyOnly: true,
+        openMemory: () => File.OpenRead(applied.Memory))?.AlreadyApplied == true, "Read-only verification missed the installed pack");
+    File.WriteAllBytes(applied.Group, originalGroup);
+    File.WriteAllBytes(applied.Index, originalIndex);
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, verifyOnly: true,
+        openMemory: () => File.OpenRead(applied.Memory)) == null, "Read-only verification mistook original resources for a patch");
+    Require(File.ReadAllBytes(applied.Group).SequenceEqual(originalGroup), "Read-only verification wrote to the install");
+    File.WriteAllBytes(applied.Index, [0]);
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => throw new Exception("Early path rebuilt"),
+        () => File.OpenRead(applied.Memory), beforeGame: true, preparedBuild: preparedBuild) == null &&
+        File.ReadAllBytes(applied.Group).SequenceEqual(originalGroup), "Early refresh accepted a partial script pair");
+    File.WriteAllBytes(applied.Index, originalIndex);
+    var early = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => throw new Exception("Early path rebuilt"),
+        () => File.OpenRead(applied.Memory), beforeGame: true, preparedBuild: preparedBuild);
+    Require(early?.Summary.ChangedRows == 1 && File.ReadAllBytes(applied.Group).SequenceEqual(updatedGroup),
+        "Early refresh did not use the prepared build and matching cache");
+    File.WriteAllBytes(applied.Group, originalGroup);
+    File.WriteAllBytes(applied.Index, originalIndex);
+    var restored = LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
+        _ => throw new Exception("Restored originals should reuse the verified cache"), () => File.OpenRead(applied.Memory));
+    Require(restored.Summary.ChangedRows == 1 && File.ReadAllBytes(applied.Group).SequenceEqual(updatedGroup),
+        "Cache did not reapply the exact patch after reset");
+    File.WriteAllBytes(applied.Group, originalGroup);
+    File.WriteAllBytes(applied.Index, originalIndex);
+    File.AppendAllText(Path.Combine(applied.Game, "GameAssembly.dll"), "new build");
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => throw new Exception("Early path rebuilt"),
+        () => File.OpenRead(applied.Memory), beforeGame: true, preparedBuild: preparedBuild) == null &&
+        File.ReadAllBytes(applied.Group).SequenceEqual(originalGroup), "Early refresh used preparation for a changed build");
+    bool rebuilt = false;
+    var newBuild = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => { rebuilt = true; return Mask; }, () => File.OpenRead(applied.Memory));
+    Require(rebuilt && newBuild.Summary.ChangedRows == 1, "A new build should invalidate the cache");
+    Console.WriteLine("Passed: guard ordering, non-writing verification, cached reapply, and build invalidation.");
+
+    var empty = CreateFixture(root, "empty");
+    string before = Fingerprint(empty.Group), indexBefore = Fingerprint(empty.Index);
+    File.WriteAllText(empty.Memory, "{}");
+    var noChanges = LocalizationJob.Run(empty.Game, empty.Reports, _ => { }, _ => Mask, () => File.OpenRead(empty.Memory));
+    Require(noChanges.Summary is { ChangedRows: 0, UnmatchedRows: 7 } && File.Exists(noChanges.Report), "No-match run did not export pending");
+    Require(Fingerprint(empty.Group) == before && Fingerprint(empty.Index) == indexBefore, "No-match run wrote game files");
+
+    var modified = CreateFixture(root, "modified");
+    Expect<IOException>(() => LocalizationJob.Run(modified.Game, modified.Reports, message =>
+    {
+        if (message.Contains("写入")) File.AppendAllText(modified.Index, "external update");
+    }, _ => Mask, () => File.OpenRead(modified.Memory)));
+    Require(Fingerprint(modified.Group) == before && Fingerprint(modified.Index) != indexBefore, "A concurrent file edit was overwritten");
+
+    var locked = CreateFixture(root, "locked");
+    using (File.Open(locked.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Expect<IOException>(() => LocalizationJob.Run(locked.Game, locked.Reports, _ => { }, _ => Mask, () => File.OpenRead(locked.Memory)));
+    Require(Fingerprint(locked.Group) == before && Fingerprint(locked.Index) == indexBefore &&
+        Directory.GetFiles(Path.GetDirectoryName(locked.Group)).Length == 2, "Second-file failure left an inconsistent pair or staging files");
+
+    var session = CreateFixture(root, "session");
+    LocalizationJob.PreparedBuild sessionBuild = null;
+    var ready = LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => Mask, () => File.OpenRead(session.Memory),
+        onBuildVerified: build => sessionBuild = build, prepareOnly: true, sessionMode: true);
+    Require(ready.Summary.ChangedRows == 1 && Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore &&
+        !LocalizationJob.HasSession(session.Game, session.Reports), "Preparing a session must leave the originals installed");
+    void ApplySession() => LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => throw new Exception("Session should use its cache"),
+        () => File.OpenRead(session.Memory), beforeGame: true, preparedBuild: sessionBuild, sessionMode: true);
+    ApplySession();
+    Require(LocalizationJob.HasSession(session.Game, session.Reports) && File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup),
+        "Session start did not apply the patch and retain a backup record");
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+        !LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+        Fingerprint(session.Index) == indexBefore, "Session end must restore both originals");
+    ApplySession();
+    File.AppendAllText(session.Index, "external update");
+    string changedIndex = Fingerprint(session.Index);
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Changed &&
+        Fingerprint(session.Index) == changedIndex && File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup),
+        "Session restore overwrote a changed resource or restored only one of the pair");
+    File.WriteAllBytes(session.Group, originalGroup);
+    File.WriteAllBytes(session.Index, originalIndex);
+    ApplySession();
+    File.AppendAllText(Path.Combine(session.Game, "GameAssembly.dll"), "new build");
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Changed &&
+        File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup), "An old session overwrote a new build");
+    Console.WriteLine("Passed: session preparation is read-only, repeated apply-and-restore, changed scripts and builds left untouched.");
+
+    var unsupported = CreateFixture(root, "unsupported");
+    File.WriteAllBytes(unsupported.Index, Pack([1, 2, 3]));
+    Expect<InvalidDataException>(() => LocalizationJob.Run(unsupported.Game, unsupported.Reports, _ => { }, _ => Mask, () => File.OpenRead(unsupported.Memory)));
+    Require(Fingerprint(unsupported.Group) == before, "Unsupported input was modified");
+    Console.WriteLine("Passed: exact-match application, pending export, repeat run, no-op, concurrent changes, write rollback, invalid index.");
+    if (args.Length == 1)
+    {
+        Require(LocalizationJob.HasBundledMemory, "Expected the tested build to embed its translation memory");
+        string copy = Path.Combine(root, "client-copy");
+        foreach (string relative in new[] { "DNFM.exe", "GameAssembly.dll", "DNFM_Data/il2cpp_data/Metadata/global-metadata.dat",
+            $"DNFM_Data/StreamingAssets/script/{WindowsLocalizationPack.GroupName}",
+            $"DNFM_Data/StreamingAssets/script/{WindowsLocalizationPack.IndexName}" })
+        {
+            string target = Path.Combine(copy, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            File.Copy(Path.Combine(args[0], relative), target);
+        }
+        var bundled = LocalizationJob.Run(copy, Path.Combine(root, "bundled-reports"), Console.WriteLine);
+        Require(bundled.Summary.ChangedRows > 0 && File.Exists(bundled.Report), "Bundled localization did not apply");
+        Console.WriteLine($"Bundled application on client copy: {bundled.Summary.ChangedRows:N0} applied; {bundled.Summary.UnmatchedRows + bundled.Summary.ChangedSourceRows:N0} pending.");
+    }
+    if (!GameSession.IsRunning("DNFM"))
+    {
+        // Run copies of this test executable under the game's name, in disposable directories.
+        string name = "DNFM.exe";
+        const string arguments = "--mock-game";
+        foreach (string game in new[] { applied.Game, alternate.Game })
+        {
+            foreach (string dependency in Directory.EnumerateFiles(AppContext.BaseDirectory).Where(file =>
+                Path.GetExtension(file) is ".dll" or ".json"))
+                File.Copy(dependency, Path.Combine(game, Path.GetFileName(dependency)));
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "DnfmLocalization.Tests.exe"), Path.Combine(game, name), overwrite: true);
+        }
+        // The mock executable changes the build fingerprint; prime the cache for that build before launching.
+        File.WriteAllBytes(applied.Group, originalGroup);
+        File.WriteAllBytes(applied.Index, originalIndex);
+        LocalizationJob.PreparedBuild mockBuild = null;
+        LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => Mask, () => File.OpenRead(applied.Memory),
+            onBuildVerified: build => mockBuild = build, prepareOnly: true);
+        using var selected = Process.Start(new ProcessStartInfo(Path.Combine(applied.Game, name), arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+        using var other = Process.Start(new ProcessStartInfo(Path.Combine(alternate.Game, name), arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+        try
+        {
+            Require(await selected.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) != null &&
+                await other.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) != null, "Mock processes did not start");
+            File.WriteAllBytes(applied.Group, originalGroup);
+            File.WriteAllBytes(applied.Index, originalIndex);
+            Expect<IOException>(() => LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => Mask,
+                () => File.OpenRead(applied.Memory)));
+            if (!GameSession.IsRunning("NGM64"))
+            {
+                string mockUpdater = Path.Combine(applied.Game, "NGM64.exe");
+                File.Copy(Path.Combine(applied.Game, name), mockUpdater);
+                using var updater = Process.Start(new ProcessStartInfo(mockUpdater, arguments)
+                { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+                try
+                {
+                    Require(await updater.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == "ready",
+                        "Mock updater did not start");
+                    Expect<IOException>(() => LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => Mask,
+                        () => File.OpenRead(applied.Memory), afterUpdater: true));
+                    Require(Fingerprint(applied.Group) == before && Fingerprint(applied.Index) == indexBefore,
+                        "Guard modified files while waiting for updater exit");
+                    var afterWindow = LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
+                        _ => throw new Exception("Expected a cached refresh"), () => File.OpenRead(applied.Memory),
+                        beforeGame: true, preparedBuild: mockBuild);
+                    Require(afterWindow?.Summary.ChangedRows == 1 && !selected.HasExited && !updater.HasExited &&
+                        File.ReadAllBytes(applied.Group).SequenceEqual(updatedGroup),
+                        "A closed update window must allow replacing the verified pair with the game running");
+                    File.WriteAllBytes(applied.Group, originalGroup);
+                    File.WriteAllBytes(applied.Index, originalIndex);
+                }
+                finally
+                {
+                    if (!updater.HasExited) { updater.Kill(); updater.WaitForExit(); }
+                }
+                var duringPlay = LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
+                    _ => throw new Exception("Expected a cached refresh"), () => File.OpenRead(applied.Memory), afterUpdater: true);
+                Require(duringPlay.Summary.ChangedRows == 1 && !selected.HasExited &&
+                    File.ReadAllBytes(applied.Group).SequenceEqual(updatedGroup),
+                    "Updater exit did not restore the verified patch while the game was still running");
+                Console.WriteLine("Passed: no writes during updating; patched the resources immediately afterward with a game running.");
+            }
+            else Console.WriteLine("Skipped updater transition test because NGM64 is running.");
+            Expect<GameSession.CloseGameException>(() => GameSession.CloseSelectedGameAsync(applied.Game).GetAwaiter().GetResult());
+            Require(selected.HasExited && !other.HasExited, "Only the selected process should have been closed");
+            await GameSession.CloseSelectedGameAsync(alternate.Game);
+            Require(other.HasExited, "The explicitly selected alternate process should have been closed");
+            Console.WriteLine("Passed: confirmed forced close targets only the selected path.");
+        }
+        finally
+        {
+            foreach (var process in new[] { selected, other })
+                if (!process.HasExited) { process.Kill(); process.WaitForExit(); }
+        }
+    }
+    else Console.WriteLine("Skipped process-close test because DNFM is running.");
+}
+finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+
+static (string Game, string Group, string Index, string Memory, string Reports) CreateFixture(string root, string name)
+{
+    string fixture = Path.Combine(root, name);
+    string game = Path.Combine(fixture, "game");
+    string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
+    string metadata = Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata");
+    Directory.CreateDirectory(scripts);
+    Directory.CreateDirectory(metadata);
+    File.WriteAllText(Path.Combine(game, "DNFM.exe"), "test executable placeholder");
+    File.WriteAllText(Path.Combine(game, "GameAssembly.dll"), "test assembly placeholder");
+    File.WriteAllText(Path.Combine(metadata, "global-metadata.dat"), "test metadata placeholder");
+    ulong[] ids = [17095413980721061292UL, 3581813010790274758UL, 12111912313159667006UL, 14966726418525964176UL];
+    string[] texts = ["Known>장비 {0}\r\nChanged>새 문구\r\nAdded>신규\r\nBadFormat>보상 {0}\r\nData>123\r\n",
+        "OtherA>퀘스트\n", "OtherB>보상\n", "OtherC>스킬\n"];
+    string groupPath = Path.Combine(scripts, WindowsLocalizationPack.GroupName);
+    string indexPath = Path.Combine(scripts, WindowsLocalizationPack.IndexName);
+    var index = new byte[8 + 22 * ids.Length];
+    BitConverter.GetBytes(0x53485632).CopyTo(index, 0);
+    BitConverter.GetBytes(ids.Length).CopyTo(index, 4);
+    using var group = new MemoryStream();
+    for (int i = 0; i < ids.Length; i++)
+    {
+        int row = 8 + 22 * i;
+        var block = Pack(StrTable.Transform(Encoding.UTF8.GetBytes(texts[i]), Mask));
+        BitConverter.GetBytes(ids[i]).CopyTo(index, row);
+        BitConverter.GetBytes(1).CopyTo(index, row + 10);
+        BitConverter.GetBytes((int)group.Position).CopyTo(index, row + 14);
+        BitConverter.GetBytes(block.Length).CopyTo(index, row + 18);
+        group.Write(block);
+    }
+    File.WriteAllBytes(groupPath, group.ToArray());
+    File.WriteAllBytes(indexPath, Pack(index));
+    string memory = Path.Combine(fixture, "translation-memory.json");
+    File.WriteAllText(memory, """
+        { "17095413980721061292": {
+            "Known": ["장비 {0}", "装备栏 {0}"],
+            "Changed": ["이어서", "继续"],
+            "BadFormat": ["보상 {0}", "奖励"]
+        } }
+        """);
+    return (game, groupPath, indexPath, memory, Path.Combine(fixture, "reports"));
+}
+
+static byte[] Pack(byte[] data)
+{
+    using var output = new MemoryStream();
+    output.WriteByte((byte)(Math.Min(data.Length, 15) * 16));
+    if (data.Length >= 15)
+    {
+        int length = data.Length - 15;
+        for (; length >= 255; length -= 255) output.WriteByte(255);
+        output.WriteByte((byte)length);
+    }
+    output.Write(data);
+    output.Write(BitConverter.GetBytes(data.Length));
+    return output.ToArray();
+}
+
+static string Fingerprint(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+static void Expect<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new InvalidOperationException($"Expected {typeof(T).Name}");
+}

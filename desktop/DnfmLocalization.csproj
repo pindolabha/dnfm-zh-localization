@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>DnfmLocalization.ico</ApplicationIcon>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TranslationMemoryFile Condition="'$(TranslationMemoryFile)' == ''">$(MSBuildProjectDirectory)/../local/translation-memory.json</TranslationMemoryFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../tools/ScriptBlockReader.cs;../tools/StrTable.cs;../tools/WindowsLocalizationPack.cs" Link="Core/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../tools/config/windows-localization-files.json" LogicalName="InstallCatalog" />
+    <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />
+    <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="Exists('$(TranslationMemoryFile)')" />
+    <InternalsVisibleTo Include="DnfmLocalization.Tests" />
+    <InternalsVisibleTo Include="DnfmLocalization.LaunchTest" />
+  </ItemGroup>
+  <Target Name="TrackBundledTranslationMemory" BeforeTargets="CoreCompile">
+    <GetFileHash Files="$(TranslationMemoryFile)" Condition="Exists('$(TranslationMemoryFile)')">
+      <Output TaskParameter="Items" ItemName="HashedTranslationMemory" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)translation-memory.identity"
+                      Lines="bundled-translation-memory;@(HashedTranslationMemory->'%(FileHash)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)translation-memory.identity" />
+    </ItemGroup>
+  </Target>
+  <Target Name="RequireBundledTranslationMemory" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('$(TranslationMemoryFile)')" Text="发布必须内置译文库。请先生成 local/translation-memory.json，或通过 -p:TranslationMemoryFile 指定构建输入。" />
+  </Target>
+</Project>

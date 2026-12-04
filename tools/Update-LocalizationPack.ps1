@@ -2,16 +2,14 @@
 <#
 读取构建配置，从原版重建文字、字体、场景及图集，再审查、合包和校验。
 所有输入输出都由固定文件决定：
-  tools/activity-atlas-labels.json      图集与文字规则（固定清单）
-  tools/activity-atlas-pixels.json      原图像素基线
-  tools/windows-localization-files.json 组合包资源清单
-  backups/<版本>/                       原版资源
+  tools/config/atlas/activity-atlas-labels.json      图集与文字规则（固定清单）
+  tools/config/atlas/activity-atlas-pixels.json      原图像素基线
+  tools/config/windows-localization-files.json 组合包资源清单
 先在独立目录生成候选包；技术校验失败时保留当前包。
 #>
 param(
     [string] $GameRoot,
-    [string] $BackupRoot,
-    [string] $ConfigPath = (Join-Path $PSScriptRoot 'windows-localization-build.json'),
+    [string] $ConfigPath = (Join-Path $PSScriptRoot 'config/windows-localization-build.json'),
     [string] $OutputPack,
     [switch] $Apply,
     [switch] $Discover,
@@ -23,13 +21,12 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $config = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json -AsHashtable
 if ($config.format -ne 'dnfm-windows-localization-build-v1') { throw 'Unsupported localization build configuration.' }
-foreach ($key in @('originalBackup','shifengArchive','translationMemory','atlasRules','atlasSourceBaseline','atlasVisualBaseline','prefabBaseline','dnfStringRules','installCatalog','outputPack')) {
+foreach ($key in @('shifengArchive','translationMemory','atlasRules','atlasSourceBaseline','atlasVisualBaseline','prefabBaseline','dnfStringRules','installCatalog','outputPack')) {
     if ([string]::IsNullOrWhiteSpace($config[$key])) { throw "Missing build configuration value: $key" }
     $config[$key] = [IO.Path]::GetFullPath($config[$key], $project)
 }
 if (-not $GameRoot) { $GameRoot = $config.gameRoot }
-if (-not $BackupRoot) { $BackupRoot = $config.originalBackup }
-$GameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
+$GameRoot = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $rulesPath = $config.atlasRules
 $catalogPath = $config.installCatalog
 $catalogHash = (Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash
@@ -37,7 +34,7 @@ $catalog = @(Get-Content -Raw -LiteralPath $catalogPath | ConvertFrom-Json)
 $catalogByName = @{}
 foreach ($entry in $catalog) { $catalogByName[$entry.Name] = $entry }
 if ($ReviewOnly -and $Apply) { throw 'Choose review only or apply.' }
-if ($Apply -and $catalogPath -ne (Join-Path $PSScriptRoot 'windows-localization-files.json')) {
+if ($Apply -and $catalogPath -ne (Join-Path $PSScriptRoot 'config/windows-localization-files.json')) {
     throw 'Apply requires the shared install catalog.'
 }
 $pipeline = Join-Path $project ('output\pipeline-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
@@ -60,16 +57,11 @@ foreach ($name in $names) {
     if ([IO.Path]::GetFileName($name) -ne $name) { throw "Unexpected resource name: $name" }
     $entry = $catalogByName[$name]
     $directory = if ($null -ne $entry) { $entry.Directory } else { 'DNFM_Data\StreamingAssets\bundles' }
-    $live = Join-Path (Join-Path $GameRoot $directory) $name
-    $backup = Join-Path $BackupRoot $name
-    $source = @(foreach ($candidate in @($backup, $live)) {
-        if ((Test-Path -LiteralPath $candidate -PathType Leaf) -and
-            ($null -eq $entry -or (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -eq $entry.Original)) {
-            $candidate
-            break
-        }
-    }) | Select-Object -First 1
-    if (-not $source) { throw "No verified unmodified input for $name. Check the game build and original backup." }
+    $source = Join-Path (Join-Path $GameRoot $directory) $name
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or
+        ($null -ne $entry -and (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $entry.Original)) {
+        throw "No verified unmodified input in the game directory: $source"
+    }
     $destination = Join-Path $buildRoot $directory
     $null = [IO.Directory]::CreateDirectory($destination)
     Copy-Item -LiteralPath $source -Destination (Join-Path $destination $name)
@@ -219,7 +211,7 @@ if ($Apply) {
     if (@(Get-Process -Name 'DNFM', 'NGM64' -ErrorAction SilentlyContinue).Count -gt 0) {
         Write-Host 'Game is running; skipping install. Restart and let the watcher apply it.'
     } else {
-        & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-EquipmentPatch.ps1') -GameRoot $GameRoot -ArchivePath $packPath -BackupRoot $BackupRoot -Action Install
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-EquipmentPatch.ps1') -GameRoot $GameRoot -ArchivePath $packPath -Action Install
         if ($LASTEXITCODE -ne 0) { throw 'Install failed.' }
         Write-Host 'Installed.'
     }

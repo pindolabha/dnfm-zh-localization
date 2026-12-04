@@ -2,15 +2,16 @@
 param(
     [Parameter(Mandatory)]
     [string] $Needle,
-    [string] $GameRoot = 'D:\DNFM',
-    [string] $OriginalRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups\905A3A3BC64C-D17DE83B0C9B'),
+    [string] $GameRoot,
+    [string] $OriginalRoot,
     [int] $Limit = 40
 )
 
 $ErrorActionPreference = 'Stop'
 
-$game = (Resolve-Path -LiteralPath $GameRoot).Path
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $scriptRoot = Join-Path $game 'DNFM_Data\StreamingAssets\script'
+if (-not $OriginalRoot) { $OriginalRoot = $scriptRoot }
 $metadata = Join-Path $game 'DNFM_Data/il2cpp_data/Metadata/global-metadata.dat'
 $assembly = Join-Path $game 'GameAssembly.dll'
 

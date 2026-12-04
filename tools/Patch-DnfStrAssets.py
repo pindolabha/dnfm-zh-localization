@@ -4,7 +4,7 @@ Only exact, unique lines are replaced and the replacement must keep the same
 UTF-8 byte length, so the serialized file layout (and the font patch) is
 untouched.
 
-    python tools/Patch-DnfStrAssets.py <in.assets> <out.assets> tools/dnf-str-labels.json
+    python tools/Patch-DnfStrAssets.py <in.assets> <out.assets> tools/config/text/dnf-str-labels.json
 """
 import argparse
 import json

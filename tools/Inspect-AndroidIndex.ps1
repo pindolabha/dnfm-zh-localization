@@ -1,6 +1,5 @@
 #Requires -Version 7.0
 param(
-    [Parameter(Mandatory)]
     [string] $GameRoot,
 
     [Parameter(Mandatory)]
@@ -10,7 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$windowsPath = Join-Path $GameRoot 'DNFM_Data/StreamingAssets/script/script_compressed_kor_sh.bytes'
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
+$windowsPath = Join-Path $game 'DNFM_Data/StreamingAssets/script/script_compressed_kor_sh.bytes'
 $archive = (Resolve-Path -LiteralPath $ArchivePath).Path
 $known = @(
     @{ Path = $windowsPath; Sha256 = '905A3A3BC64CC5F3BCAF9AB175C788BD7E3135C14F4EE2323D4C3305374EE97F' }

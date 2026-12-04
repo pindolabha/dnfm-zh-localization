@@ -2,6 +2,7 @@
 /local/
 /output/
 /backups/
+/settings.json
 *.apk
 *.zip
 *.7z
@@ -17,3 +18,5 @@
 *.vhdx
 *.db
 __pycache__/
+**/bin/
+**/obj/

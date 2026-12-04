@@ -1,12 +1,12 @@
 #Requires -Version 7.0
 param(
-    [Parameter(Mandatory)] [string] $GameRoot,
+    [string] $GameRoot,
     [Parameter(Mandatory)] [string] $ArchivePath,
     [string] $ToolsRoot = $PSScriptRoot
 )
 
 $ErrorActionPreference = 'Stop'
-$game = (Resolve-Path -LiteralPath $GameRoot).Path
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $archive = (Resolve-Path -LiteralPath $ArchivePath).Path
 $tools = (Resolve-Path -LiteralPath $ToolsRoot).Path
 $scriptRoot = Join-Path $game 'DNFM_Data/StreamingAssets/script'

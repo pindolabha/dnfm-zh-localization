@@ -36,7 +36,7 @@ def sources(args):
         names.update(name for name, item in inventory["files"].items()
                      if item["kind"] == "event-or-pass-image" and (candidates is None or name in candidates))
     elif not names:
-        names.update(read_json(Path(__file__).with_name("activity-atlas-labels.json")))
+        names.update(read_json(Path(__file__).parent / "config/atlas/activity-atlas-labels.json"))
     if any(Path(name).name != name or not name.startswith(("ui_atlas_", "ui_rawimage_", "sprite_item_"))
            or not name.endswith(".npk") for name in names):
         raise ValueError("Expected file names of Windows UI atlases or raw images")

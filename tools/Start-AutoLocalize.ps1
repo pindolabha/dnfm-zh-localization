@@ -1,7 +1,6 @@
 param(
-    [string] $GameRoot = 'D:\DNFM',
+    [string] $GameRoot,
     [string] $PackPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip'),
-    [string] $BackupRoot = '',
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\auto-localize.log'),
     [int] $PollMilliseconds = 250,
     [int] $ApplyRetries = 20,
@@ -37,25 +36,24 @@ function Write-Log([string] $Message) {
     Write-Host $line
 }
 
+try {
+    $GameRoot = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
+} catch {
+    Write-Log "ABORT $($_.Exception.Message)"
+    $writer.Dispose()
+    $instanceMutex.ReleaseMutex()
+    $instanceMutex.Dispose()
+    throw
+}
+
 $patchScript = Join-Path $PSScriptRoot 'Test-EquipmentPatch.ps1'
 if (-not (Test-Path -LiteralPath $patchScript)) { throw "Missing patch script: $patchScript" }
 if (-not (Test-Path -LiteralPath $PackPath)) { throw "Missing localization pack: $PackPath" }
 $pwshPath = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
 if (-not (Test-Path -LiteralPath $pwshPath)) { $pwshPath = 'pwsh.exe' }
 
-$targets = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'windows-localization-files.json') | ConvertFrom-Json -AsHashtable)
+$targets = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'config/windows-localization-files.json') | ConvertFrom-Json -AsHashtable)
 foreach ($target in $targets) { $target.Path = Join-Path (Join-Path $GameRoot $target.Directory) $target.Name }
-
-$effectiveBackupRoot = $BackupRoot
-if ([string]::IsNullOrWhiteSpace($effectiveBackupRoot)) {
-    $groupFile = @($targets | Where-Object { $_.Name -eq 'script_compressed_kor_1_1_u_p.bytes' })
-    $indexFile = @($targets | Where-Object { $_.Name -eq 'script_compressed_kor_sh.bytes' })
-    if ($groupFile.Count -eq 1 -and $indexFile.Count -eq 1) {
-        $effectiveBackupRoot = Join-Path (Split-Path -Parent $PSScriptRoot) ('backups\{0}-{1}' -f $indexFile[0].Original.Substring(0, 12), $groupFile[0].Original.Substring(0, 12))
-    } else {
-        $effectiveBackupRoot = '(auto)'
-    }
-}
 
 $scriptTargets = @($targets | Where-Object { $_.Name -in @('script_compressed_kor_sh.bytes', 'script_compressed_kor_1_1_u_p.bytes') })
 $gameExe = [IO.Path]::GetFullPath((Join-Path $GameRoot 'DNFM.exe'))
@@ -78,9 +76,6 @@ function Invoke-PackInstall([string] $Reason) {
     $code = -1
     try {
         $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameRoot "{1}" -ArchivePath "{2}" -Action Install' -f $patchScript, $GameRoot, $PackPath
-        if (-not [string]::IsNullOrWhiteSpace($BackupRoot)) {
-            $arguments += ' -BackupRoot "' + $BackupRoot + '"'
-        }
         $startInfo = [Diagnostics.ProcessStartInfo]::new($pwshPath)
         $startInfo.Arguments = $arguments
         $startInfo.UseShellExecute = $false
@@ -202,7 +197,6 @@ $checkedStamp = $null
 Write-Log '=== DNFM localization watcher started ==='
 Write-Log ('GameRoot={0}' -f $GameRoot)
 Write-Log ('Pack={0}' -f $PackPath)
-Write-Log ('BackupRoot={0}' -f $effectiveBackupRoot)
 Write-Log ('Current state: patched={0}/{1}' -f (Get-PatchedCount), $targets.Count)
 if (@([Diagnostics.Process]::GetProcessesByName('DNFM')).Count -gt 0) {
     Write-Log 'NOTE the game is already running; waiting for the next launch'

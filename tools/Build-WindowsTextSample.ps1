@@ -1,6 +1,5 @@
 #Requires -Version 7.0
 param(
-    [Parameter(Mandatory)]
     [string] $GameRoot,
 
     [switch] $CharacterSelect,
@@ -11,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$game = (Resolve-Path -LiteralPath $GameRoot).Path
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $assembly = Join-Path $game 'GameAssembly.dll'
 $metadata = Join-Path $game 'DNFM_Data/il2cpp_data/Metadata/global-metadata.dat'
 $group = Join-Path $game 'DNFM_Data/StreamingAssets/script/script_compressed_kor_1_1_u_p.bytes'

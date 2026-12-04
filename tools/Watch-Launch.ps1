@@ -1,9 +1,10 @@
-param([int] $Seconds = 240)
+param([int] $Seconds = 240, [string] $GameRoot)
 $ErrorActionPreference = 'Stop'
-$project = 'D:\github\dnfm-zh-localization'
-$game = 'D:\DNFM'
-$catalog = @(Get-Content -Raw (Join-Path $project 'tools\windows-localization-files.json') | ConvertFrom-Json)
+$project = Split-Path -Parent $PSScriptRoot
+$game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
+$catalog = @(Get-Content -Raw (Join-Path $project 'tools\config\windows-localization-files.json') | ConvertFrom-Json)
 $log = Join-Path $project 'output\launch-trace.log'
+$null = [IO.Directory]::CreateDirectory((Split-Path -Parent $log))
 if (Test-Path $log) { Remove-Item $log -Force }
 function Write-Trace([string] $text) {
     $line = '{0:HH:mm:ss.fff} {1}' -f (Get-Date), $text

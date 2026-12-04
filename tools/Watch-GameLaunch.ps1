@@ -1,11 +1,12 @@
 param(
-    [string] $GameRoot = 'D:\DNFM',
+    [string] $GameRoot,
     [string] $LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\launch-watch.log'),
     [int] $DurationSeconds = 900,
     [int] $IntervalMs = 100
 )
 
 $ErrorActionPreference = 'Stop'
+$GameRoot = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 
 Add-Type -TypeDefinition @'
 using System;

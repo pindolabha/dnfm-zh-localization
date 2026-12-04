@@ -15,8 +15,8 @@
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath ./local/Shifeng.apk, ./local/2227.zip
-pwsh -File ./tools/Inspect-TextTables.ps1 -GameRoot 'D:\DNFM'
-pwsh -File ./tools/Inspect-AndroidIndex.ps1 -GameRoot 'D:\DNFM' -ArchivePath ./local/2227.zip
+pwsh -File ./tools/Inspect-TextTables.ps1
+pwsh -File ./tools/Inspect-AndroidIndex.ps1 -ArchivePath ./local/2227.zip
 ```
 
 第一项离线检查应输出 `shared keys=7616`，并验证 `장비 → 装备` 只变更一条文字。第二项应输出 1,267,952 条索引记录和 59,419 条分包引用变化。时风资源已归档，复现分析无需重新安装安卓模拟器或通过时风下载。
