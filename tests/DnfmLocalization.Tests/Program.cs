@@ -145,6 +145,46 @@ try
         File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup), "An old session overwrote a new build");
     Console.WriteLine("Passed: session preparation is read-only, repeated apply-and-restore, changed scripts and builds left untouched.");
 
+    if (Environment.GetEnvironmentVariable("DNFM_TEST_EQUIPMENT_ORIGINAL") is { Length: > 0 } equipmentOriginal)
+    {
+        var equipment = CreateFixture(root, "equipment");
+        string asset = LocalizationJob.EquipmentPath(equipment.Game);
+        File.Copy(equipmentOriginal, asset);
+        string original = Fingerprint(asset);
+        using var payload = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledEquipmentAssets")
+            ?? throw new Exception("Expected bundled equipment resources");
+        string patched = Convert.ToHexString(SHA256.HashData(payload));
+        LocalizationJob.PreparedBuild equipmentBuild = null;
+        LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
+            onBuildVerified: build => equipmentBuild = build);
+        Require(Fingerprint(asset) == original, "Equipment preparation modified the live fixture");
+
+        void ApplyEquipment() => LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(equipment.Memory), beforeGame: true, preparedBuild: equipmentBuild, sessionMode: true);
+        using (File.Open(equipment.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Expect<IOException>(ApplyEquipment);
+        Require(Fingerprint(asset) == original && Fingerprint(equipment.Group) == before &&
+            !LocalizationJob.HasSession(equipment.Game, equipment.Reports), "Equipment did not roll back with the script pair");
+
+        ApplyEquipment();
+        Require(Fingerprint(asset) == patched && Fingerprint(equipment.Group) != before,
+            "Equipment resources did not apply with the script pair");
+        File.WriteAllBytes(equipment.Index, originalIndex);
+        Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
+            Fingerprint(asset) == original && Fingerprint(equipment.Group) == before,
+            "Session did not restore equipment and scripts after the index had already reverted");
+
+        File.AppendAllText(asset, "another game version");
+        string unknown = Fingerprint(asset);
+        ApplyEquipment();
+        Require(Fingerprint(asset) == unknown && Fingerprint(equipment.Group) != before,
+            "An unsupported equipment asset changed or blocked the compatible script patch");
+        Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
+            Fingerprint(asset) == unknown, "Session restore overwrote an unsupported equipment asset");
+        Console.WriteLine("Passed: equipment asset preparation, transactional install, rollback, restore, and version mismatch.");
+    }
+
     var unsupported = CreateFixture(root, "unsupported");
     File.WriteAllBytes(unsupported.Index, Pack([1, 2, 3]));
     Expect<InvalidDataException>(() => LocalizationJob.Run(unsupported.Game, unsupported.Reports, _ => { }, _ => Mask, () => File.OpenRead(unsupported.Memory)));
@@ -243,7 +283,17 @@ try
     }
     else Console.WriteLine("Skipped process-close test because DNFM is running.");
 }
-finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+finally
+{
+    for (int attempt = 0; Directory.Exists(root); attempt++)
+    {
+        try { Directory.Delete(root, recursive: true); }
+        catch (Exception ex) when (attempt < 8 && ex is (IOException or UnauthorizedAccessException))
+        {
+            await Task.Delay(250);
+        }
+    }
+}
 
 static (string Game, string Group, string Index, string Memory, string Reports) CreateFixture(string root, string name)
 {

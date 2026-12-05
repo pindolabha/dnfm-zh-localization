@@ -144,30 +144,38 @@ internal static partial class LocalizationJob
             }
             return new Outcome(summary, report);
 
-            SessionRecord Record(CachedPack info) => new(buildHashes, groupHash, indexHash, info.GroupHash, info.IndexHash);
+            SessionRecord Record(CachedPack info, EquipmentPatch equipment) => new(buildHashes, groupHash,
+                indexHash, info.GroupHash, info.IndexHash, equipment?.Payload.Before, equipment?.Payload.After);
 
             void PrepareOriginals(CachedPack info)
             {
                 if (!sessionMode) return;
-                var record = Record(info);
-                SaveOriginals(BackupDirectory(SessionDirectory(game, reports), record), record, sourceGroup, sourceIndex);
+                var equipment = ReadEquipmentPatch(game);
+                var record = Record(info, equipment);
+                SaveOriginals(BackupDirectory(SessionDirectory(game, reports), record), record,
+                    sourceGroup, sourceIndex, equipment?.Original);
             }
 
             void Install(byte[] patchedGroup, byte[] patchedIndex, CachedPack info)
             {
-                progress("正在校验并写入汉化文字…");
+                progress("正在校验并写入汉化资源…");
                 string receiptDir = ReportDirectory(info.GroupHash, info.IndexHash);
                 Directory.CreateDirectory(receiptDir);
                 File.Copy(Path.Combine(cache, "pending-translations.json"), Path.Combine(receiptDir, "pending-translations.json"), overwrite: true);
                 WriteAtomic(Path.Combine(receiptDir, "applied.json"), JsonSerializer.SerializeToUtf8Bytes(info.Summary, Json));
-                if (sessionMode) SaveSession(game, reports, Record(info), sourceGroup, sourceIndex);
+                var equipment = sessionMode ? ReadEquipmentPatch(game) : null;
+                var files = new List<Payload>
+                {
+                    new(group, groupHash, patchedGroup, info.GroupHash),
+                    new(index, indexHash, patchedIndex, info.IndexHash)
+                };
+                if (equipment != null) files.Insert(0, equipment.Payload);
+                if (sessionMode) SaveSession(game, reports, Record(info, equipment),
+                    sourceGroup, sourceIndex, equipment?.Original);
                 DebugDiagnostics.Log($"WRITE prepare group={info.GroupHash} index={info.IndexHash}");
                 try
                 {
-                    ApplyPair([
-                        new(group, groupHash, patchedGroup, info.GroupHash),
-                        new(index, indexHash, patchedIndex, info.IndexHash)
-                    ], () =>
+                    ApplyPair(files.ToArray(), () =>
                     {
                         if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps) ||
                             (!beforeGame && !buildFiles.Select(FileDigest).SequenceEqual(buildHashes)))
@@ -177,7 +185,7 @@ internal static partial class LocalizationJob
                 }
                 catch
                 {
-                    if (sessionMode) DiscardUnappliedSession(game, reports, group, index, groupHash, indexHash);
+                    if (sessionMode) DiscardUnappliedSession(game, reports, files);
                     throw;
                 }
             }
@@ -196,6 +204,34 @@ internal static partial class LocalizationJob
             }
         }
         finally { mutex.ReleaseMutex(); }
+    }
+
+    private const string EquipmentName = "resources.assets";
+    internal static string EquipmentPath(string game) => Path.Combine(game, "DNFM_Data", EquipmentName);
+    private sealed record EquipmentPatch(Payload Payload, byte[] Original);
+
+    private static EquipmentPatch ReadEquipmentPatch(string game)
+    {
+        using var patchStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledEquipmentAssets");
+        string path = EquipmentPath(game);
+        if (patchStream == null || !File.Exists(path)) return null;
+
+        using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
+        using var catalog = JsonDocument.Parse(catalogStream);
+        var entry = catalog.RootElement.EnumerateArray().Single(value => value.GetProperty("Name").GetString() == EquipmentName);
+        string originalHash = entry.GetProperty("Original").GetString();
+        string patchedHash = entry.GetProperty("Patched").GetString();
+        byte[] original = ReadRegularFile(path);
+        if (Digest(original) != originalHash)
+        {
+            DebugDiagnostics.Log("EQUIPMENT skipped: resources.assets does not match the supported original");
+            return null;
+        }
+        using var bytes = new MemoryStream();
+        patchStream.CopyTo(bytes);
+        byte[] patch = bytes.ToArray();
+        if (Digest(patch) != patchedHash) throw new InvalidDataException("内置装备面板资源校验失败。");
+        return new(new(path, originalHash, patch, patchedHash), original);
     }
 
     private static (CachedPack Info, byte[] Group, byte[] Index)? ReadCache(string cache)

@@ -105,7 +105,8 @@ internal static class GameSession
         return string.Join("|", new[] {
             Path.Combine(game, "DNFM.exe"), Path.Combine(game, "GameAssembly.dll"),
             Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat"),
-            Path.Combine(scripts, WindowsLocalizationPack.GroupName), Path.Combine(scripts, WindowsLocalizationPack.IndexName)
+            Path.Combine(scripts, WindowsLocalizationPack.GroupName), Path.Combine(scripts, WindowsLocalizationPack.IndexName),
+            LocalizationJob.EquipmentPath(game)
         }.Select(path =>
         {
             var info = new FileInfo(path);

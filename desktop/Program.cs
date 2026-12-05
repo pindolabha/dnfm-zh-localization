@@ -383,7 +383,7 @@ internal sealed class MainForm : Form
             if (beforeGame)
             {
                 retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                SetStatus("脚本暂不可安全替换，等待下一次检查。", Warning);
+                SetStatus("游戏资源暂不可替换，等待下一次检查。", Warning);
             }
             else if (GameSession.IsRunning("NGM64"))
             {
@@ -418,7 +418,7 @@ internal sealed class MainForm : Form
         if (DateTime.UtcNow < retryAfter) return;
         applying = true;
         UpdateButtons();
-        SetStatus("正在还原游戏原版脚本…", Muted);
+        SetStatus("正在还原游戏原版资源…", Muted);
         try
         {
             var result = await Task.Run(() => LocalizationJob.RestoreSession(game, Reports));
