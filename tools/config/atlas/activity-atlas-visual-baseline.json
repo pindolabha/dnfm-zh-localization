@@ -436,6 +436,48 @@
         "rendered": "c0dbc628b6d6b198a69231bbf4e2523f4ea43395f49df704885d49e6aac1c2bf",
         "source": "57adf51c2dca93bbbbfc3456ffab85bb4f1eddb5754c2f0c8f4895d5a481a67b"
       }
+    },
+    "ui_atlas_common.npk": {
+      "M5UI_Common_CompleteStamp": {
+        "rendered": "0e5e7c3b9d44896cdc04204c533e9af3e313604fd80dc98f32bb45460cb7b981",
+        "source": "1d49ae92d110c7ae96f0c2adfda9a84406b0e70cb6fcdbc98829367a97bf8fde"
+      },
+      "UI_CompleteStamp": {
+        "rendered": "3ffd0006b1c52b95fbd19dc236579d801172a55eb1551cc747dffd7988fd3e49",
+        "source": "64de0af94272c7ba91f9efb26bd046dc22aff76f56000c6a4f8deb4157705182"
+      }
+    },
+    "ui_atlas_hud_townhudm5.npk": {
+      "M6UI_TownHUD_BtnChangeChar_text": {
+        "rendered": "40dc66ed38d9966ac2ccabf447dbe50fd461c1e6e3a5cb0ea677a6cb7f6a9cf8",
+        "source": "c99f93207bee11bcbfe23eaf833cb4247d622ed2ece09962b2c70d1663180e20"
+      },
+      "M6UI_TownHUD_BtnChangeChar_textDis": {
+        "rendered": "0953af1d5daaa06284e77e705cf3786930e60d6d1cf7a9556258131f256c00eb",
+        "source": "27a8d927447b84651e640318ca4cf6aad5ed6cbdb88bf2d101ef6dd3b670d12b"
+      },
+      "M6UI_TownHUD_BtnQuickChangeChar_text": {
+        "rendered": "086d14a5deeda965b7dff2d73e3d32d5131a2dbe0962dfe17231ad095a0a2b3f",
+        "source": "f71ad42b6720453dfe0bb2ef8bc09757f7a7ab59b041c79506b9fedaa5c075f3"
+      },
+      "M6UI_TownHUD_BtnQuickChangeChar_textDis": {
+        "rendered": "626b6163dc519c91781aff941957f694a8f223316417d2812c43c0e408e6848c",
+        "source": "cfd9af70dbfd0f85c12d4c0fe00bb9856873cff47ee15b5b5dceb2ca42eb626c"
+      }
+    },
+    "ui_atlas_hud_townhudm7.npk": {
+      "GLBUI_TownHUD_BtnWelcomeToArad": {
+        "rendered": "2f15b355b204b1128ecb8370ee0a93ccae63f61b3af372be7b5b9cf8f0a183b0",
+        "source": "be0618d5f0ce967ea107e26f4785e55919f32cdb8f5633fbc94fd8819351148a"
+      },
+      "M7UI_TownHUD_BtnAdventureTxt": {
+        "rendered": "bc1a7ff8b002be44a92ad5fb239ba1f68f6068280791e88605c92ab15e4d7d5a",
+        "source": "e666467e484d8f124f50ef5429f1516b61471e8089c298b1391e8054cf589011"
+      },
+      "M8UI_TownHUD_BtnGroupCharacterTxt": {
+        "rendered": "c3db594f8772a84554bc36ce7bdc65964704aed5e1af3f0fd3c923cb840b1a59",
+        "source": "7f203645eb9051596358a667ce8a1b859ad18dbbb2caf071bec6bde1fa618e9e"
+      }
     }
   }
 }

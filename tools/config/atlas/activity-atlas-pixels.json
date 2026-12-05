@@ -153,5 +153,20 @@
   },
   "ui_atlas_contents_temporaryevent.npk": {
     "KMDFUI_NewChangejobBuff_MainTagActive": "b521dcfc8649b2876297f9497045ad44ca098bde233459716296dcc0049143aa"
+  },
+  "ui_atlas_common.npk": {
+    "M5UI_Common_CompleteStamp": "201a383df85d516fff94ea7f76b05c52dc10e584f47b17f1d5c9e2eebc3196cc",
+    "UI_CompleteStamp": "4ae5c6466ed52d92a3805e5a57e3170d85dc1ecf728bae0e362b21cdf233fe03"
+  },
+  "ui_atlas_hud_townhudm5.npk": {
+    "M6UI_TownHUD_BtnChangeChar_text": "2b7c8ea4b5597605d638942eb83dc84d9e10822e19e2a519c7a4e3515da1048c",
+    "M6UI_TownHUD_BtnChangeChar_textDis": "051c2c9d6bf41383f72b403891f6f0b7751bbd4291f1d15628e70c1a7c3b4526",
+    "M6UI_TownHUD_BtnQuickChangeChar_text": "e4ee033d9c4dbb8e7cebf3f875c343619b28a3215c8b14bab1d579e0c5e19122",
+    "M6UI_TownHUD_BtnQuickChangeChar_textDis": "c58fb52beb60714d117b59c7357e7215939a18e6eae4ebd982aa83ff514615d1"
+  },
+  "ui_atlas_hud_townhudm7.npk": {
+    "GLBUI_TownHUD_BtnWelcomeToArad": "2ce33c4b839c02ad33105244f47d29d963a2921113d532f63bd295b92d9398de",
+    "M7UI_TownHUD_BtnAdventureTxt": "2662108426aae6444e19c3de88e3622cd306033479ab5e10910bd605d22a559f",
+    "M8UI_TownHUD_BtnGroupCharacterTxt": "efd15c4d60345c804831c5797631eea18ba9af17f5035ffe5ba8e338928e9a57"
   }
 }

@@ -1,6 +1,21 @@
 """Shared geometry helpers for atlas text replacement."""
 
+from collections import Counter
+
 from PIL import Image
+
+
+def sprite_objects(environment):
+    """Keep unrelated same-name sprites visible to the neighboring-sprite checks."""
+    objects = [(obj.peek_name(), obj) for obj in environment.objects if obj.type.name == "Sprite"]
+    counts = Counter(name for name, _ in objects)
+    indexed = {}
+    for name, obj in objects:
+        key = name if counts[name] == 1 else f"{name}@{obj.path_id}"
+        if key in indexed:
+            raise ValueError(f"Ambiguous sprite: {key}")
+        indexed[key] = obj
+    return indexed
 
 
 def glyph_bbox(image, tolerance=120):

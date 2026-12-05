@@ -1721,5 +1721,262 @@
         }
       ]
     ]
+  ],
+  "ui_atlas_hud_townhudm5.npk": [
+    "M6UI_TownHUD_",
+    [
+      [
+        "BtnChangeChar_text",
+        "切换",
+        "retouch",
+        [
+          395,
+          237,
+          779,
+          737
+        ],
+        "#000000",
+        "#dec794",
+        {
+          "source_colors": [
+            "#dec794",
+            "#a58a4a",
+            "#806a42"
+          ],
+          "tolerance": 92,
+          "grow": 1,
+          "stroke": 0
+        }
+      ],
+      [
+        "BtnChangeChar_textDis",
+        "切换",
+        "retouch",
+        [
+          395,
+          237,
+          779,
+          737
+        ],
+        "#000000",
+        "#c0bfc0",
+        {
+          "source_colors": [
+            "#adabad",
+            "#848684",
+            "#6d6d6d"
+          ],
+          "tolerance": 86,
+          "grow": 1,
+          "stroke": 0
+        }
+      ],
+      [
+        "BtnQuickChangeChar_text",
+        "切换角色",
+        "retouch",
+        [
+          260,
+          237,
+          878,
+          737
+        ],
+        "#000000",
+        "#dec794",
+        {
+          "source_colors": [
+            "#dec794",
+            "#a58a4a",
+            "#806a42"
+          ],
+          "tolerance": 92,
+          "grow": 1,
+          "stroke": 0
+        }
+      ],
+      [
+        "BtnQuickChangeChar_textDis",
+        "切换角色",
+        "retouch",
+        [
+          260,
+          237,
+          878,
+          737
+        ],
+        "#000000",
+        "#c0bfc0",
+        {
+          "source_colors": [
+            "#adabad",
+            "#848684",
+            "#6d6d6d"
+          ],
+          "tolerance": 86,
+          "grow": 1,
+          "stroke": 0
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_hud_townhudm7.npk": [
+    "",
+    [
+      [
+        "M8UI_TownHUD_BtnGroupCharacterTxt",
+        "角色",
+        "clear",
+        null,
+        "#000000",
+        "#fff8db",
+        {
+          "stroke": 1
+        }
+      ],
+      [
+        "M7UI_TownHUD_BtnAdventureTxt",
+        "冒险",
+        "clear",
+        null,
+        "#000000",
+        "#fff8db",
+        {
+          "stroke": 1
+        }
+      ],
+      [
+        "GLBUI_TownHUD_BtnWelcomeToArad",
+        " ",
+        "retouch",
+        [
+          134,
+          194,
+          897,
+          806
+        ],
+        "#000000",
+        "#ffe450",
+        {
+          "source_colors": [
+            "#ffdf39",
+            "#f7aa18",
+            "#a86513",
+            "#806018",
+            "#cf8624"
+          ],
+          "tolerance": 120,
+          "grow": 2,
+          "stroke": 0
+        }
+      ],
+      [
+        "GLBUI_TownHUD_BtnWelcomeToArad",
+        "欢迎来到阿拉德",
+        "lettering",
+        [
+          134,
+          194,
+          897,
+          806
+        ],
+        "#000000",
+        "#ffe450",
+        {
+          "keep": [
+            [
+              0,
+              0,
+              97,
+              93
+            ]
+          ],
+          "sections": [
+            {
+              "text": "欢迎来到",
+              "box": [
+                15,
+                21,
+                85,
+                47
+              ],
+              "colors": [
+                "#eeb14a",
+                "#35170a",
+                "#724011",
+                "#ffe957",
+                "#ffc521"
+              ]
+            },
+            {
+              "text": "阿拉德",
+              "box": [
+                13,
+                46,
+                85,
+                75
+              ],
+              "colors": [
+                "#eeb14a",
+                "#35170a",
+                "#724011",
+                "#ffe957",
+                "#ffc521"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_common.npk": [
+    "",
+    [
+      [
+        "UI_CompleteStamp",
+        "完成!",
+        "retouch",
+        [
+          110,
+          306,
+          598,
+          710
+        ],
+        "#000000",
+        "#10262b",
+        {
+          "source_colors": [
+            "#061219",
+            "#1d3f47",
+            "#28535c"
+          ],
+          "tolerance": 90,
+          "grow": 1,
+          "stroke": 0
+        }
+      ],
+      [
+        "M5UI_Common_CompleteStamp",
+        "完成!",
+        "retouch",
+        [
+          110,
+          306,
+          598,
+          710
+        ],
+        "#000000",
+        "#10262b",
+        {
+          "source_colors": [
+            "#061219",
+            "#1d3f47",
+            "#28535c"
+          ],
+          "tolerance": 90,
+          "grow": 1,
+          "stroke": 0
+        }
+      ]
+    ]
   ]
 }

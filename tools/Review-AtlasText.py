@@ -8,18 +8,12 @@ from zipfile import ZipFile
 from PIL import Image, ImageChops, ImageDraw
 import UnityPy
 
-from atlas_geometry import edit_area
+from atlas_geometry import edit_area, sprite_objects
 
 
 def load_sprites(bundle):
-    sprites = {}
-    for obj in UnityPy.load(str(bundle) if isinstance(bundle, Path) else bundle).objects:
-        if obj.type.name == "Sprite":
-            sprite = obj.read()
-            if sprite.m_Name in sprites:
-                raise ValueError(f"Duplicate sprite: {sprite.m_Name}")
-            sprites[sprite.m_Name] = sprite.image.convert("RGBA")
-    return sprites
+    env = UnityPy.load(str(bundle) if isinstance(bundle, Path) else bundle)
+    return {key: obj.read().image.convert("RGBA") for key, obj in sprite_objects(env).items()}
 
 
 def visual_hash(image):

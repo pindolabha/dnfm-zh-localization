@@ -9,7 +9,7 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import edit_area
+from atlas_geometry import edit_area, sprite_objects
 from atlas_lettering import lettering, retouch
 
 
@@ -125,16 +125,11 @@ def draw_label(image, rule, font_file):
 def read_atlas(data):
     env = UnityPy.load(data)
     bundle, = env.files.values()
-    sprites = {}
+    sprites = {key: obj.read() for key, obj in sprite_objects(env).items()}
     atlas_entries = {}
     for obj in env.objects:
         if obj.type.name == "SpriteAtlas":
             atlas_entries.update(obj.read().m_RenderDataMap)
-        if obj.type.name == "Sprite":
-            sprite = obj.read()
-            if sprite.m_Name in sprites:
-                raise ValueError(f"Ambiguous sprite: {sprite.m_Name}")
-            sprites[sprite.m_Name] = sprite
     return bundle, sprites, atlas_entries
 
 
