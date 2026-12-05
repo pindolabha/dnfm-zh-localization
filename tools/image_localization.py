@@ -1,0 +1,275 @@
+"""Conservative offline previews for Korean text baked into UI images."""
+from collections import Counter, defaultdict
+import hashlib
+import re
+import unicodedata
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+
+ARTWORK = re.compile(r"banner|(?:^|_)bg(?:\d|_|$)|background|title|logo|emblem|badge|glow", re.I)
+HAN = re.compile(r"[㐀-鿿]")
+
+
+def normalize(text):
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def translations(entries):
+    if not isinstance(entries, dict):
+        raise ValueError("Expected an object mapping Korean labels to verified Chinese labels")
+    result = {}
+    for source, target in entries.items():
+        if not isinstance(target, str) or not HAN.search(target) or not target.strip() == target or any(c in target for c in "\r\n\0"):
+            raise ValueError(f"Expected a single-line Chinese translation for {source!r}")
+        key = normalize(source)
+        if key in result and result[key] != target:
+            raise ValueError(f"Conflicting translations for {source!r}")
+        result[key] = target
+    return result
+
+
+def same_region(left, right):
+    x0, y0 = max(left[0], right[0]), max(left[1], right[1])
+    x1, y1 = min(left[2], right[2]), min(left[3], right[3])
+    intersection = max(0, x1 - x0) * max(0, y1 - y0)
+    area = sum((b[2] - b[0]) * (b[3] - b[1]) for b in (left, right))
+    return intersection > 0 and intersection * 5 >= (area - intersection) * 3
+
+
+def plan(row, image, glossary, *, cover=False):
+    if not cover and ARTWORK.search(row["sprite"]):
+        return {"reason": "artwork-name"}
+    if row.get("ocrErrors"):
+        return {"reason": "ocr-variant-failed"}
+    if row.get("otherTextDetected"):
+        return {"reason": "additional-text-detected"}
+    hits = row.get("hits", [])
+    if not hits:
+        return {"reason": "no-korean-detected"}
+    width, height = image.size
+    if width > 512 or height > 160:
+        return {"reason": "large-or-complex-image"}
+    text = normalize(hits[0]["text"])
+    if any(normalize(hit["text"]) != text or not same_region(hits[0]["box"], hit["box"]) for hit in hits):
+        return {"reason": "conflicting-or-multiple-lines"}
+    variants = {variant for hit in hits for variant in hit.get("variants", [])}
+    if len(variants) < 2:
+        return {"reason": "ocr-not-confirmed", "source": text}
+    if text not in glossary:
+        return {"reason": "no-verified-translation", "source": text}
+    boxes = [hit["box"] for hit in hits]
+    left, top = min(box[0] for box in boxes), min(box[1] for box in boxes)
+    right, bottom = max(box[2] for box in boxes), max(box[3] for box in boxes)
+    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+        return {"reason": "invalid-ocr-box"}
+    margin = max(2, (bottom - top) // 5)
+    area = (max(0, left - margin), max(0, top - margin), min(width, right + margin), min(height, bottom + margin))
+    details = {"source": text, "translation": glossary[text], "box": list(area)}
+    if cover:
+        return dict(details, style="cover", textBox=[left, top, right, bottom])
+    alpha = image.getchannel("A")
+    if alpha.getextrema()[0] == 255:
+        colors = flat_colors(image, area)
+        if colors is not None:
+            background, foreground = colors
+            return dict(details, style="flat", background=background, foreground=foreground)
+    else:
+        visible = alpha.getbbox()
+        if visible and all(area[i] <= visible[i] if i < 2 else area[i] >= visible[i] for i in range(4)):
+            ink = Counter(pixel[:3] for pixel in image.crop(area).get_flattened_data() if pixel[3] >= 224)
+            if ink and ink.most_common(1)[0][1] >= sum(ink.values()) * .6:
+                return dict(details, style="transparent", foreground=ink.most_common(1)[0][0])
+    return dict(details, reason="background-or-extra-artwork")
+
+
+def flat_colors(image, area):
+    left, top, right, bottom = area
+    width, height = image.size
+    if not (left >= 2 and top >= 2 and right <= width - 2 and bottom <= height - 2):
+        return None  # Never cover a border or an image edge.
+    region = image.crop((left - 2, top - 2, right + 2, bottom + 2)).convert("RGB")
+    w, h = region.size
+    pixels = region.load()
+    ring = [pixels[x, y] for y in range(h) for x in range(w)
+            if x < 2 or x >= w - 2 or y < 2 or y >= h - 2]
+    background = Counter(ring).most_common(1)[0][0]
+    if any(max(abs(a - b) for a, b in zip(pixel, background)) > 5 for pixel in ring):
+        return None
+    inside = list(image.crop(area).convert("RGB").get_flattened_data())
+    ink = Counter(pixel for pixel in inside if max(abs(a - b) for a, b in zip(pixel, background)) >= 60)
+    if not ink:
+        return None
+    foreground, count = ink.most_common(1)[0]
+    if count < sum(ink.values()) * .5 or sum(ink.values()) > len(inside) * .6:
+        return None
+    # Reject colorful graphics in the rectangle: antialiased strokes can mix two colors, not introduce a third.
+    delta = tuple(a - b for a, b in zip(foreground, background))
+    step = max(range(3), key=lambda index: abs(delta[index]))
+    for pixel in set(inside):
+        fraction = (pixel[step] - background[step]) / delta[step]
+        if not -.1 <= fraction <= 1.1 or any(abs(pixel[i] - (background[i] + fraction * delta[i])) > 18 for i in range(3)):
+            return None
+    return background, foreground
+
+
+def dominant_color(pixels):
+    groups = Counter(tuple(channel // 16 for channel in pixel) for pixel in pixels)
+    if not groups:
+        return None
+    bucket = groups.most_common(1)[0][0]
+    return Counter(pixel for pixel in pixels if tuple(channel // 16 for channel in pixel) == bucket).most_common(1)[0][0]
+
+
+def cover_ink(before, box):
+    left, top, right, bottom = box
+    px = before.load()
+    surround = [px[x, y] for y in range(before.height) for x in range(before.width)
+                if x < left or x >= right or y < top or y >= bottom]
+    if not surround:
+        return None
+    transparent = sum(pixel[3] < 32 for pixel in surround) * 2 > len(surround)
+    def distance(a, b):
+        return max(abs(x - y) for x, y in zip(a[:3], b[:3]))
+
+    background = (0, 0, 0, 0) if transparent else dominant_color([p for p in surround if p[3] >= 224])
+    if background is None:
+        return None
+    inner = [px[x, y] for y in range(top, bottom) for x in range(left, right)]
+    foreground = dominant_color([p for p in inner if p[3] >= 224 and (transparent or distance(p, background) >= 45)])
+    if foreground is None:
+        return None
+    delta = tuple(a - b for a, b in zip(foreground[:3], background[:3]))
+    axis = max(range(3), key=lambda i: abs(delta[i]))
+    mask = Image.new("L", before.size)
+    masked = mask.load()
+    for y in range(top, bottom):
+        for x in range(left, right):
+            pixel = px[x, y]
+            if transparent:
+                is_ink = pixel[3] > 0 and distance(pixel, foreground) <= 35
+            else:
+                amount = (pixel[axis] - background[axis]) / delta[axis]
+                is_ink = pixel[3] >= 192 and .14 <= amount <= 1.12 and all(
+                    abs(pixel[i] - (background[i] + amount * delta[i])) <= 24 for i in range(3))
+            if is_ink:
+                masked[x, y] = 255
+    ink_box = mask.getbbox()
+    if ink_box is None:
+        return None
+    cleaned = before.copy()
+    cleaned.paste(background, (0, 0, before.width, before.height), mask)
+    return cleaned, (*foreground[:3], 255), ink_box
+
+
+def render_cover(image, proposal, font_path):
+    before = image.crop(proposal["box"])
+    ox, oy = proposal["box"][:2]
+    x0, y0, x1, y1 = proposal["textBox"]
+    separated = cover_ink(before, (x0 - ox, y0 - oy, x1 - ox, y1 - oy))
+    if separated is None:
+        return None
+    after, color, (_, ink_top, _, ink_bottom) = separated
+    height = ink_bottom - ink_top
+    text = proposal["translation"]
+    draw = ImageDraw.Draw(after)
+    # Match the original's visible glyph height; do not shrink to make a long translation fit.
+    fits = []
+    for size in range(4, max(5, height * 2 + 1)):
+        font = ImageFont.truetype(str(font_path), size)
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        width, glyph_height = right - left, bottom - top
+        if 0 < width <= x1 - x0 and glyph_height > 0:
+            fits.append((abs(glyph_height - height), -size, font, (left, top, width, glyph_height)))
+    if not fits:
+        return None
+    error, _, font, (left, top, width, glyph_height) = min(fits, key=lambda item: item[:2])
+    x = (x0 - ox + x1 - ox - width) // 2
+    y = (ink_top + ink_bottom - glyph_height) // 2
+    if error > 1 or width > x1 - x0 or x < 0 or y < 0 or x + width > after.width or y + glyph_height > after.height:
+        return None
+    draw.text((x - left, y - top), text, font=font, fill=color)
+    output = image.copy()
+    output.paste(after, (ox, oy))
+    return output
+
+
+def render(image, proposal, font_path):
+    if proposal["style"] == "cover":
+        return render_cover(image, proposal, font_path)
+    before = image.crop(proposal["box"])
+    after = before.copy()
+    color = (*proposal["foreground"], 255)
+    fill = (*proposal["background"], 255) if proposal["style"] == "flat" else (0, 0, 0, 0)
+    after.paste(fill, (0, 0, after.width, after.height))
+    draw = ImageDraw.Draw(after)
+    text = proposal["translation"]
+    for size in range(after.height - 2, 9, -1):
+        font = ImageFont.truetype(str(font_path), size)
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        w, h = right - left, bottom - top
+        if 0 < w <= after.width - 4 and 0 < h <= after.height - 4:
+            draw.text(((after.width - w) // 2 - left, (after.height - h) // 2 - top), text, font=font, fill=color)
+            if ImageChops.difference(before, after).getbbox(alpha_only=False) is None:
+                return None
+            output = image.copy()
+            output.paste(after, proposal["box"][:2])
+            return output
+    return None
+
+
+def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, cover=False):
+    selected = defaultdict(list)
+    for row in rows:
+        if row["status"] == "korean" or (row["status"] == "no-korean-detected" and row["reviewPriority"]):
+            selected[row["atlas"]].append(row)
+    preview = output / "image-previews"
+    preview.mkdir()
+    results = []
+    for atlas, group in selected.items():
+        objects = defaultdict(list)
+        try:
+            env = load_bundle(str(bundles / atlas))
+            for obj in env.objects:
+                kind = obj.type.name
+                if kind in {"Sprite", "Texture2D"}:
+                    objects[kind, obj.peek_name() or str(obj.path_id)].append(obj)
+        except Exception as error:
+            for row in group:
+                results.append({**row, "decision": "error", "reason": "resource-read-error", "detail": str(error)})
+            continue
+        for row in group:
+            try:
+                matches = objects[row["kind"], row["sprite"]]
+                if len(matches) != 1:
+                    results.append({**row, "decision": "review", "reason": "image-not-unique"})
+                    continue
+                original = matches[0].read().image.convert("RGBA")
+                if list(original.size) != row["size"] or hashlib.sha256(original.tobytes()).hexdigest() != row["sha256"]:
+                    results.append({**row, "decision": "review", "reason": "source-changed"})
+                    continue
+                proposal = plan(row, original, glossary, cover=cover)
+                result = {**row, **proposal, "decision": "review"}
+                number = f"{len(results):05d}"
+                source = preview / f"{number}-original.png"
+                original.save(source)
+                result["originalImage"] = source.relative_to(output).as_posix()
+                if "style" in proposal:
+                    rebuilt = render(original, proposal, font_path)
+                    if rebuilt is not None:
+                        path = preview / f"{number}-zh.png"
+                        rebuilt.save(path)
+                        comparison = Image.new("RGBA", (original.width * 2 + 8, original.height), (39, 42, 47, 255))
+                        comparison.alpha_composite(original)
+                        comparison.alpha_composite(rebuilt, (original.width + 8, 0))
+                        pair = preview / f"{number}-comparison.png"
+                        comparison.save(pair)
+                        result.update(decision="preview", chineseImage=path.relative_to(output).as_posix(),
+                                      comparisonImage=pair.relative_to(output).as_posix())
+                    else:
+                        result["reason"] = "translation-does-not-fit-or-no-change"
+                results.append(result)
+            except Exception as error:
+                results.append({**row, "decision": "error", "reason": "preview-error", "detail": str(error)})
+    return {"format": "dnfm-offline-image-localization-v1", "ocrCounts": dict(Counter(row["status"] for row in rows)),
+            "decisions": dict(Counter(row["decision"] for row in results)), "images": results}

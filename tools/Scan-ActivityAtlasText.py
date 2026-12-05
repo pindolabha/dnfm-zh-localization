@@ -8,8 +8,10 @@ import shutil
 import subprocess
 import tempfile
 
-from PIL import Image
+from PIL import Image, ImageOps
 import UnityPy
+
+from image_localization import export_previews, translations
 
 
 FORMAT = "dnfm-activity-sprite-baseline-v1"
@@ -43,7 +45,7 @@ def sources(args):
     return sorted(names)
 
 
-def image_variants(image):
+def image_variants(image, extended=False):
     width, height = image.size
     # Keep small UI glyphs large enough for OCR without resizing full-size backgrounds unnecessarily.
     scale = min(3, max(1, 80 / height), 2048 / max(width, height))
@@ -56,9 +58,11 @@ def image_variants(image):
         else:
             base = Image.new("RGBA", rgba.size, "#252525" if variant == "dark" else "#eeeeee")
             yield variant, Image.alpha_composite(base, rgba).convert("RGB")
+    if extended and backgrounds == ("source",):
+        yield "contrast", ImageOps.autocontrast(rgba.convert("L")).convert("RGB")
 
 
-def sprites(root, names, prior, current, scan_directory, snapshot):
+def sprites(root, names, prior, current, scan_directory, snapshot, extended=False):
     rows, jobs = [], []
     for name in names:
         print(f"Reading {name}", flush=True)
@@ -90,7 +94,7 @@ def sprites(root, names, prior, current, scan_directory, snapshot):
                         continue
                     row["status"] = "pending"
                     row["change"] = "changed" if sprite_name in old else "new"
-                    for variant, prepared in image_variants(image):
+                    for variant, prepared in image_variants(image, extended):
                         job_id = f"{len(jobs):06d}"
                         path = scan_directory / (job_id + ".png")
                         prepared.save(path)
@@ -130,12 +134,18 @@ def recognize(jobs, directory, output):
         scan_width, scan_height = job["size"]
         for line in result["lines"]:
             if not HANGUL.search(line["text"]):
+                if line["text"].strip():
+                    row["otherTextDetected"] = True
                 continue
             box = [round(value * size / scan_size) for value, size, scan_size in
                    zip(line["box"], (width, height, width, height), (scan_width, scan_height) * 2)]
-            hit = {"text": line["text"], "box": box}
-            if hit not in row.setdefault("hits", []):
-                row["hits"].append(hit)
+            hits = row.setdefault("hits", [])
+            hit = next((h for h in hits if h["text"] == line["text"] and h["box"] == box), None)
+            if hit is None:
+                hit = {"text": line["text"], "box": box, "variants": []}
+                hits.append(hit)
+            if job["variant"] not in hit["variants"]:
+                hit["variants"].append(job["variant"])
         if "hits" in row and "preview" not in row:
             save_preview(job, output)
     for job in jobs:
@@ -164,13 +174,18 @@ def run(args):
             raise ValueError("Unsupported Sprite baseline")
         prior = baseline["files"]
     names = sources(args)
+    glossary = translations(read_json(args.propose)) if args.propose else None
+    if args.cover and not args.propose:
+        raise ValueError("--cover requires --propose with a translation glossary")
+    if args.propose and (args.snapshot or not args.font.is_file()):
+        raise ValueError("Image proposals require an OCR scan and an available font")
     output.mkdir()
     current = dict(prior)
     with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary:
         directory = Path(temporary)
-        bundles = args.bundles_directory or game / "DNFM_Data/StreamingAssets/bundles"
+        bundles = (args.bundles_directory or game / "DNFM_Data/StreamingAssets/bundles").resolve(strict=True)
         rows, jobs = sprites(bundles, names, prior, current,
-                             directory, args.snapshot)
+                             directory, args.snapshot, extended=bool(args.propose))
         if not args.snapshot:
             recognize(jobs, directory, output)
     for row in rows:
@@ -194,6 +209,10 @@ def run(args):
     write_json(output / "sprite-baseline.json", {"format": FORMAT, "files": current})
     write_json(output / "activity-ocr.json", {"atlases": names, "counts": counts, "sprites": rows})
     print(json.dumps(counts, ensure_ascii=False))
+    if glossary is not None:
+        report = export_previews(rows, bundles, output, glossary, args.font, UnityPy.load, cover=args.cover)
+        write_json(output / "image-localization.json", report)
+        print(json.dumps(report["decisions"], ensure_ascii=False))
 
 
 if __name__ == "__main__":
@@ -205,4 +224,7 @@ if __name__ == "__main__":
     parser.add_argument("--atlas", action="append", default=[], help="Add a named atlas to the scan")
     parser.add_argument("--baseline", type=Path, help="Previously saved sprite-baseline.json")
     parser.add_argument("--snapshot", action="store_true", help="Record hashes for every atlas selected by the inventory")
+    parser.add_argument("--propose", type=Path, help="Generate offline Chinese previews using this exact-match glossary")
+    parser.add_argument("--cover", action="store_true", help="Erase detected ink and match the original glyph height in previews")
+    parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"), help="Font for Chinese previews")
     run(parser.parse_args())
