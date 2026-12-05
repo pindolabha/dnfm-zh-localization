@@ -12,9 +12,8 @@
     <EmbeddedResource Include="../tools/config/windows-localization-files.json" LogicalName="InstallCatalog" />
     <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />
     <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="Exists('$(TranslationMemoryFile)')" />
-    <EmbeddedResource Include="$(EquipmentAssetsFile)" LogicalName="BundledEquipmentAssets" Condition="'$(EquipmentAssetsFile)' != ''" />
+    <EmbeddedResource Include="$(UiPackFile)" LogicalName="BundledUiPack" Condition="'$(UiPackFile)' != ''" />
     <InternalsVisibleTo Include="DnfmLocalization.Tests" />
-    <InternalsVisibleTo Include="DnfmLocalization.LaunchTest" />
   </ItemGroup>
   <Target Name="TrackBundledTranslationMemory" BeforeTargets="CoreCompile">
     <GetFileHash Files="$(TranslationMemoryFile)" Condition="Exists('$(TranslationMemoryFile)')">

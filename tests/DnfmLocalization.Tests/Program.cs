@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +13,26 @@ if (args is ["--mock-game"])
 
 const string Mask = "test-key";
 var root = Path.Combine(Path.GetTempPath(), "dnfm-desktop-test-" + Guid.NewGuid().ToString("N"));
+GameSession.FindProcesses = name =>
+{
+    var fixtures = new List<Process>();
+    foreach (var process in Process.GetProcessesByName(name))
+    {
+        try
+        {
+            string path = process.MainModule?.FileName;
+            if (path != null && Path.GetRelativePath(root, path) is var relative &&
+                !Path.IsPathRooted(relative) && !relative.StartsWith("..", StringComparison.Ordinal))
+            {
+                fixtures.Add(process);
+                continue;
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        process.Dispose();
+    }
+    return fixtures.ToArray();
+};
 try
 {
     var applied = CreateFixture(root, "apply");
@@ -148,41 +169,51 @@ try
     if (Environment.GetEnvironmentVariable("DNFM_TEST_EQUIPMENT_ORIGINAL") is { Length: > 0 } equipmentOriginal)
     {
         var equipment = CreateFixture(root, "equipment");
-        string asset = LocalizationJob.EquipmentPath(equipment.Game);
+        string asset = Path.Combine(equipment.Game, "DNFM_Data", "resources.assets");
         File.Copy(equipmentOriginal, asset);
         string original = Fingerprint(asset);
-        using var payload = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledEquipmentAssets")
-            ?? throw new Exception("Expected bundled equipment resources");
+        using var pack = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledUiPack")
+            ?? throw new Exception("Expected bundled UI resources");
+        using var zip = new ZipArchive(pack);
+        using var payload = zip.GetEntry("resources.assets").Open();
         string patched = Convert.ToHexString(SHA256.HashData(payload));
+        const string atlasName = "ui_atlas_contents_event.npk";
+        string atlas = Path.Combine(equipment.Game, "DNFM_Data", "StreamingAssets", "bundles", atlasName);
+        Directory.CreateDirectory(Path.GetDirectoryName(atlas));
+        File.Copy(Path.Combine(Path.GetDirectoryName(equipmentOriginal), atlasName), atlas);
+        string atlasOriginal = Fingerprint(atlas);
+        using var atlasPayload = zip.GetEntry(atlasName).Open();
+        string atlasPatched = Convert.ToHexString(SHA256.HashData(atlasPayload));
         LocalizationJob.PreparedBuild equipmentBuild = null;
         LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
             () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
             onBuildVerified: build => equipmentBuild = build);
-        Require(Fingerprint(asset) == original, "Equipment preparation modified the live fixture");
+        Require(Fingerprint(asset) == original && Fingerprint(atlas) == atlasOriginal,
+            "UI preparation modified the live fixture");
 
         void ApplyEquipment() => LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
             () => File.OpenRead(equipment.Memory), beforeGame: true, preparedBuild: equipmentBuild, sessionMode: true);
         using (File.Open(equipment.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
             Expect<IOException>(ApplyEquipment);
-        Require(Fingerprint(asset) == original && Fingerprint(equipment.Group) == before &&
+        Require(Fingerprint(asset) == original && Fingerprint(atlas) == atlasOriginal && Fingerprint(equipment.Group) == before &&
             !LocalizationJob.HasSession(equipment.Game, equipment.Reports), "Equipment did not roll back with the script pair");
 
         ApplyEquipment();
-        Require(Fingerprint(asset) == patched && Fingerprint(equipment.Group) != before,
-            "Equipment resources did not apply with the script pair");
+        Require(Fingerprint(asset) == patched && Fingerprint(atlas) == atlasPatched && Fingerprint(equipment.Group) != before,
+            "Equipment and images did not apply with the script pair");
         File.WriteAllBytes(equipment.Index, originalIndex);
         Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
-            Fingerprint(asset) == original && Fingerprint(equipment.Group) == before,
-            "Session did not restore equipment and scripts after the index had already reverted");
+            Fingerprint(asset) == original && Fingerprint(atlas) == atlasOriginal && Fingerprint(equipment.Group) == before,
+            "Session did not restore equipment, images and scripts after the index had already reverted");
 
         File.AppendAllText(asset, "another game version");
         string unknown = Fingerprint(asset);
         ApplyEquipment();
-        Require(Fingerprint(asset) == unknown && Fingerprint(equipment.Group) != before,
-            "An unsupported equipment asset changed or blocked the compatible script patch");
+        Require(Fingerprint(asset) == unknown && Fingerprint(atlas) == atlasPatched && Fingerprint(equipment.Group) != before,
+            "An unsupported equipment asset changed or blocked compatible patches");
         Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
-            Fingerprint(asset) == unknown, "Session restore overwrote an unsupported equipment asset");
-        Console.WriteLine("Passed: equipment asset preparation, transactional install, rollback, restore, and version mismatch.");
+            Fingerprint(asset) == unknown && Fingerprint(atlas) == atlasOriginal, "Session restore overwrote an unsupported equipment asset");
+        Console.WriteLine("Passed: UI preparation, transactional install, rollback, restore, and version mismatch.");
     }
 
     var unsupported = CreateFixture(root, "unsupported");
@@ -202,9 +233,30 @@ try
             Directory.CreateDirectory(Path.GetDirectoryName(target));
             File.Copy(Path.Combine(args[0], relative), target);
         }
-        var bundled = LocalizationJob.Run(copy, Path.Combine(root, "bundled-reports"), Console.WriteLine);
+        string reports = Path.Combine(root, "bundled-reports");
+        var knownUi = new List<(string Target, string Original, string Patched)>();
+        if (Environment.GetEnvironmentVariable("DNFM_TEST_EQUIPMENT_ORIGINAL") is { Length: > 0 } resourceOriginal)
+        {
+            using var manifest = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
+            using var catalog = JsonDocument.Parse(manifest);
+            foreach (var entry in catalog.RootElement.EnumerateArray())
+            {
+                string name = entry.GetProperty("Name").GetString();
+                if (name != "resources.assets" && !name.EndsWith(".npk", StringComparison.Ordinal)) continue;
+                string target = Path.Combine(copy, entry.GetProperty("Directory").GetString(), name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(Path.Combine(Path.GetDirectoryName(resourceOriginal), name), target);
+                knownUi.Add((target, entry.GetProperty("Original").GetString().ToUpperInvariant(),
+                    entry.GetProperty("Patched").GetString().ToUpperInvariant()));
+            }
+        }
+        var bundled = LocalizationJob.Run(copy, reports, Console.WriteLine, sessionMode: true);
         Require(bundled.Summary.ChangedRows > 0 && File.Exists(bundled.Report), "Bundled localization did not apply");
+        Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Patched), "Bundled UI files did not all apply");
+        Require(LocalizationJob.RestoreSession(copy, reports) == LocalizationJob.RestoreResult.Restored &&
+            knownUi.All(entry => Fingerprint(entry.Target) == entry.Original), "Bundled UI files did not all restore");
         Console.WriteLine($"Bundled application on client copy: {bundled.Summary.ChangedRows:N0} applied; {bundled.Summary.UnmatchedRows + bundled.Summary.ChangedSourceRows:N0} pending.");
+        Console.WriteLine($"Bundled UI verified on client copy: {knownUi.Count} assets applied and restored.");
     }
     if (!GameSession.IsRunning("DNFM"))
     {

@@ -4,7 +4,8 @@ internal static partial class LocalizationJob
 {
     internal enum RestoreResult { None, Restored, AlreadyOriginal, Changed }
     private sealed record SessionRecord(string[] Build, string GroupOriginal, string IndexOriginal,
-        string GroupPatched, string IndexPatched, string EquipmentOriginal = null, string EquipmentPatched = null);
+        string GroupPatched, string IndexPatched, string EquipmentOriginal = null, string EquipmentPatched = null,
+        UiResource[] Ui = null);
 
     internal static bool HasSession(string game, string reports) =>
         File.Exists(Path.Combine(SessionDirectory(game, reports), "active.json"));
@@ -14,25 +15,26 @@ internal static partial class LocalizationJob
 
     private static string BackupDirectory(string session, SessionRecord record) => Path.Combine(session,
         Digest(System.Text.Encoding.UTF8.GetBytes(string.Concat(record.Build) + record.GroupOriginal +
-            record.IndexOriginal + record.EquipmentOriginal)));
+            record.IndexOriginal + record.EquipmentOriginal +
+            string.Concat((record.Ui ?? []).Select(resource => resource.Name + resource.Original)))));
 
     private static void SaveSession(string game, string reports, SessionRecord record, byte[] group,
-        byte[] index, byte[] equipment)
+        byte[] index, List<UiPatch> ui)
     {
         string session = SessionDirectory(game, reports);
         string active = Path.Combine(session, "active.json");
         if (File.Exists(active)) throw new IOException("上一次汉化会话尚未处理。");
-        SaveOriginals(BackupDirectory(session, record), record, group, index, equipment);
+        SaveOriginals(BackupDirectory(session, record), record, group, index, ui);
         WriteAtomic(active, JsonSerializer.SerializeToUtf8Bytes(record, Json));
         DebugDiagnostics.Log("SESSION original backup recorded");
     }
 
-    private static void SaveOriginals(string backup, SessionRecord record, byte[] group, byte[] index, byte[] equipment)
+    private static void SaveOriginals(string backup, SessionRecord record, byte[] group, byte[] index, List<UiPatch> ui)
     {
         Directory.CreateDirectory(backup);
         Save(WindowsLocalizationPack.GroupName, record.GroupOriginal, group);
         Save(WindowsLocalizationPack.IndexName, record.IndexOriginal, index);
-        if (equipment != null) Save(EquipmentName, record.EquipmentOriginal, equipment);
+        foreach (var patch in ui) Save(patch.Resource.Name, patch.Resource.Original, patch.Original);
 
         void Save(string name, string hash, byte[] bytes)
         {
@@ -87,25 +89,36 @@ internal static partial class LocalizationJob
                 (index, record.IndexOriginal, record.IndexPatched)
             };
             if (record.EquipmentOriginal != null && record.EquipmentPatched != null)
-                files.Add((EquipmentPath(game), record.EquipmentOriginal, record.EquipmentPatched));
+                files.Add((UiPath(game, EquipmentName), record.EquipmentOriginal, record.EquipmentPatched));
+            foreach (var resource in record.Ui ?? [])
+                files.Add((UiPath(game, resource.Name), resource.Original, resource.Patched));
 
             string backup = BackupDirectory(session, record);
             var restore = new List<Payload>();
             var originals = new List<(string Path, string Hash)>();
-            foreach (var (path, original, patched) in files)
+            bool changed = false;
+            bool scriptsChanged = false;
+            for (int i = 0; i < files.Count; i++)
             {
-                RequireRegular(path, 0);
-                string hash = FileDigest(path);
+                var (path, original, patched) = files[i];
+                RequireRegular(Path.GetDirectoryName(path), FileAttributes.Directory);
+                string hash = File.Exists(path) ? Digest(ReadRegularFile(path)) : null;
                 if (hash == original)
                 {
                     originals.Add((path, original));
                     continue;
                 }
-                if (hash != patched) return Finish(RestoreResult.Changed);
+                if (hash != patched)
+                {
+                    changed = true;
+                    scriptsChanged |= i < 2;
+                    continue;
+                }
                 byte[] bytes = ReadRegularFile(Path.Combine(backup, Path.GetFileName(path)));
                 restore.Add(new(path, patched, bytes, original));
             }
-            if (restore.Count == 0) return Finish(RestoreResult.AlreadyOriginal);
+            if (scriptsChanged) restore.RemoveAll(file => file.Path == group || file.Path == index);
+            if (restore.Count == 0) return Finish(changed ? RestoreResult.Changed : RestoreResult.AlreadyOriginal);
             ApplyPair(restore.ToArray(), () =>
             {
                 if (!build.Select(FileDigest).SequenceEqual(record.Build)) throw new IOException("游戏版本在还原期间发生变化。");
@@ -113,7 +126,7 @@ internal static partial class LocalizationJob
                     throw new IOException("原版资源在还原期间发生变化。");
                 EnsureIdle();
             }, EnsureIdle);
-            return Finish(RestoreResult.Restored);
+            return Finish(changed ? RestoreResult.Changed : RestoreResult.Restored);
         }
         finally { mutex.ReleaseMutex(); }
 

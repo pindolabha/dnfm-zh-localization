@@ -32,6 +32,45 @@ pwsh -File ./tools/Test-EquipmentPatch.ps1 -Action Status
 
 遇到方框，先验证译文能从文件读出，再看文字控件的字体有没有对应字形。城镇标签曾在只加备用字体名称后仍显示方框。替换内嵌的 `Pretendard-Medium` 字体本体后，游戏内才验证为中文。
 
+### 每次更新先扫描
+
+以目标版本的 Windows 原版资源为扫描基线。安卓包提供已知译文和资源线索，Windows 版本的资源清单和构建成品决定本次有哪些候选。
+
+| 资源 | 更新时检查 | 确认后修改哪里 |
+| --- | --- | --- |
+| 脚本文字表 | 构建文字包，读 ZIP 里的 `pending-translations.json`。按资源和文本键优先处理界面、装备、技能与任务。看 `localization.json` 的回退统计，并读回关键条目。 | `local/translation-memory.json`，按资源 ID、文本键和韩文原文复用。 |
+| `dnf.str` | 用 [Scan-DnfStrResidual.cjs](../tools/Scan-DnfStrResidual.cjs) 对比原版与成品 `resources.assets`。报告给出仍含韩文的 ID、原文、成品文字，以及成品缺少的 ID。 | `tools/config/text/dnf-str-labels.json`，按数字 ID 补译。保留 `{0}` 等占位符，遵守当前等长写入的字节限制。 |
+| 界面场景 | 用 `tools/Check-Updated-Ui.cmd` 比对版本资源清单；用 [Scan-ResidualKorean.py](../tools/Scan-ResidualKorean.py) 扫含韩文的场景。对候选确认文件、字段和出现次数。 | 对应的场景规则，由 [Build-PrefabLabels.cjs](../tools/Build-PrefabLabels.cjs) 读取。 |
+| 图集 | 对新增、变更或指定的图集执行 `Update-LocalizationPack.ps1 -ReviewOnly -Discover`，看 OCR 候选和素材预览。 | `tools/activity-atlas-labels.json`。根据实际显示位置复核像素、边界和缩放。 |
+
+扫描报告是待核对清单。同一个韩文短语可能出现在正式控件、测试文本以及多个界面中。相同文案可复用译文，定位仍需记录实际资源和键。服务端当场下发的内容、扫描尚未覆盖的格式、控件实际选用的资源和字体，需要游戏截图或实机复核。
+
+### 有截图时怎么定位
+
+1. 记录版本、页面和显示原文。数值随角色或装备变化时，搜固定短语，例如搜 `물리 방어력`，也要检查 `물리 방어력 +{0}` 这样的模板。
+2. 用 [Find-TextTableEntry.ps1](../tools/Find-TextTableEntry.ps1) 查同版原始脚本表；传入 `-OriginalRoot` 指向该版本的原版备份。短属性名、套装标题这类通用模板同时查 `dnf.str`。按钮或段落再查场景；跟着图片缩放、带固定描边的字再查图集。
+3. 依次比对**同版原版、构建成品、游戏实际安装文件**。成品里还留着韩文，就按资源规则修复并读回。成品已有中文且安装文件仍是原版，就先查安装器状态、客户端版本和启动后的资源还原。两边都已写入中文仍显示韩文时，继续排查重复键、实际加载的资源和字体。
+4. 在相应页面复测。记录原文、资源名、键或 ID、修复规则和验收结果。优先记录首次发现的资源位置，后续同类词条直接由扫描报告追踪。
+
+### 示例：装备面板和套装效果
+
+这次先在脚本译文库搜 `물리 방어력`、`공격속도`、`캐스팅속도`、`적중` 和 `세트효과`。脚本文字表已有这些译文，接着用原版备份和成品的 `resources.assets` 对照，找到独立的 `dnf.str` 数字 ID。
+
+| 画面韩文 | `dnf.str` ID | 结论 |
+| --- | --- | --- |
+| `물리 방어력`、`적중` | `112`、`542`、`643`、`1128`、`653`、`2742` | 成品有漏译，已加入规则并读回确认。 |
+| `공격속도`、`캐스팅속도`、`[{0}] 세트효과` | `546`、`547`、`649`、`650`、`1145`、`1147`、`6652` | 成品有译文，当时游戏目录中的整个 `resources.assets` 仍是原版。 |
+
+重建后的 `resources.assets` 可在构建日志列出的 `output/pipeline-…/base/` 里找到。在 PowerShell 7 用下面的命令生成可搜索的报告。将两个路径换成要检查的同版原始文件和成品文件。
+
+~~~powershell
+$original = 'backups/538BD216806B-BC623D3BB847/resources.assets'
+$candidate = 'output/pipeline-9a4b97f20aae/base/resources.assets'
+node ./tools/Scan-DnfStrResidual.cjs $original $candidate > ./output/dnf-str-residual.json
+$report = Get-Content -Raw ./output/dnf-str-residual.json | ConvertFrom-Json
+$report.remaining | Where-Object { $_.text -match '방어력|공격속도|캐스팅속도|적중|세트효과' }
+~~~
+
 ## 3. 手工推导单条文字怎么写回
 
 以 `kUI_InventoryWindow_05` 对应的 `장비 → 装备` 为例。先用已知构建跑一遍原版检查，再生成单条样包。
@@ -180,4 +219,4 @@ pwsh -File ./tools/Test-EquipmentPatch.ps1 -GameRoot $game -Action Status
 4. 检查索引和文件哈希。游戏内先看选角页、城镇字体，再抽查装备、战令和宠物预览。验收结果记入对应版本。
 5. 确认新版后保留新基线。
 
-图片里的韩文需要对应素材的中文图。时风安卓样本和 Windows 的一些素材名对应，但纹理编码可能不同。比较具体内容和尺寸、图集布局后，才进行单项测试。剩余问题及当前入口见[接手说明](handoff.md)和[维护 Skill](../skills/dnfm-localization/SKILL.md)。
+图片里的韩文需要对应素材的中文图。时风安卓样本和 Windows 的一些素材名对应，但纹理编码可能不同。比较具体内容和尺寸、图集布局后，才进行单项测试。当前维护入口见[桌面发布流程](desktop-release.md)和[维护 Skill](../skills/dnfm-localization/SKILL.md)。

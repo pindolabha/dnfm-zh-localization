@@ -10,7 +10,7 @@ internal static class Program
         using var instance = new Mutex(true, @"Local\DNFM-Localization-Desktop", out bool firstInstance);
         if (!firstInstance)
         {
-            MessageBox.Show("汉化程序已运行。请检查任务栏右下角的托盘图标。", "DNFM 文字汉化");
+            MessageBox.Show("汉化程序已运行。请检查任务栏右下角的托盘图标。", "DNFM 汉化助手");
             return;
         }
         DebugDiagnostics.Start(LocalizationJob.AppData);
@@ -34,7 +34,7 @@ internal sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer guardTimer = new() { Interval = 400 };
     private readonly GuardSchedule guard = new();
     private readonly Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-    private readonly NotifyIcon tray = new() { Text = "DNFM 文字汉化" };
+    private readonly NotifyIcon tray = new() { Text = "DNFM 汉化助手" };
     private readonly ContextMenuStrip trayMenu = new();
     private readonly Button chooseDirectory = MakeButton("选择目录…", false);
     private readonly Label directoryState = MakeLabel("正在查找…", 11, FontStyle.Bold);
@@ -60,7 +60,7 @@ internal sealed class MainForm : Form
     {
         Icon = appIcon ?? SystemIcons.Application;
         tray.Icon = Icon;
-        Text = "DNFM 文字汉化";
+        Text = "DNFM 汉化助手";
 #if DEBUG
         Text += " [Debug]";
 #endif
@@ -373,7 +373,7 @@ internal sealed class MainForm : Form
                 : gameSeen ? "已写回汉化。本局已加载的文字不会立即切换。" : ReadyMessage;
             SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared ? Accent : Warning);
             if (prepared && !Visible)
-                tray.ShowBalloonTip(3000, "DNFM 文字汉化", readyMessage, ToolTipIcon.Info);
+                tray.ShowBalloonTip(3000, "DNFM 汉化助手", readyMessage, ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
@@ -434,7 +434,7 @@ internal sealed class MainForm : Form
             else
             {
                 prepared = true;
-                SetStatus("已恢复原版脚本。下次从官方启动器进游戏时再应用汉化。", Accent);
+                SetStatus("已恢复原版资源。下次从官方启动器进游戏时再应用汉化。", Accent);
             }
         }
         catch (Exception ex)
@@ -499,7 +499,7 @@ internal sealed class MainForm : Form
         mode.Text = prepared ? "已开启汉化" : enabled ? "等待就绪" : "未开启";
         mode.ForeColor = prepared ? Accent : Muted;
         tray.Visible = enabled || hiddenInTray;
-        tray.Text = prepared ? "DNFM 文字汉化 · 已开启" : "DNFM 文字汉化";
+        tray.Text = prepared ? "DNFM 汉化助手 · 已开启" : "DNFM 汉化助手";
         progress.Visible = finding || applying;
     }
 

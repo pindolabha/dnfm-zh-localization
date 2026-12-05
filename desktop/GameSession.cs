@@ -6,16 +6,18 @@ using Microsoft.Win32.SafeHandles;
 
 internal static class GameSession
 {
+    internal static Func<string, Process[]> FindProcesses = Process.GetProcessesByName;
+
     internal static bool IsRunning(string name)
     {
-        var processes = Process.GetProcessesByName(name);
+        var processes = FindProcesses(name);
         try { return processes.Any(process => !HasExited(process)); }
         finally { foreach (var process in processes) process.Dispose(); }
     }
 
     internal static (bool Running, bool HasWindow) ObserveUpdater()
     {
-        var processes = Process.GetProcessesByName("NGM64");
+        var processes = FindProcesses("NGM64");
         bool running = false;
         try
         {
@@ -41,7 +43,7 @@ internal static class GameSession
         string target = Path.GetFullPath(Path.Combine(game, "DNFM.exe"));
         bool matched = false;
         bool identityUnavailable = false;
-        var processes = Process.GetProcessesByName("DNFM");
+        var processes = FindProcesses("DNFM");
         try
         {
             foreach (var process in processes)
@@ -106,7 +108,7 @@ internal static class GameSession
             Path.Combine(game, "DNFM.exe"), Path.Combine(game, "GameAssembly.dll"),
             Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat"),
             Path.Combine(scripts, WindowsLocalizationPack.GroupName), Path.Combine(scripts, WindowsLocalizationPack.IndexName),
-            LocalizationJob.EquipmentPath(game)
+            Path.Combine(game, "DNFM_Data", "resources.assets")
         }.Select(path =>
         {
             var info = new FileInfo(path);
