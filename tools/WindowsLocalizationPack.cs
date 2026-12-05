@@ -134,7 +134,8 @@ public static class WindowsLocalizationPack
         var memory = memoryInput == null ? null :
             ReadJson<Dictionary<ulong, Dictionary<string, string[]>>>(memoryInput)
                 ?? throw new InvalidDataException("Expected a translation memory JSON object.");
-        var fallback = ReadJson<Dictionary<ulong, HashSet<string>>>(fallbackInput);
+        Dictionary<ulong, HashSet<string>> fallback = fallbackInput == null
+            ? [] : ReadJson<Dictionary<ulong, HashSet<string>>>(fallbackInput);
         byte[] samplePackedIndex = null;
         byte[] sample = null;
         Dictionary<int, byte[]> packages = null;

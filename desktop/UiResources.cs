@@ -16,8 +16,9 @@ internal static partial class LocalizationJob
         return Path.Combine(game, "DNFM_Data", "StreamingAssets", "bundles", name);
     }
 
-    private static List<UiPatch> ReadUiPatches(string game)
+    private static List<UiPatch> ReadUiPatches(string game, out string installedFontHash)
     {
+        installedFontHash = null;
         using var stream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledUiPack");
         if (stream == null) return [];
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
@@ -34,9 +35,11 @@ internal static partial class LocalizationJob
             var resource = new UiResource(name, entry.GetProperty("Original").GetString().ToUpperInvariant(),
                 entry.GetProperty("Patched").GetString().ToUpperInvariant());
             byte[] original = ReadRegularFile(path);
-            if (Digest(original) != resource.Original)
+            string hash = Digest(original);
+            if (hash != resource.Original)
             {
-                DebugDiagnostics.Log($"UI skipped: {name} differs from the supported original");
+                if (name == EquipmentName && hash == resource.Patched) installedFontHash = hash;
+                else DebugDiagnostics.Log($"UI skipped: {name} differs from the supported original");
                 continue;
             }
             var patchEntry = zip.GetEntry(name) ?? throw new InvalidDataException($"缺少内置界面资源：{name}");

@@ -91,21 +91,12 @@ internal static partial class LocalizationJob
                 return new Outcome(previous, currentReport, AlreadyApplied: true);
             if (verifyOnly) return null;
             RejectKnownPatched(groupHash, indexHash);
-            string cache = Path.Combine(currentReportDir, "cache-" + GeneratorId);
+            string installedFontHash = null;
+            var ui = sessionMode ? ReadUiPatches(game, out installedFontHash) : [];
+            bool translatedFont = installedFontHash != null || ui.Any(item => item.Resource.Name == EquipmentName);
+            string fontProfile = translatedFont ? "translated-font" : "original-font";
+            string cache = Path.Combine(currentReportDir, $"cache-{GeneratorId}-{fontProfile}");
             var cachedPack = ReadCache(cache);
-            if (cachedPack == null && sessionMode && Directory.Exists(currentReportDir))
-            {
-                // Allow migration from an earlier desktop build only for the exact original pair,
-                // and only if that build recorded this exact patched pair as applied.
-                foreach (var prior in Directory.EnumerateDirectories(currentReportDir, "cache-*"))
-                {
-                    if (prior == cache || ReadCache(prior) is not { } previousPack ||
-                        !File.Exists(Path.Combine(ReportDirectory(previousPack.Info.GroupHash, previousPack.Info.IndexHash), "applied.json"))) continue;
-                    cache = prior;
-                    cachedPack = previousPack;
-                    break;
-                }
-            }
             if (cachedPack is { } cached)
             {
                 DebugDiagnostics.Log("PACK cache hit");
@@ -123,7 +114,7 @@ internal static partial class LocalizationJob
             DebugDiagnostics.Log("PACK cache miss; building");
             progress("正在生成汉化资源…");
             var pack = WindowsLocalizationPack.BuildFromMemory(sourceGroup, sourceIndex,
-                (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, fallback);
+                (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, translatedFont ? null : fallback);
             var summary = new Summary(pack.ChangedRows, pack.ChangedTables, pack.UnmatchedRows,
                 pack.ChangedSourceRows, pack.PreservedRows, pack.FallbackRows);
             string outputGroupHash = Digest(pack.Group), outputIndexHash = Digest(pack.Index);
@@ -144,14 +135,13 @@ internal static partial class LocalizationJob
             }
             return new Outcome(summary, report);
 
-            SessionRecord Record(CachedPack info, List<UiPatch> ui) => new(buildHashes, groupHash,
+            SessionRecord Record(CachedPack info) => new(buildHashes, groupHash,
                 indexHash, info.GroupHash, info.IndexHash, Ui: ui.Select(item => item.Resource).ToArray());
 
             void PrepareOriginals(CachedPack info)
             {
                 if (!sessionMode) return;
-                var ui = ReadUiPatches(game);
-                var record = Record(info, ui);
+                var record = Record(info);
                 SaveOriginals(BackupDirectory(SessionDirectory(game, reports), record), record,
                     sourceGroup, sourceIndex, ui);
             }
@@ -163,14 +153,13 @@ internal static partial class LocalizationJob
                 Directory.CreateDirectory(receiptDir);
                 File.Copy(Path.Combine(cache, "pending-translations.json"), Path.Combine(receiptDir, "pending-translations.json"), overwrite: true);
                 WriteAtomic(Path.Combine(receiptDir, "applied.json"), JsonSerializer.SerializeToUtf8Bytes(info.Summary, Json));
-                var ui = sessionMode ? ReadUiPatches(game) : [];
                 var files = new List<Payload>
                 {
                     new(group, groupHash, patchedGroup, info.GroupHash),
                     new(index, indexHash, patchedIndex, info.IndexHash)
                 };
                 files.InsertRange(0, ui.Select(item => item.Payload));
-                if (sessionMode) SaveSession(game, reports, Record(info, ui), sourceGroup, sourceIndex, ui);
+                if (sessionMode) SaveSession(game, reports, Record(info), sourceGroup, sourceIndex, ui);
                 DebugDiagnostics.Log($"WRITE prepare group={info.GroupHash} index={info.IndexHash}");
                 try
                 {
@@ -179,6 +168,8 @@ internal static partial class LocalizationJob
                         if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps) ||
                             (!beforeGame && !buildFiles.Select(FileDigest).SequenceEqual(buildHashes)))
                             throw new IOException("游戏版本在处理期间发生变化，已停止写入。");
+                        if (installedFontHash != null && FileDigest(UiPath(game, EquipmentName)) != installedFontHash)
+                            throw new IOException("游戏字体资源在处理期间发生变化，已停止写入。");
                         CheckCanWrite();
                     }, CheckCanWrite);
                 }

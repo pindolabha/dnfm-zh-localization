@@ -191,10 +191,10 @@ try
         Require(Fingerprint(asset) == original && Fingerprint(atlas) == atlasOriginal,
             "UI preparation modified the live fixture");
 
-        void ApplyEquipment() => LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+        LocalizationJob.Outcome ApplyEquipment() => LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
             () => File.OpenRead(equipment.Memory), beforeGame: true, preparedBuild: equipmentBuild, sessionMode: true);
         using (File.Open(equipment.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
-            Expect<IOException>(ApplyEquipment);
+            Expect<IOException>(() => ApplyEquipment());
         Require(Fingerprint(asset) == original && Fingerprint(atlas) == atlasOriginal && Fingerprint(equipment.Group) == before &&
             !LocalizationJob.HasSession(equipment.Game, equipment.Reports), "Equipment did not roll back with the script pair");
 
@@ -208,6 +208,10 @@ try
 
         File.AppendAllText(asset, "another game version");
         string unknown = Fingerprint(asset);
+        Require(ApplyEquipment() == null, "The verified Chinese-font cache was reused with an unknown font");
+        LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
+            onBuildVerified: build => equipmentBuild = build);
         ApplyEquipment();
         Require(Fingerprint(asset) == unknown && Fingerprint(atlas) == atlasPatched && Fingerprint(equipment.Group) != before,
             "An unsupported equipment asset changed or blocked compatible patches");
@@ -252,9 +256,27 @@ try
         }
         var bundled = LocalizationJob.Run(copy, reports, Console.WriteLine, sessionMode: true);
         Require(bundled.Summary.ChangedRows > 0 && File.Exists(bundled.Report), "Bundled localization did not apply");
+        if (knownUi.Count > 0)
+        {
+            var labels = ReadTownHud(copy);
+            Require(bundled.Summary.FallbackRows == 0 &&
+                labels["UI_HUD_BUTTON_TITLE_PASS_HUB"] == "战令" &&
+                labels["UI_HUD_BUTTON_TITLE_MAIL"] == "邮箱" &&
+                labels["UI_HUD_BUTTON_TITLE_SHOP"] == "商店" &&
+                labels["UI_HUD_BUTTON_TITLE_INVENTORY"] == "背包",
+                "Town HUD still falls back to Korean with the translated font");
+        }
         Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Patched), "Bundled UI files did not all apply");
         Require(LocalizationJob.RestoreSession(copy, reports) == LocalizationJob.RestoreResult.Restored &&
             knownUi.All(entry => Fingerprint(entry.Target) == entry.Original), "Bundled UI files did not all restore");
+        if (knownUi.Count > 0)
+        {
+            var stockFont = LocalizationJob.Run(copy, reports, _ => { });
+            Require(stockFont.Summary.FallbackRows > 0 &&
+                bundled.Summary.ChangedRows > stockFont.Summary.ChangedRows &&
+                ReadTownHud(copy)["UI_HUD_BUTTON_TITLE_PASS_HUB"] == "패스",
+                "Stock and translated fonts must select different HUD text");
+        }
         Console.WriteLine($"Bundled application on client copy: {bundled.Summary.ChangedRows:N0} applied; {bundled.Summary.UnmatchedRows + bundled.Summary.ChangedSourceRows:N0} pending.");
         Console.WriteLine($"Bundled UI verified on client copy: {knownUi.Count} assets applied and restored.");
     }
@@ -406,6 +428,26 @@ static byte[] Pack(byte[] data)
 }
 
 static string Fingerprint(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+
+static Dictionary<string, string> ReadTownHud(string game)
+{
+    const ulong hudTableId = 17095413980721061292;
+    const int indexRowSize = 22;
+    string files = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
+    byte[] index = ScriptBlockReader.Read(File.ReadAllBytes(Path.Combine(files, WindowsLocalizationPack.IndexName)));
+    byte[] group = File.ReadAllBytes(Path.Combine(files, WindowsLocalizationPack.GroupName));
+    int count = BitConverter.ToInt32(index, 4);
+    for (int row = 0; row < count; row++)
+    {
+        int entry = 8 + row * indexRowSize;
+        if (BitConverter.ToUInt64(index, entry) != hudTableId || BitConverter.ToInt32(index, entry + 10) != 1) continue;
+        int offset = BitConverter.ToInt32(index, entry + 14);
+        int size = BitConverter.ToInt32(index, entry + 18);
+        var bytes = ScriptBlockReader.Read(group[offset..(offset + size)]);
+        return StrTable.ReadPairs(Encoding.UTF8.GetString(StrTable.Transform(bytes, WindowsLocalizationPack.ReadGameMask(game))));
+    }
+    throw new InvalidDataException("Town HUD string table was not found.");
+}
 static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 static void Expect<T>(Action action) where T : Exception
 {
