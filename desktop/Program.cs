@@ -319,6 +319,7 @@ internal sealed class MainForm : Form
                 return;
             case GuardSchedule.Action.WaitForGame:
                 prepared = false;
+                retryAfter = DateTime.MinValue;
                 UpdateButtons();
                 SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
                 return;
@@ -343,8 +344,17 @@ internal sealed class MainForm : Form
             });
             if (outcome == null)
             {
-                retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                SetStatus("等待两份原版脚本就绪。", Muted);
+                if (afterUpdater)
+                {
+                    guard.Reset();
+                    retryAfter = DateTime.UtcNow.AddSeconds(20);
+                    SetStatus("本次启动没有匹配的预备资源。退出游戏后，助手会重新准备。", Warning);
+                }
+                else
+                {
+                    retryAfter = DateTime.UtcNow.AddMilliseconds(750);
+                    SetStatus("等待可应用的预备资源。", Muted);
+                }
                 return;
             }
             prepared = outcome.Summary.ChangedRows > 0;

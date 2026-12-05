@@ -91,6 +91,16 @@ internal static partial class LocalizationJob
                 return new Outcome(previous, currentReport, AlreadyApplied: true);
             if (verifyOnly) return null;
             RejectKnownPatched(groupHash, indexHash);
+            bool usePreparedOnly = beforeGame || afterUpdater;
+            if (sessionMode && !PreparedUi.IsValueCreated)
+            {
+                if (usePreparedOnly)
+                {
+                    DebugDiagnostics.Log("APPLY skip: bundled UI was not prepared");
+                    return null;
+                }
+                progress("正在准备装备、界面和图片资源…");
+            }
             string installedFontHash = null;
             var ui = sessionMode ? ReadUiPatches(game, out installedFontHash) : [];
             bool translatedFont = installedFontHash != null || ui.Any(item => item.Resource.Name == EquipmentName);
@@ -105,9 +115,9 @@ internal static partial class LocalizationJob
                 return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"));
             }
 
-            if (beforeGame)
+            if (usePreparedOnly)
             {
-                DebugDiagnostics.Log("EARLY skip: no verified cache for these source scripts");
+                DebugDiagnostics.Log("APPLY skip: no verified cache for these source scripts");
                 return null;
             }
 

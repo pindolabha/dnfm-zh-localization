@@ -37,6 +37,10 @@ try
 {
     var applied = CreateFixture(root, "apply");
     var alternate = CreateFixture(root, "alternate");
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
+        _ => throw new Exception("Cold launch attempted to generate scripts"),
+        () => File.OpenRead(applied.Memory), afterUpdater: true, sessionMode: true) == null,
+        "Closing the updater must not start preparing a cold UI bundle");
     Require(GameDirectory.Detect(applied.Game, [alternate.Game], () => throw new Exception("Unexpected install search")).Path == applied.Game,
         "Saved selection was not preferred");
     Require(GameDirectory.Detect("relative", [applied.Game], () => throw new Exception("Unexpected install search")).Path == applied.Game,
@@ -113,6 +117,10 @@ try
     Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => throw new Exception("Early path rebuilt"),
         () => File.OpenRead(applied.Memory), beforeGame: true, preparedBuild: preparedBuild) == null &&
         File.ReadAllBytes(applied.Group).SequenceEqual(originalGroup), "Early refresh used preparation for a changed build");
+    Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
+        _ => throw new Exception("Updated client generated scripts in the launch window"),
+        () => File.OpenRead(applied.Memory), afterUpdater: true) == null &&
+        File.ReadAllBytes(applied.Group).SequenceEqual(originalGroup), "The updater exit generated an unprepared build");
     bool rebuilt = false;
     var newBuild = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => { rebuilt = true; return Mask; }, () => File.OpenRead(applied.Memory));
     Require(rebuilt && newBuild.Summary.ChangedRows == 1, "A new build should invalidate the cache");
@@ -254,7 +262,11 @@ try
                     entry.GetProperty("Patched").GetString().ToUpperInvariant()));
             }
         }
-        var bundled = LocalizationJob.Run(copy, reports, Console.WriteLine, sessionMode: true);
+        LocalizationJob.Run(copy, reports, Console.WriteLine, prepareOnly: true, sessionMode: true);
+        Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Original),
+            "Preparation must leave all installed UI assets at their original hashes");
+        var bundled = LocalizationJob.Run(copy, reports, Console.WriteLine,
+            _ => throw new Exception("The launch window attempted to rebuild scripts"), afterUpdater: true, sessionMode: true);
         Require(bundled.Summary.ChangedRows > 0 && File.Exists(bundled.Report), "Bundled localization did not apply");
         if (knownUi.Count > 0)
         {
