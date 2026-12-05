@@ -92,5 +92,32 @@
         1
       ]
     ]
+  ],
+  [
+    "ui_scene_townhudbuttonui.unity.npk",
+    "CA1CCB323A181A8A3C9AAADCF82D1BBFB0F5C1E77175A5B891E235514B67EE19",
+    [
+      [
+        "캐릭터",
+        "角色",
+        3
+      ],
+      [
+        "모험",
+        "冒险",
+        1
+      ]
+    ]
+  ],
+  [
+    "ui_scene_towncustomhudbuttonui.npk",
+    "A462D7491CDEF24D1E831E43C50CA8CD465983E646A549689802633652099AD5",
+    [
+      [
+        "캐릭터",
+        "角色",
+        2
+      ]
+    ]
   ]
 ]

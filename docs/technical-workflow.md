@@ -52,6 +52,12 @@ pwsh -File ./tools/Test-EquipmentPatch.ps1 -Action Status
 3. 依次比对**同版原版、构建成品、游戏实际安装文件**。成品里还留着韩文，就按资源规则修复并读回。成品已有中文且安装文件仍是原版，就先查安装器状态、客户端版本和启动后的资源还原。两边都已写入中文仍显示韩文时，继续排查重复键、实际加载的资源和字体。
 4. 在相应页面复测。记录原文、资源名、键或 ID、修复规则和验收结果。优先记录首次发现的资源位置，后续同类词条直接由扫描报告追踪。
 
+### 示例：城镇右下角的五个按钮
+
+在脚本文字资源 `17095413980721061292` 中，可以查到日程安排、商店和背包的中文，对应键为 `UI_HUD_BUTTON_TITLE_SCHEDULAR`、`UI_HUD_BUTTON_TITLE_SHOP` 和 `UI_HUD_BUTTON_TITLE_INVENTORY`。同表也已有角色和冒险的译文。
+
+城镇默认布局 `ui_scene_townhudbuttonui.unity.npk` 的 `FoldingButtonGroup` 内，角色组和冒险组的标题还各存了一份韩文。即使同名图集字图已经汉化，这两个标题仍需按场景字段处理。对应规则也涵盖了自定义城镇布局 `ui_scene_towncustomhudbuttonui.npk` 的角色文本。
+
 ### 示例：装备面板和套装效果
 
 这次先在脚本译文库搜 `물리 방어력`、`공격속도`、`캐스팅속도`、`적중` 和 `세트효과`。脚本文字表已有这些译文，接着用原版备份和成品的 `resources.assets` 对照，找到独立的 `dnf.str` 数字 ID。

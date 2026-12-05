@@ -330,5 +330,21 @@
     "Original": "8837e6db19258527e0d982f08315e5c248b081ddbab344aeb44769edba42c288",
     "Patched": "2620af0bb2468422f368e4d16b0a74c0f9569a933f96a032e9ea65ce090a3748",
     "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_townhudbuttonui.unity.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "CA1CCB323A181A8A3C9AAADCF82D1BBFB0F5C1E77175A5B891E235514B67EE19",
+    "Patched": "263EB4100798B23790AF63EE1CE980F5E57CDD6B315D0D42DC0BD71CF2BC542D",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_towncustomhudbuttonui.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "A462D7491CDEF24D1E831E43C50CA8CD465983E646A549689802633652099AD5",
+    "Patched": "46F23C3742EB65722711418C5C260078B8F1C24EA976353505D0B31E6F884A4C",
+    "LegacyPatched": []
   }
 ]
