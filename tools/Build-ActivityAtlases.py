@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
+from collections import defaultdict
 
 import etcpak
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
@@ -10,7 +12,9 @@ import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
 from atlas_geometry import edit_area, sprite_objects
+from atlas_discovery import ATLAS_PREFIXES, SEARCH_PREFIXES
 from atlas_lettering import lettering, retouch
+from image_localization import render as render_ocr_label
 
 
 def sha(data):
@@ -27,6 +31,11 @@ def draw_label(image, rule, font_file):
     _, text, style, _, fill, ink = rule[:6]
     options = rule[6] if len(rule) > 6 else {}
     display_font = str(font_file)
+    if style == "ocr-label":
+        rendered = render_ocr_label(image, options, font_file)
+        if rendered is None:
+            raise ValueError(f"OCR label does not fit sprite {rule[0]}")
+        return rendered
     if options.get("serif"):
         display_font = str(font_file.with_name("simsun.ttc"))
     if style == "lettering":
@@ -62,6 +71,16 @@ def draw_label(image, rule, font_file):
     if style == "retouch":
         retouch(image, (x0, y0, x1, y1), options["source_colors"], options["tolerance"], options.get("grow", 1))
         draw = ImageDraw.Draw(image)
+        if "angle" in options:
+            font = ImageFont.truetype(display_font, options["size"])
+            left, top, right, bottom = font.getbbox(text)
+            layer = Image.new("RGBA", (right - left, bottom - top))
+            ImageDraw.Draw(layer).text((-left, -top), text, font=font, fill=ink)
+            layer = layer.rotate(options["angle"], resample=Image.Resampling.BICUBIC, expand=True)
+            if layer.width > w or layer.height > h:
+                raise ValueError(f"Rotated label does not fit sprite {rule[0]}")
+            image.alpha_composite(layer, (x0 + (w - layer.width) // 2, y0 + (h - layer.height) // 2))
+            return image
     lines = text.splitlines()
     stroke = options.get("stroke", 1 if style == "clear" and h >= 16 else 0)
     inset = 0.96 if style == "clear" else 0.90
@@ -122,8 +141,9 @@ def draw_label(image, rule, font_file):
     return image
 
 
-def read_atlas(data):
-    env = UnityPy.load(data)
+def read_atlas(data, env=None):
+    if env is None:
+        env = UnityPy.load(data)
     bundle, = env.files.values()
     sprites = {key: obj.read() for key, obj in sprite_objects(env).items()}
     atlas_entries = {}
@@ -260,7 +280,7 @@ def build(args):
     actual_lock = {}
     output_bundles = {}
     for name, (prefix, rules) in config.items():
-        if not name.startswith(("ui_atlas_", "sprite_item_")) or Path(name).name != name or not name.endswith(".npk"):
+        if not name.startswith(ATLAS_PREFIXES) or Path(name).name != name or not name.endswith(".npk"):
             raise ValueError(f"Invalid atlas name: {name}")
         original = (original_root / name).read_bytes()
         bundle, sprites, entries = read_atlas(original)
@@ -292,12 +312,114 @@ def build(args):
         )
 
 
+def reusable_sprites(config, baseline):
+    rules_by_atlas = {}
+    reusable = defaultdict(dict)
+    for atlas, (prefix, rules) in config.items():
+        first = defaultdict(list)
+        for rule in rules:
+            name = prefix + rule[0]
+            first[name].append([name, *rule[1:]])
+        rules_by_atlas[atlas] = first
+        for name, recipes in first.items():
+            expected = baseline.get(atlas, {}).get(name)
+            if expected:
+                recipes_key = json.dumps(recipes, sort_keys=True, ensure_ascii=False)
+                reusable[name].setdefault(expected, {})[recipes_key] = recipes
+    return rules_by_atlas, reusable
+
+
+def choose_sprite_rules(name, fingerprint, assigned, baseline, reusable):
+    if name in assigned:
+        return assigned[name] if baseline.get(name) == fingerprint else []
+    equivalents = reusable.get(name, {}).get(fingerprint, {})
+    return next(iter(equivalents.values())) if len(equivalents) == 1 else []
+
+
+def build_for_desktop(args):
+    config = json.loads(args.rules.read_text(encoding="utf-8"))
+    baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+    if args.extra_rules and args.extra_baseline:
+        config.update(json.loads(args.extra_rules.read_text(encoding="utf-8-sig")))
+        baseline.update(json.loads(args.extra_baseline.read_text(encoding="utf-8-sig")))
+    game = args.game.resolve()
+    original_root = game / "DNFM_Data/StreamingAssets/bundles"
+    destination = args.output.resolve()
+    if destination.is_relative_to(game):
+        raise ValueError("Output directory must be outside the game directory")
+    if not args.font.is_file():
+        raise FileNotFoundError(args.font)
+    destination.mkdir()
+    manifest = {}
+    skipped = []
+    rules_by_atlas, reusable = reusable_sprites(config, baseline)
+    sources = args.input_list
+    if sources:
+        names = sorted(set(json.loads(sources.read_text(encoding="utf-8-sig"))))
+    else:
+        names = sorted({*config, *(path.name for path in original_root.glob("*.npk")
+                                  if path.name.startswith(SEARCH_PREFIXES))})
+    for name in names:
+        if not name.startswith(ATLAS_PREFIXES) or Path(name).name != name or not name.endswith(".npk"):
+            raise ValueError(f"Invalid atlas name: {name}")
+        try:
+            original = (original_root / name).read_bytes()
+            env = UnityPy.load(original)
+            matched = {key: obj for key, obj in sprite_objects(env).items() if key in reusable}
+            if not matched:
+                continue
+            approved = []
+            assigned = rules_by_atlas.get(name, {})
+            for sprite_name in dict.fromkeys((*assigned, *matched)):
+                obj = matched.get(sprite_name)
+                if obj is None:
+                    continue
+                try:
+                    fingerprint = sha(obj.read().image.convert("RGBA").tobytes())
+                    rules = choose_sprite_rules(sprite_name, fingerprint, assigned, baseline.get(name, {}), reusable)
+                    approved.extend(rule for rule in rules if rule[2] != "preserve")
+                    if not rules and sprite_name in assigned:
+                        skipped.append(f"{name}: {sprite_name}")
+                except (ValueError, RuntimeError, OSError, AttributeError) as error:
+                    skipped.append(f"{name}: {sprite_name}: {error}")
+            if not approved:
+                continue
+            bundle, sprites, entries = read_atlas(original, env)
+            edits = sprite_edits(sprites, entries, "", approved)
+            if not edits:
+                continue
+            originals = {}
+            for texture, changes in edits.values():
+                originals.update(patch_texture(bundle, texture, changes, args.font, sprites, entries))
+            result = bundle.save(packer="lz4")
+            _, rebuilt_sprites, _ = read_atlas(result)
+            for sprite_name, before in originals.items():
+                if sha(rebuilt_sprites[sprite_name].image.convert("RGBA").tobytes()) == before:
+                    raise ValueError(f"Texture changes did not survive round trip: {sprite_name}")
+        except Exception as error:
+            skipped.append(f"{name}: {error}")
+            continue
+        (destination / name).write_bytes(result)
+        manifest[name] = {"originalSha256": sha(original), "patchedSha256": sha(result)}
+    document = {"patches": manifest, "skipped": skipped}
+    (destination / "activity-atlases.json").write_text(json.dumps(document, indent=2), encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--rules", type=Path, default=Path(__file__).parent / "config/atlas/activity-atlas-labels.json")
-    parser.add_argument("--baseline", type=Path, default=Path(__file__).parent / "config/atlas/activity-atlas-pixels.json")
+    config_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "config/atlas"
+    parser.add_argument("--rules", type=Path, default=config_dir / "activity-atlas-labels.json")
+    parser.add_argument("--baseline", type=Path, default=config_dir / "activity-atlas-pixels.json")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"))
     parser.add_argument("--review", action="store_true", help="Write previews and proposed pixel hashes for review")
-    build(parser.parse_args())
+    parser.add_argument("--desktop", action="store_true", help="Build only matching sprites for the desktop assistant")
+    parser.add_argument("--extra-rules", type=Path, help="Replace selected desktop atlas rules")
+    parser.add_argument("--extra-baseline", type=Path, help="Pixel fingerprints for the replacement rules")
+    parser.add_argument("--input-list", type=Path, help="JSON list of local bundles selected by the desktop assistant")
+    args = parser.parse_args()
+    if args.desktop:
+        build_for_desktop(args)
+    else:
+        build(args)

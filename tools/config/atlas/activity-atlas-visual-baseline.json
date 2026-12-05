@@ -438,6 +438,10 @@
       }
     },
     "ui_atlas_common.npk": {
+      "KMDFUI_Common_itemMark_C1": {
+        "rendered": "d04f173ae3528a0a41b9d7ec7443670798728cea689a9a321eaed0c99301f842",
+        "source": "c6d2d50714436382b7e78d233557e635c703545597169bcafab6f5ab2b5f15ec"
+      },
       "M5UI_Common_CompleteStamp": {
         "rendered": "0e5e7c3b9d44896cdc04204c533e9af3e313604fd80dc98f32bb45460cb7b981",
         "source": "1d49ae92d110c7ae96f0c2adfda9a84406b0e70cb6fcdbc98829367a97bf8fde"
@@ -477,6 +481,30 @@
       "M8UI_TownHUD_BtnGroupCharacterTxt": {
         "rendered": "c3db594f8772a84554bc36ce7bdc65964704aed5e1af3f0fd3c923cb840b1a59",
         "source": "7f203645eb9051596358a667ce8a1b859ad18dbbb2caf071bec6bde1fa618e9e"
+      }
+    },
+    "sprite_ui_prefabs_newitemicon.npk": {
+      "UI_ItemIconBindedTag_1000": {
+        "rendered": "9a72f51b97ed072c2e131e6a88f912aeda8672011290734937123d31f9b52e9f",
+        "source": "6bc9da2e22127252aa9dedd9c6c4b9e1594c8727535a46bdb4799bdf6f912d09"
+      },
+      "UI_ItemIconEquipmentTag_1000": {
+        "rendered": "0667cd56df01c9647247b6abc7227ba599499d52098df806c45e1ff607c94a43",
+        "source": "0100c5aa137adb1050f78c48022976d00a8277d54d14bc4277e6ef7ba01f973b"
+      },
+      "UI_ItemIconLookEquipmentTag_1000": {
+        "rendered": "85c40fbdb61c5d9a480949c842ca32403be8c7bfb54d98937950717bfb7a7d1a",
+        "source": "43f0fa655f426c1e35afd2d803d1bdb7b2c923c9a3813c4641bc4aa99806b5d8"
+      },
+      "UI_ItemIconLookTag_1000": {
+        "rendered": "cc138c35cb8dd2a3585000a57d3582c008c9aed7712f5e75102cc5aee059f7a6",
+        "source": "6920ecd7c20a90e382c3713fa0af69dc486c044e294830b60c90f83562a9494e"
+      }
+    },
+    "ui_atlas_scene_armorypopupui.npk": {
+      "CMDFUI_ArmoryPopUpUI_Change_Text": {
+        "rendered": "f1716e656f0b6b4583248f7cc2734e0e58ea89a50a3f84c634b02a845b4c0671",
+        "source": "ccfee42fa8a5763fa595551e1e7e92164d3603bc7540169ec5a0500f993b7632"
       }
     }
   }

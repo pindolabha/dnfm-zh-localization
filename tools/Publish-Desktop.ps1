@@ -15,14 +15,27 @@ $TranslationMemory = (Resolve-Path -LiteralPath $TranslationMemory).Path
 $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $bundlePath = Join-Path $OutputDirectory ('.ui-pack-' + [guid]::NewGuid() + '.zip')
+$imageBuild = Join-Path $repo ('output/desktop-image-worker-' + [guid]::NewGuid().ToString('N'))
+$rules = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-labels.json'
+$pixels = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-pixels.json'
 
 try {
+    $null = New-Item -ItemType Directory -Path $imageBuild
+    uv run --python 3.12 --with 'pyinstaller==6.17.0' --with 'UnityPy==1.25.4' --with 'Pillow==13.0.0' --with 'etcpak==0.9.15' pyinstaller `
+        --noconfirm --onefile --name DnfmImageBuilder --collect-data UnityPy --collect-data archspec --collect-all etcpak --collect-all fmod_toolkit `
+        --distpath $imageBuild --workpath (Join-Path $imageBuild 'obj') --specpath $imageBuild `
+        --add-data "${rules}:config/atlas" --add-data "${pixels}:config/atlas" (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py')
+    if ($LASTEXITCODE -ne 0) { throw 'Image builder packaging failed.' }
+    $imageBuilder = Join-Path $imageBuild 'DnfmImageBuilder.exe'
+
     $catalog = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'config/windows-localization-files.json') | ConvertFrom-Json
     $source = [IO.Compression.ZipFile]::OpenRead($PackPath)
     try {
         $bundle = [IO.Compression.ZipFile]::Open($bundlePath, 'Create')
         try {
-            foreach ($file in $catalog | Where-Object { $_.Name -eq 'resources.assets' -or $_.Name.EndsWith('.npk') }) {
+            foreach ($file in $catalog | Where-Object {
+                $_.Name -eq 'resources.assets' -or ($_.Name.EndsWith('.npk') -and $_.Name -notmatch '^(ui_atlas_|sprite_item_|sprite_ui_)')
+            }) {
                 $entry = $source.GetEntry($file.Name)
                 if (!$entry) { throw "Missing resource in the combined pack: $($file.Name)" }
                 $stream = $entry.Open()
@@ -45,7 +58,7 @@ try {
         '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
         '-p:EnableCompressionInSingleFile=true', '-p:DebugType=None', '-p:DebugSymbols=false',
         '-p:NuGetAudit=false', '--ignore-failed-sources',
-        "-p:TranslationMemoryFile=$TranslationMemory", "-p:UiPackFile=$bundlePath"
+        "-p:TranslationMemoryFile=$TranslationMemory", "-p:UiPackFile=$bundlePath", "-p:ImageBuilderFile=$imageBuilder"
     )
     dotnet @publish
     if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }

@@ -8,7 +8,8 @@ import unittest
 from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from image_localization import cover_ink, export_previews, plan, render, translations
+from image_localization import cover_ink, export_previews, plan, plan_regions, render, translations
+from image_gradient import gradient_ink
 
 
 FONT = Path("C:/Windows/Fonts/msyhbd.ttc")
@@ -57,12 +58,55 @@ class ImageLocalizationTest(unittest.TestCase):
         ImageDraw.Draw(image).rectangle((47, 22, 57, 29), fill="red")
         self.assertEqual(plan(detected(image), image, GLOSSARY)["reason"], "background-or-extra-artwork")
 
+    @unittest.skipUnless(FONT.is_file(), "Chinese preview font not installed")
+    def test_repaints_a_gradient_without_erasing_the_border(self):
+        original = Image.new("RGBA", (120, 48))
+        original.putdata([(24 + y, 44 + y * 2, 80 + y, 255) for y in range(48) for _ in range(120)])
+        image = original.copy()
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((35, 14, 48, 33), fill="white")
+        draw.rectangle((55, 14, 70, 20), fill="white")
+        draw.rectangle((0, 0, 7, 47), fill="gold")
+        proposal = plan(detected(image, "UnknownFileWithoutButtonName"), image, GLOSSARY)
+        self.assertEqual(proposal["style"], "gradient")
+        result = render(image, proposal, FONT)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.crop((0, 0, 26, 48)).tobytes(), image.crop((0, 0, 26, 48)).tobytes())
+        self.assertEqual(gradient_ink(image, proposal["box"], proposal["textBox"])[0].tobytes(),
+                         original.crop(proposal["box"]).tobytes())
+        image.putpixel((51, 23), (255, 0, 0, 255))
+        self.assertEqual(plan(detected(image), image, GLOSSARY)["reason"], "background-or-extra-artwork")
+
     def test_validates_glossary(self):
         self.assertEqual(GLOSSARY["보상 받기"], "领取奖励")
         with self.assertRaises(ValueError):
             translations({"받기": "领取", " 받기 ": "获取"})
         with self.assertRaises(ValueError):
             translations({"받기": "领取\n奖励"})
+
+    def test_plans_disjoint_korean_regions_and_protects_nearby_text(self):
+        image = Image.new("RGBA", (170, 100), (23, 49, 87, 255))
+        draw = ImageDraw.Draw(image)
+        regions = []
+        for top in (18, 58):
+            draw.rectangle((36, top, 49, top + 15), fill="white")
+            draw.rectangle((55, top, 68, top + 12), fill="white")
+            for variant in ("dark", "light"):
+                regions.append({"text": "받기", "korean": True, "variant": variant,
+                                "box": [34, top - 2, 71, top + 18]})
+        draw.rectangle((93, 18, 103, 32), fill="yellow")
+        regions.append({"text": "99", "korean": False, "variant": "dark", "box": [91, 16, 105, 34]})
+        proposals = plan_regions({"regions": regions, "sprite": "Shop_Banner"}, image, GLOSSARY)
+        self.assertEqual([proposal["translation"] for proposal in proposals], ["领取", "领取"])
+        if FONT.is_file():
+            rendered = image
+            for proposal in proposals:
+                rendered = render(rendered, proposal, FONT)
+                self.assertIsNotNone(rendered)
+            self.assertEqual(rendered.crop((85, 0, 170, 100)).tobytes(),
+                             image.crop((85, 0, 170, 100)).tobytes())
+        regions[-1]["box"] = [69, 16, 105, 34]
+        self.assertEqual(len(plan_regions({"regions": regions}, image, GLOSSARY)), 1)
 
     @unittest.skipUnless(FONT.is_file(), "Chinese preview font not installed")
     def test_renders_only_within_box_and_refuses_overflow(self):

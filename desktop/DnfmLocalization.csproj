@@ -13,6 +13,7 @@
     <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />
     <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="Exists('$(TranslationMemoryFile)')" />
     <EmbeddedResource Include="$(UiPackFile)" LogicalName="BundledUiPack" Condition="'$(UiPackFile)' != ''" />
+    <EmbeddedResource Include="$(ImageBuilderFile)" LogicalName="BundledImageBuilder" Condition="'$(ImageBuilderFile)' != ''" />
     <InternalsVisibleTo Include="DnfmLocalization.Tests" />
   </ItemGroup>
   <Target Name="TrackBundledTranslationMemory" BeforeTargets="CoreCompile">

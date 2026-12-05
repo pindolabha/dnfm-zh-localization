@@ -44,7 +44,11 @@ $results = @(foreach ($job in $jobs) {
             $top = ($rects | Measure-Object Y -Minimum).Minimum
             $right = ($rects | ForEach-Object { $_.X + $_.Width } | Measure-Object -Maximum).Maximum
             $bottom = ($rects | ForEach-Object { $_.Y + $_.Height } | Measure-Object -Maximum).Maximum
-            @{ text = $line.Text; box = @($left, $top, $right, $bottom) }
+            $words = @(foreach ($word in $line.Words) {
+                $r = $word.BoundingRect
+                @{ text = $word.Text; box = @($r.X, $r.Y, ($r.X + $r.Width), ($r.Y + $r.Height)) }
+            })
+            @{ text = $line.Text; box = @($left, $top, $right, $bottom); words = $words }
         })
         @{ id = $job.id; lines = $lines }
     } catch {

@@ -328,8 +328,8 @@
     "Directory": "DNFM_Data\\StreamingAssets\\bundles",
     "Source": "atlas",
     "Original": "8837e6db19258527e0d982f08315e5c248b081ddbab344aeb44769edba42c288",
-    "Patched": "2620af0bb2468422f368e4d16b0a74c0f9569a933f96a032e9ea65ce090a3748",
-    "LegacyPatched": []
+    "Patched": "831add9496b303bb663b6962d21197ef4b5cb1f75a27794a9db744579a8ee4e5",
+    "LegacyPatched": ["2620af0bb2468422f368e4d16b0a74c0f9569a933f96a032e9ea65ce090a3748"]
   },
   {
     "Name": "ui_scene_townhudbuttonui.unity.npk",
@@ -337,6 +337,78 @@
     "Source": "scene",
     "Original": "CA1CCB323A181A8A3C9AAADCF82D1BBFB0F5C1E77175A5B891E235514B67EE19",
     "Patched": "263EB4100798B23790AF63EE1CE980F5E57CDD6B315D0D42DC0BD71CF2BC542D",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_atlas_scene_armorypopupui.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "b18e2a51dff9ef77a303d553ece476597c0d16e5f4672a34fcf43780131d26ff",
+    "Patched": "547c529672b167391f66fcdcdff17211107394c1af3eee12e8606968bb101513",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "sprite_ui_prefabs_newitemicon.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "atlas",
+    "Original": "9d023d17749f58dbb250448cd073dd67dce2553554e1645abaed23dfd871934a",
+    "Patched": "ea4684f22fc8d37084c0995510123050241c07a9e5edd5d0fee5131552975b47",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_armorywindow.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "8A76ACC09AC497678D2A411243C75551429606E83E4E205295C79BEFF1BEFFC3",
+    "Patched": "AA213F70FF73B89B63ACF230AE806005FAC2DE17FD29F9A3A9EC38DC3D066B46",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_armorychangepopupbestset.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "ED6042E9AAEAD9BBDCB6F520CBE324A1E94D91664C0FE57D5E18F1C352FFAECB",
+    "Patched": "AA872E773E85A7003799E224AE8C140B80E8E1DD2BE1BAC037585FD66A9DF627",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_prefab_messagebox.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "F2E355CC1DBD1D37C4B9BDFF8C45A58EFA4961D4DC13F32893D81493BB7A269B",
+    "Patched": "1438278843C6D8B1C02499376088153BEE1BF6459638ACBCF71C41C873D8E6F6",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_adventureunionmailpopup.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "5448BF45FC8F56BCFE7BFB3AE5C3C8E5520F3F2FD8E4253B92A87E53582ADF4F",
+    "Patched": "05DE96FA2358AEDBDF677EBF1C4B90CA1BF36A2A7AD49F39E19B4AB47590A9BD",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_adventureunionmailpopup.unity.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "3D3986179D8F4084F2908990D507E5466B04E53488B03BB4C488F9AFD18E25C6",
+    "Patched": "A96FBFAD6E7B6F16392A87037E364F198AEE3AA87CD0DACFF6813E64747710A9",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_rinventorywindow.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "BF90A8A97B36CB0FA0002102239B430F8DFBA864B1374BEF30DDE723661A8CA6",
+    "Patched": "25D36B5430D25CAD4C6EF1116F38B3EB1A46BEB33C8323AA50E19391C4EDE4F8",
+    "LegacyPatched": []
+  },
+  {
+    "Name": "ui_scene_rinventorywindow_uisublayer.npk",
+    "Directory": "DNFM_Data\\StreamingAssets\\bundles",
+    "Source": "scene",
+    "Original": "2BDE311E9447791B0970A581264A4F7E80234C4C12412955700FDA75B3841CBA",
+    "Patched": "1BD1DED315FC3E4BEDE14B58B5BDCFDF070DC08F8B5369A5AB51B9FFE01E66A6",
     "LegacyPatched": []
   },
   {

@@ -5,6 +5,8 @@ import re
 import unicodedata
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
+from atlas_lettering import retouch
+from image_gradient import gradient_ink
 
 
 ARTWORK = re.compile(r"banner|(?:^|_)bg(?:\d|_|$)|background|title|logo|emblem|badge|glow", re.I)
@@ -47,8 +49,7 @@ def plan(row, image, glossary, *, cover=False):
     hits = row.get("hits", [])
     if not hits:
         return {"reason": "no-korean-detected"}
-    width, height = image.size
-    if width > 512 or height > 160:
+    if image.width > 512 or image.height > 160:
         return {"reason": "large-or-complex-image"}
     text = normalize(hits[0]["text"])
     if any(normalize(hit["text"]) != text or not same_region(hits[0]["box"], hit["box"]) for hit in hits):
@@ -61,19 +62,36 @@ def plan(row, image, glossary, *, cover=False):
     boxes = [hit["box"] for hit in hits]
     left, top = min(box[0] for box in boxes), min(box[1] for box in boxes)
     right, bottom = max(box[2] for box in boxes), max(box[3] for box in boxes)
-    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+    return plan_region(image, (left, top, right, bottom), text, glossary[text], cover=cover)
+
+
+def plan_region(image, text_box, source, translation, *, cover=False, margin_limit=None):
+    left, top, right, bottom = text_box
+    if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
         return {"reason": "invalid-ocr-box"}
     margin = max(2, (bottom - top) // 5)
-    area = (max(0, left - margin), max(0, top - margin), min(width, right + margin), min(height, bottom + margin))
-    details = {"source": text, "translation": glossary[text], "box": list(area)}
+    if margin_limit is not None:
+        margin = min(margin, margin_limit)
+    area = (max(0, left - margin), max(0, top - margin),
+            min(image.width, right + margin), min(image.height, bottom + margin))
+    details = {"source": source, "translation": translation, "box": list(area)}
     if cover:
         return dict(details, style="cover", textBox=[left, top, right, bottom])
     alpha = image.getchannel("A")
-    if alpha.getextrema()[0] == 255:
+    if alpha.crop(area).getextrema()[0] == 255:
         colors = flat_colors(image, area)
         if colors is not None:
             background, foreground = colors
             return dict(details, style="flat", background=background, foreground=foreground)
+        text_box = [left, top, right, bottom]
+        separated = gradient_ink(image, area, text_box)
+        if separated is not None:
+            return dict(details, style="gradient", textBox=text_box, foreground=separated[1])
+        if margin_limit is not None:
+            ink = regional_ink(image, area, text_box)
+            if ink is not None:
+                foreground, tolerance = ink
+                return dict(details, style="regional-ink", foreground=foreground, tolerance=tolerance)
     else:
         visible = alpha.getbbox()
         if visible and all(area[i] <= visible[i] if i < 2 else area[i] >= visible[i] for i in range(4)):
@@ -83,12 +101,84 @@ def plan(row, image, glossary, *, cover=False):
     return dict(details, reason="background-or-extra-artwork")
 
 
+def intersects(left, right):
+    return all(left[i] < right[i + 2] and right[i] < left[i + 2] for i in (0, 1))
+
+
+def regional_ink(image, area, text_box):
+    # Compare the ink candidates with the ring around the OCR rectangle.
+    x0, y0, x1, y1 = area
+    l, t, r, b = text_box
+    pixels = image.load()
+    ring = [pixels[x, y][:3] for y in range(y0, y1) for x in range(x0, x1)
+            if not (l <= x < r and t <= y < b)]
+    if not ring or any(max(channel) - min(channel) > 105 for channel in zip(*ring)):
+        return None
+    def luminance(rgb):
+        return (rgb[0] * 3 + rgb[1] * 6 + rgb[2]) // 10
+    low, high = min(map(luminance, ring)), max(map(luminance, ring))
+    dark, light = [], []
+    for y in range(t, b):
+        for x in range(l, r):
+            rgb = pixels[x, y][:3]
+            level = luminance(rgb)
+            if level < low - 28:
+                dark.append(rgb)
+            elif level > high + 28:
+                light.append(rgb)
+    ink, other = sorted((dark, light), key=len, reverse=True)
+    area_pixels = (r - l) * (b - t)
+    if not max(8, area_pixels * .05) <= len(ink) <= area_pixels * .55 or len(other) > len(ink) * .10:
+        return None
+    foreground = dominant_color(ink)
+    def distance(rgb):
+        return sum(abs(a - b) for a, b in zip(foreground, rgb))
+    tolerance = min(210, min(map(distance, ring)) * 2 // 3)
+    if tolerance < 45 or sum(distance(rgb) <= tolerance for rgb in ink) < len(ink) * .8:
+        return None
+    return foreground, tolerance
+
+
+def plan_regions(row, image, glossary):
+    if row.get("ocrErrors"):
+        return []
+    regions = row.get("regions", [])
+    replacements = []
+    for region in regions:
+        source = normalize(region["text"])
+        if not region["korean"] or source not in glossary:
+            continue
+        target = glossary[source]
+        peers = [other for other in regions if other["korean"] and
+                 glossary.get(normalize(other["text"])) == target and same_region(region["box"], other["box"])]
+        if len({other["variant"] for other in peers}) < 2:
+            continue
+        boxes = [other["box"] for other in peers]
+        box = [min(b[0] for b in boxes), min(b[1] for b in boxes),
+               max(b[2] for b in boxes), max(b[3] for b in boxes)]
+        if box[2] - box[0] > 512 or box[3] - box[1] > 160:
+            continue
+        proposal = plan_region(image, box, source, target, margin_limit=2)
+        if "style" not in proposal:
+            continue
+        x0, y0, x1, y1 = proposal["box"]
+        sample_area = (x0 - 3, y0 - 2, x1 + 3, y1 + 2)
+        if any(intersects(sample_area, other["box"]) for other in regions if other not in peers):
+            continue
+        if not any(intersects(sample_area, other["box"]) for other in replacements):
+            replacements.append(proposal)
+    return replacements
+
+
 def flat_colors(image, area):
     left, top, right, bottom = area
     width, height = image.size
     if not (left >= 2 and top >= 2 and right <= width - 2 and bottom <= height - 2):
         return None  # Never cover a border or an image edge.
-    region = image.crop((left - 2, top - 2, right + 2, bottom + 2)).convert("RGB")
+    region = image.crop((left - 2, top - 2, right + 2, bottom + 2))
+    if region.getchannel("A").getextrema()[0] != 255:
+        return None
+    region = region.convert("RGB")
     w, h = region.size
     pixels = region.load()
     ring = [pixels[x, y] for y in range(h) for x in range(w)
@@ -198,10 +288,23 @@ def render(image, proposal, font_path):
     if proposal["style"] == "cover":
         return render_cover(image, proposal, font_path)
     before = image.crop(proposal["box"])
-    after = before.copy()
-    color = (*proposal["foreground"], 255)
-    fill = (*proposal["background"], 255) if proposal["style"] == "flat" else (0, 0, 0, 0)
-    after.paste(fill, (0, 0, after.width, after.height))
+    if proposal["style"] == "gradient":
+        separated = gradient_ink(image, proposal["box"], proposal["textBox"])
+        if separated is None:
+            return None
+        after, foreground = separated
+    elif proposal["style"] == "regional-ink":
+        foreground = proposal["foreground"]
+        output = image.copy()
+        color = "#{:02x}{:02x}{:02x}".format(*foreground)
+        retouch(output, proposal["box"], [color], proposal["tolerance"], 2)
+        after = output.crop(proposal["box"])
+    else:
+        after = before.copy()
+        foreground = proposal["foreground"]
+        fill = (*proposal["background"], 255) if proposal["style"] == "flat" else (0, 0, 0, 0)
+        after.paste(fill, (0, 0, after.width, after.height))
+    color = (*foreground, 255)
     draw = ImageDraw.Draw(after)
     text = proposal["translation"]
     for size in range(after.height - 2, 9, -1):
@@ -218,7 +321,7 @@ def render(image, proposal, font_path):
     return None
 
 
-def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, cover=False):
+def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, cover=False, regional=False):
     selected = defaultdict(list)
     for row in rows:
         if row["status"] == "korean" or (row["status"] == "no-korean-detected" and row["reviewPriority"]):
@@ -254,9 +357,17 @@ def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, 
                 source = preview / f"{number}-original.png"
                 original.save(source)
                 result["originalImage"] = source.relative_to(output).as_posix()
-                if "style" in proposal:
-                    rebuilt = render(original, proposal, font_path)
-                    if rebuilt is not None:
+                candidates = (plan_regions(row, original, glossary) if regional and not cover and row.get("regions")
+                              else [proposal] if "style" in proposal else [])
+                if candidates:
+                    rebuilt = original
+                    accepted = []
+                    for candidate in candidates:
+                        updated = render(rebuilt, candidate, font_path)
+                        if updated is not None:
+                            rebuilt = updated
+                            accepted.append(candidate)
+                    if accepted:
                         path = preview / f"{number}-zh.png"
                         rebuilt.save(path)
                         comparison = Image.new("RGBA", (original.width * 2 + 8, original.height), (39, 42, 47, 255))
@@ -266,6 +377,9 @@ def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, 
                         comparison.save(pair)
                         result.update(decision="preview", chineseImage=path.relative_to(output).as_posix(),
                                       comparisonImage=pair.relative_to(output).as_posix())
+                        if regional and not cover:
+                            result.pop("reason", None)
+                            result["replacements"] = accepted
                     else:
                         result["reason"] = "translation-does-not-fit-or-no-change"
                 results.append(result)

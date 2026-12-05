@@ -190,8 +190,11 @@ try
         Directory.CreateDirectory(Path.GetDirectoryName(atlas));
         File.Copy(Path.Combine(Path.GetDirectoryName(equipmentOriginal), atlasName), atlas);
         string atlasOriginal = Fingerprint(atlas);
-        using var atlasPayload = zip.GetEntry(atlasName).Open();
-        string atlasPatched = Convert.ToHexString(SHA256.HashData(atlasPayload));
+        Require(zip.GetEntry(atlasName) == null, "A generated atlas was embedded in the desktop UI pack");
+        using var atlasCatalog = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
+        using var atlasFiles = JsonDocument.Parse(atlasCatalog);
+        string atlasPatched = atlasFiles.RootElement.EnumerateArray()
+            .Single(entry => entry.GetProperty("Name").GetString() == atlasName).GetProperty("Patched").GetString().ToUpperInvariant();
         LocalizationJob.PreparedBuild equipmentBuild = null;
         LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
             () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
@@ -225,7 +228,28 @@ try
             "An unsupported equipment asset changed or blocked compatible patches");
         Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
             Fingerprint(asset) == unknown && Fingerprint(atlas) == atlasOriginal, "Session restore overwrote an unsupported equipment asset");
-        Console.WriteLine("Passed: UI preparation, transactional install, rollback, restore, and version mismatch.");
+
+        File.AppendAllText(atlas, "different container, same source pixels");
+        string repackedAtlas = Fingerprint(atlas);
+        LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
+            onBuildVerified: build => equipmentBuild = build);
+        Require(Fingerprint(atlas) == repackedAtlas, "Atlas generation wrote to the original bundle");
+        ApplyEquipment();
+        Require(Fingerprint(atlas) == atlasPatched, "Matching sprites were skipped when the atlas fingerprint changed");
+        Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
+            Fingerprint(atlas) == repackedAtlas, "Dynamically generated atlas did not restore its exact original");
+
+        string moved = Path.Combine(Path.GetDirectoryName(atlas), "ui_atlas_contents_new_season.npk");
+        File.Move(atlas, moved);
+        LocalizationJob.Run(equipment.Game, equipment.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(equipment.Memory), prepareOnly: true, sessionMode: true,
+            onBuildVerified: build => equipmentBuild = build);
+        ApplyEquipment();
+        Require(!File.Exists(atlas) && Fingerprint(moved) == atlasPatched, "Renamed atlas did not reuse matching sprite rules");
+        Require(LocalizationJob.RestoreSession(equipment.Game, equipment.Reports) == LocalizationJob.RestoreResult.Restored &&
+            Fingerprint(moved) == repackedAtlas, "Renamed atlas did not restore to its exact original");
+        Console.WriteLine("Passed: UI preparation, transactional install, rollback, restore, and repacked and renamed atlas reuse.");
     }
 
     var unsupported = CreateFixture(root, "unsupported");

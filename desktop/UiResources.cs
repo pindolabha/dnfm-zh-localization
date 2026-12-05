@@ -8,6 +8,9 @@ internal static partial class LocalizationJob
     private sealed record UiPatch(UiResource Resource, Payload Payload, byte[] Original);
     private static readonly Lazy<Dictionary<UiResource, byte[]>> PreparedUi = new(ReadBundledUi);
 
+    private static bool IsAtlas(string name) => name.StartsWith("ui_atlas_", StringComparison.Ordinal) ||
+        name.StartsWith("sprite_item_", StringComparison.Ordinal) || name.StartsWith("sprite_ui_", StringComparison.Ordinal);
+
     private static string UiPath(string game, string name)
     {
         if (name == EquipmentName) return Path.Combine(game, "DNFM_Data", EquipmentName);
@@ -28,7 +31,7 @@ internal static partial class LocalizationJob
         foreach (var entry in catalog.RootElement.EnumerateArray())
         {
             var name = entry.GetProperty("Name").GetString();
-            if (name != EquipmentName && !name.EndsWith(".npk", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name != EquipmentName && (!name.EndsWith(".npk", StringComparison.OrdinalIgnoreCase) || IsAtlas(name))) continue;
             var resource = new UiResource(name, entry.GetProperty("Original").GetString().ToUpperInvariant(),
                 entry.GetProperty("Patched").GetString().ToUpperInvariant());
             var patchEntry = zip.GetEntry(name) ?? throw new InvalidDataException($"缺少内置界面资源：{name}");
@@ -43,11 +46,11 @@ internal static partial class LocalizationJob
         return result;
     }
 
-    private static List<UiPatch> ReadUiPatches(string game, out string installedFontHash)
+    private static List<UiPatch> ReadUiPatches(string game, IReadOnlyDictionary<UiResource, byte[]> images, out string installedFontHash)
     {
         installedFontHash = null;
         var result = new List<UiPatch>();
-        foreach (var (resource, translated) in PreparedUi.Value)
+        foreach (var (resource, translated) in PreparedUi.Value.Concat(images))
         {
             string name = resource.Name;
             string path = UiPath(game, name);

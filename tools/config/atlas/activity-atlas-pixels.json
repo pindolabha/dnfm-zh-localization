@@ -1,4 +1,20 @@
 {
+  "ui_atlas_scene_firstchargepopupui.npk": {
+    "M6UI_FirstChargePackage_Btn01": "f2e0ff99bc861c1ca9922099e45442d913f128180768bcac1212dd2ea97597bf",
+    "M6UI_FirstChargePackage_Btn03": "230813fd1d39361d9d70a19b7b072c53694750e83dee8c137d0ddaefc2205d8f",
+    "M6UI_FirstChargePackage_BtnGetReward01": "d8eae48627cda61c4f570fda1059c89850ae662e90e655e4421153a704c978e9",
+    "M6UI_FirstChargePackage_BtnCharge01": "10763cd8e9129b1d13951305c66d46f55019676ec00cb3f16b00002e4f7152b2",
+    "M6UI_FirstChargePackage_Type1MainBG": "db5263f406135538b9bc4d8c7ec241d04ed363bfbd4a6e8c9c12750b59874daf"
+  },
+  "ui_atlas_scene_armorypopupui.npk": {
+    "CMDFUI_ArmoryPopUpUI_Change_Text": "ccfee42fa8a5763fa595551e1e7e92164d3603bc7540169ec5a0500f993b7632"
+  },
+  "sprite_ui_prefabs_newitemicon.npk": {
+    "UI_ItemIconLookTag_1000": "6920ecd7c20a90e382c3713fa0af69dc486c044e294830b60c90f83562a9494e",
+    "UI_ItemIconLookEquipmentTag_1000": "43f0fa655f426c1e35afd2d803d1bdb7b2c923c9a3813c4641bc4aa99806b5d8",
+    "UI_ItemIconEquipmentTag_1000": "0100c5aa137adb1050f78c48022976d00a8277d54d14bc4277e6ef7ba01f973b",
+    "UI_ItemIconBindedTag_1000": "6bc9da2e22127252aa9dedd9c6c4b9e1594c8727535a46bdb4799bdf6f912d09"
+  },
   "sprite_item_03_new_equipment_10_title.npk": {
     "511": "fd3023501d21c746efbb25d379b99ed0d2ad7d7acd1f446a4152226378dfb010"
   },
@@ -149,12 +165,17 @@
   "ui_atlas_contents_shoppkgterashuffle.npk": {
     "KMDFUI_PKGTeraShuffle_PkgBG01": "403bf6b624d06f283bd992a113ec1abe59569213556bf8158056ba9c4c5b5d49",
     "KMDFUI_PKGTeraShuffle_PkgBG02": "04e216c740ff4da01800a0ef6ca087218c8666170c68ccece5f44e2f10610d7a",
-    "KMDFUI_PKGTeraShuffle_Title": "d773df5197ad805975e5b1d0258cd19a8c71b69d5e2db483c03c66c2f112f9c5"
+    "KMDFUI_PKGTeraShuffle_Title": "d773df5197ad805975e5b1d0258cd19a8c71b69d5e2db483c03c66c2f112f9c5",
+    "KMDFUI_PKGTeraShuffle_BtnShuffledim": "896ab9dd6177f017570f17064d36ac27c53ef8605820faf54d110682408c9bcf",
+    "KMDFUI_PKGTeraShuffle_BtnShuffle": "7837f55c547988e0c5d739c918487373624ef04f04d062e7225611aba135fabc",
+    "KMDFUI_PKGTeraShuffle_BtnPreview2": "53d3b68156205cfa692a973f3d0d4082da765d793da7e7a193f68f27eb29f229",
+    "KMDFUI_PKGTeraShuffle_BtnPreview": "0076d5860a51666efe12b69cfa2e704290de8163b66f597d82b0eb3fef6f3936"
   },
   "ui_atlas_contents_temporaryevent.npk": {
     "KMDFUI_NewChangejobBuff_MainTagActive": "b521dcfc8649b2876297f9497045ad44ca098bde233459716296dcc0049143aa"
   },
   "ui_atlas_common.npk": {
+    "KMDFUI_Common_itemMark_C1": "c6d2d50714436382b7e78d233557e635c703545597169bcafab6f5ab2b5f15ec",
     "M5UI_Common_CompleteStamp": "201a383df85d516fff94ea7f76b05c52dc10e584f47b17f1d5c9e2eebc3196cc",
     "UI_CompleteStamp": "4ae5c6466ed52d92a3805e5a57e3170d85dc1ecf728bae0e362b21cdf233fe03"
   },
@@ -168,5 +189,24 @@
     "GLBUI_TownHUD_BtnWelcomeToArad": "2ce33c4b839c02ad33105244f47d29d963a2921113d532f63bd295b92d9398de",
     "M7UI_TownHUD_BtnAdventureTxt": "2662108426aae6444e19c3de88e3622cd306033479ab5e10910bd605d22a559f",
     "M8UI_TownHUD_BtnGroupCharacterTxt": "efd15c4d60345c804831c5797631eea18ba9af17f5035ffe5ba8e338928e9a57"
+  },
+  "ui_atlas_contents_event_trueorfalse.npk": {
+    "KMDFUI_TrueorFalse_Title": "6baf9dd9c250ae382cd0fd91073a82054d814448ecad893927b91815d083ace1",
+    "KMDFUI_TrueorFalse_SubTitle": "bd03b4d5ab24b28ffa9a0b783b5db7fdcc77f06cfed9a21a88df811ba93aa8f8"
+  },
+  "ui_atlas_contents_pass_avatar.npk": {
+    "KMDFUI_Pass_Avatar_Title": "687d6dad1e2d9bc7257159fc899986d7a395b4b4ce7429cb99f1bd9347c52ee1"
+  },
+  "ui_atlas_contents_shop_passarad.npk": {
+    "KMDFUI_Shop_PassArad_Title": "e458deb49949f3e6e77467919a726a71f0ecebb1ccde533f09f323582a4e674c"
+  },
+  "ui_atlas_contents_shop_passavatar.npk": {
+    "KMDFUI_Shop_PassAvatar_Title": "3c2d3f3581a15f51428f59d3ae7e2c170527945969db79ca713258b5860aa738"
+  },
+  "ui_atlas_contents_pass.npk": {
+    "KMDFUI_Pass_BannerBG02_Selected": "fd52d3c17524c5fb5766bbccb3f5d26790111189f3253cd4637ccea1fb6af9cb",
+    "KMDFUI_Pass_BannerBG02": "0ede053e761aa62142b05f2fbca9994000f9644e49fdd825eb6f504b62cfbd6a",
+    "KMDFUI_Pass_BannerBG01": "143a6c16e51b06bbdcfc725e34ce332b0066e3ea1085a4b0199e59fa1755f11a",
+    "KMDFUI_Pass_BannerBG01_Selected": "52e3acb1020df95df3c4dfd0a45cc1ce6977e38079bb1c1eed0f9100ee453288"
   }
 }

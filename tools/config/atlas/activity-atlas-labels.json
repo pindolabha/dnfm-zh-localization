@@ -1,19 +1,191 @@
 {
+  "ui_atlas_scene_firstchargepopupui.npk": [
+    "M6UI_FirstChargePackage_",
+    [
+      [
+        "Btn01",
+        "前往赛拉充值",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "前往赛拉充值",
+          "style": "gradient",
+          "box": [
+            42,
+            15,
+            210,
+            40
+          ],
+          "textBox": [
+            45,
+            18,
+            207,
+            37
+          ],
+          "foreground": [
+            140,
+            56,
+            165
+          ]
+        }
+      ],
+      [
+        "Btn03",
+        "奖励已领取",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "奖励已领取",
+          "style": "gradient",
+          "box": [
+            61,
+            14,
+            194,
+            42
+          ],
+          "textBox": [
+            65,
+            18,
+            190,
+            38
+          ],
+          "foreground": [
+            107,
+            101,
+            107
+          ]
+        }
+      ],
+      [
+        "BtnGetReward01",
+        "领取奖励",
+        "retouch",
+        [
+          260,
+          236,
+          714,
+          722
+        ],
+        null,
+        "#ffdd43",
+        {
+          "source_colors": [
+            "#ffdf35",
+            "#ffbc29"
+          ],
+          "tolerance": 105,
+          "grow": 4
+        }
+      ],
+      [
+        "BtnCharge01",
+        "前往赛拉充值",
+        "retouch",
+        [
+          69,
+          250,
+          922,
+          722
+        ],
+        null,
+        "#eaf1ff",
+        {
+          "source_colors": [
+            "#e7efff",
+            "#c5d8f7"
+          ],
+          "tolerance": 99,
+          "grow": 3
+        }
+      ],
+      [
+        "Type1MainBG",
+        "首充礼物",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              299,
+              70,
+              685,
+              154
+            ],
+            "fill": "#24204f",
+            "outline": "#514687",
+            "radius": 20
+          },
+          "sections": [
+            {
+              "text": "首充礼物",
+              "box": [
+                309,
+                71,
+                673,
+                153
+              ],
+              "colors": [
+                "#d997ff",
+                "#2b205f",
+                "#595da4",
+                "#ffffff",
+                "#aba5fc"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
   "ui_atlas_contents_event.npk": [
     "KMDFUI_MonthlyAttendance_",
     [
       [
         "MainBG02",
         "阿拉德大陆签到",
-        "preserve",
-        [
-          68,
-          37,
-          565,
-          191
-        ],
-        "#833016",
-        "#fff0b8"
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              65,
+              14,
+              510,
+              108
+            ],
+            "fill": "#712513",
+            "outline": "#b35729",
+            "radius": 20
+          },
+          "sections": [
+            {
+              "text": "阿拉德大陆签到",
+              "box": [
+                69,
+                18,
+                505,
+                104
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": true
+            }
+          ]
+        }
       ],
       [
         "SecondBtn01",
@@ -140,15 +312,130 @@
       [
         "Title",
         "热腾腾的鲫鱼饼店",
-        "preserve",
-        [
-          160,
-          180,
-          840,
-          820
-        ],
-        "#653113",
-        "#fff3ab"
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "热腾腾",
+              "box": [
+                140,
+                0,
+                330,
+                47
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "鲫鱼饼店",
+              "box": [
+                68,
+                43,
+                415,
+                132
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": true
+            }
+          ],
+          "keep_polygons": [
+            [
+              [
+                9,
+                58
+              ],
+              [
+                35,
+                21
+              ],
+              [
+                77,
+                1
+              ],
+              [
+                119,
+                9
+              ],
+              [
+                145,
+                35
+              ],
+              [
+                132,
+                39
+              ],
+              [
+                87,
+                35
+              ],
+              [
+                55,
+                48
+              ],
+              [
+                61,
+                90
+              ],
+              [
+                26,
+                86
+              ]
+            ],
+            [
+              [
+                350,
+                15
+              ],
+              [
+                420,
+                9
+              ],
+              [
+                457,
+                19
+              ],
+              [
+                469,
+                59
+              ],
+              [
+                453,
+                84
+              ],
+              [
+                432,
+                94
+              ],
+              [
+                438,
+                60
+              ],
+              [
+                400,
+                52
+              ],
+              [
+                357,
+                47
+              ]
+            ]
+          ]
+        }
       ],
       [
         "BtnInfo2",
@@ -288,16 +575,49 @@
     [
       [
         "Title",
-        "阻止白斯！\n消耗疲劳值，守住白斯想吞掉的奖励",
-        "preserve",
-        [
-          40,
-          120,
-          960,
-          880
-        ],
+        "阻止白斯！",
+        "lettering",
         null,
-        "#ffcf7a"
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "阻止白斯！",
+              "box": [
+                30,
+                0,
+                685,
+                111
+              ],
+              "colors": [
+                "#ff8528",
+                "#4a1a19",
+                "#ac4b24",
+                "#fff5c7",
+                "#f57d2d"
+              ],
+              "fit": true
+            },
+            {
+              "text": "消耗疲劳值，守住白斯想吞掉的奖励！",
+              "box": [
+                35,
+                108,
+                680,
+                149
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": true
+            }
+          ]
+        }
       ],
       [
         "Weekly01",
@@ -473,11 +793,49 @@
     [
       [
         "Title",
-        "追光的\n哥布林",
-        "preserve",
+        "追光的哥布林",
+        "lettering",
         null,
         null,
-        "#fff0b2"
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "追光的",
+              "box": [
+                0,
+                10,
+                430,
+                148
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "哥布林",
+              "box": [
+                240,
+                150,
+                710,
+                299
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            }
+          ]
+        }
       ],
       [
         "Btn",
@@ -539,10 +897,31 @@
       [
         "Title",
         "联盟之战！",
-        "preserve",
+        "lettering",
         null,
         null,
-        "#ffca9f"
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "联盟之战！",
+              "box": [
+                8,
+                0,
+                622,
+                118
+              ],
+              "colors": [
+                "#ff8528",
+                "#4a1a19",
+                "#ac4b24",
+                "#fff5c7",
+                "#f57d2d"
+              ],
+              "fit": true
+            }
+          ]
+        }
       ],
       [
         "SpeechBubble",
@@ -754,15 +1133,50 @@
       [
         "BG",
         "积分商城",
-        "preserve",
-        [
-          225,
-          54,
-          758,
-          278
-        ],
-        "#57321d",
-        "#ffe9aa"
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              210,
+              30,
+              701,
+              168
+            ],
+            "fill": "#211818",
+            "outline": "#a66933",
+            "radius": 18
+          },
+          "sections": [
+            {
+              "text": "积分商城",
+              "box": [
+                235,
+                45,
+                674,
+                161
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              352,
+              0,
+              560,
+              40
+            ]
+          ]
+        }
       ],
       [
         "BG",
@@ -1170,10 +1584,98 @@
       [
         "Title",
         "阿拉德通行证",
-        "preserve",
+        "lettering",
         null,
         null,
-        "#ffe6a6"
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "阿拉德",
+              "box": [
+                40,
+                5,
+                315,
+                160
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "通行证",
+              "box": [
+                300,
+                5,
+                563,
+                160
+              ],
+              "colors": [
+                "#a5f1ff",
+                "#153171",
+                "#286cad",
+                "#e7fcff",
+                "#30b8fa"
+              ],
+              "fit": true
+            }
+          ],
+          "keep_polygons": [
+            [
+              [
+                0,
+                110
+              ],
+              [
+                51,
+                114
+              ],
+              [
+                91,
+                139
+              ],
+              [
+                60,
+                152
+              ],
+              [
+                17,
+                143
+              ],
+              [
+                0,
+                124
+              ]
+            ],
+            [
+              [
+                529,
+                137
+              ],
+              [
+                603,
+                111
+              ],
+              [
+                602,
+                140
+              ],
+              [
+                568,
+                151
+              ],
+              [
+                527,
+                150
+              ]
+            ]
+          ]
+        }
       ],
       [
         "Pass01",
@@ -1220,12 +1722,213 @@
     "KMDFUI_PKGTeraShuffle_",
     [
       [
+        "BtnShuffledim",
+        "随机",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "随机",
+          "style": "gradient",
+          "box": [
+            14,
+            26,
+            62,
+            53
+          ],
+          "textBox": [
+            16,
+            28,
+            60,
+            51
+          ],
+          "foreground": [
+            33,
+            36,
+            33
+          ]
+        }
+      ],
+      [
+        "BtnShuffle",
+        "随机",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "随机",
+          "style": "regional-ink",
+          "box": [
+            14,
+            26,
+            62,
+            53
+          ],
+          "foreground": [
+            66,
+            20,
+            123
+          ],
+          "tolerance": 210
+        }
+      ],
+      [
+        "BtnPreview2",
+        "可获得道具",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "可获得道具",
+          "style": "regional-ink",
+          "box": [
+            29,
+            5,
+            138,
+            26
+          ],
+          "foreground": [
+            123,
+            4,
+            123
+          ],
+          "tolerance": 210
+        }
+      ],
+      [
+        "BtnPreview",
+        "可获得道具",
+        "ocr-label",
+        null,
+        "#000000",
+        "#ffffff",
+        {
+          "translation": "可获得道具",
+          "style": "regional-ink",
+          "box": [
+            29,
+            5,
+            138,
+            26
+          ],
+          "foreground": [
+            74,
+            24,
+            132
+          ],
+          "tolerance": 210
+        }
+      ],
+      [
         "Title",
         "希莫娜的泰拉补给",
-        "preserve",
+        "lettering",
         null,
         null,
-        "#a9ffe8"
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "希莫娜的",
+              "box": [
+                70,
+                16,
+                400,
+                181
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "泰拉补给",
+              "box": [
+                388,
+                9,
+                828,
+                183
+              ],
+              "colors": [
+                "#1eeca5",
+                "#162c46",
+                "#27828f",
+                "#aafff1",
+                "#20c6b2"
+              ],
+              "fit": true
+            }
+          ],
+          "keep_polygons": [
+            [
+              [
+                3,
+                77
+              ],
+              [
+                53,
+                50
+              ],
+              [
+                92,
+                56
+              ],
+              [
+                112,
+                111
+              ],
+              [
+                83,
+                171
+              ],
+              [
+                44,
+                194
+              ],
+              [
+                2,
+                147
+              ]
+            ],
+            [
+              [
+                801,
+                69
+              ],
+              [
+                851,
+                41
+              ],
+              [
+                898,
+                56
+              ],
+              [
+                898,
+                113
+              ],
+              [
+                859,
+                177
+              ],
+              [
+                804,
+                194
+              ],
+              [
+                792,
+                145
+              ]
+            ]
+          ]
+        }
       ],
       [
         "PkgBG01",
@@ -1400,10 +2103,98 @@
       [
         "Title",
         "阿拉德通行证",
-        "preserve",
+        "lettering",
         null,
         null,
-        "#ffe6a6"
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "阿拉德",
+              "box": [
+                37,
+                5,
+                261,
+                131
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "通行证",
+              "box": [
+                251,
+                5,
+                458,
+                131
+              ],
+              "colors": [
+                "#a5f1ff",
+                "#153171",
+                "#286cad",
+                "#e7fcff",
+                "#30b8fa"
+              ],
+              "fit": true
+            }
+          ],
+          "keep_polygons": [
+            [
+              [
+                0,
+                87
+              ],
+              [
+                46,
+                94
+              ],
+              [
+                75,
+                114
+              ],
+              [
+                53,
+                128
+              ],
+              [
+                17,
+                121
+              ],
+              [
+                0,
+                101
+              ]
+            ],
+            [
+              [
+                422,
+                113
+              ],
+              [
+                490,
+                88
+              ],
+              [
+                492,
+                115
+              ],
+              [
+                466,
+                127
+              ],
+              [
+                425,
+                124
+              ]
+            ]
+          ]
+        }
       ],
       [
         "ListRewardTitle01",
@@ -1928,9 +2719,30 @@
       ]
     ]
   ],
+  "ui_atlas_scene_armorypopupui.npk": [
+    "",
+    [
+      ["CMDFUI_ArmoryPopUpUI_Change_Text", "更换", "clear", null, "#000000", "#c5f35a", {"stroke": 0}]
+    ]
+  ],
+  "sprite_ui_prefabs_newitemicon.npk": [
+    "",
+    [
+      ["UI_ItemIconLookTag_1000", "外观", "retouch", [92, 90, 585, 610], "#000000", "#c6ff9c",
+        {"source_colors": ["#adfb63", "#c6ff9c"], "tolerance": 110, "grow": 1, "angle": 45, "size": 15}],
+      ["UI_ItemIconLookEquipmentTag_1000", "已装备", "retouch", [40, 28, 705, 665], "#000000", "#c6ff9c",
+        {"source_colors": ["#adfb6b", "#ceffad"], "tolerance": 110, "grow": 1, "angle": 45, "size": 13}],
+      ["UI_ItemIconEquipmentTag_1000", "已装备", "retouch", [42, 30, 710, 640], "#000000", "#ffc537",
+        {"source_colors": ["#ffaa00", "#ffc700"], "tolerance": 100, "grow": 1, "angle": 45, "size": 13}],
+      ["UI_ItemIconBindedTag_1000", "冒险团", "retouch", [42, 60, 700, 710], "#000000", "#f7be73",
+        {"source_colors": ["#f7b263", "#efbe73"], "tolerance": 115, "grow": 1, "angle": 45, "size": 13}]
+    ]
+  ],
   "ui_atlas_common.npk": [
     "",
     [
+      ["KMDFUI_Common_itemMark_C1", "冒险团", "retouch", [42, 60, 700, 730], "#000000", "#f7be73",
+        {"source_colors": ["#f7b66b", "#efbe73"], "tolerance": 115, "grow": 1, "angle": 45, "size": 13}],
       [
         "UI_CompleteStamp",
         "完成!",
@@ -1975,6 +2787,437 @@
           "tolerance": 90,
           "grow": 1,
           "stroke": 0
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_event_trueorfalse.npk": [
+    "",
+    [
+      [
+        "KMDFUI_TrueorFalse_Title",
+        "是真是假",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "是真是假",
+              "box": [
+                0,
+                2,
+                447,
+                122
+              ],
+              "colors": [
+                "#ff8528",
+                "#4a1a19",
+                "#ac4b24",
+                "#fff5c7",
+                "#f57d2d"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_SubTitle",
+        "月光酒馆的传闻",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "月光酒馆的传闻",
+              "box": [
+                1,
+                0,
+                297,
+                46
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_pass_avatar.npk": [
+    "",
+    [
+      [
+        "KMDFUI_Pass_Avatar_Title",
+        "人偶剧团通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "人偶剧团通行证",
+              "box": [
+                2,
+                3,
+                452,
+                133
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shop_passarad.npk": [
+    "",
+    [
+      [
+        "KMDFUI_Shop_PassArad_Title",
+        "阿拉德通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "阿拉德",
+              "box": [
+                40,
+                5,
+                315,
+                160
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "通行证",
+              "box": [
+                300,
+                5,
+                563,
+                160
+              ],
+              "colors": [
+                "#a5f1ff",
+                "#153171",
+                "#286cad",
+                "#e7fcff",
+                "#30b8fa"
+              ],
+              "fit": true
+            }
+          ],
+          "keep_polygons": [
+            [
+              [
+                0,
+                110
+              ],
+              [
+                51,
+                114
+              ],
+              [
+                91,
+                139
+              ],
+              [
+                60,
+                152
+              ],
+              [
+                17,
+                143
+              ],
+              [
+                0,
+                124
+              ]
+            ],
+            [
+              [
+                529,
+                137
+              ],
+              [
+                603,
+                111
+              ],
+              [
+                602,
+                140
+              ],
+              [
+                568,
+                151
+              ],
+              [
+                527,
+                150
+              ]
+            ]
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shop_passavatar.npk": [
+    "",
+    [
+      [
+        "KMDFUI_Shop_PassAvatar_Title",
+        "人偶剧团通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "人偶剧团通行证",
+              "box": [
+                3,
+                0,
+                516,
+                120
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "赛季剩余",
+              "box": [
+                254,
+                119,
+                416,
+                154
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            },
+            {
+              "text": "天",
+              "box": [
+                458,
+                119,
+                513,
+                154
+              ],
+              "colors": [
+                "#ffc75c",
+                "#522516",
+                "#a7682e",
+                "#fff8d3",
+                "#f6a92f"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_pass.npk": [
+    "",
+    [
+      [
+        "KMDFUI_Pass_BannerBG02_Selected",
+        "人偶剧团通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              108,
+              27,
+              263,
+              69
+            ],
+            "fill": "#f8deac",
+            "outline": "#b38b4e",
+            "radius": 8
+          },
+          "sections": [
+            {
+              "text": "人偶剧团通行证",
+              "box": [
+                108,
+                27,
+                263,
+                69
+              ],
+              "colors": [
+                "#322222",
+                "#f1d4a0",
+                "#f9e0ab",
+                "#5c321e",
+                "#271812"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_BannerBG02",
+        "人偶剧团通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              108,
+              27,
+              263,
+              69
+            ],
+            "fill": "#3a3534",
+            "outline": "#77624d",
+            "radius": 8
+          },
+          "sections": [
+            {
+              "text": "人偶剧团通行证",
+              "box": [
+                108,
+                27,
+                263,
+                69
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_BannerBG01",
+        "阿拉德通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              111,
+              26,
+              258,
+              69
+            ],
+            "fill": "#3a3534",
+            "outline": "#77624d",
+            "radius": 8
+          },
+          "sections": [
+            {
+              "text": "阿拉德通行证",
+              "box": [
+                111,
+                26,
+                258,
+                69
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_BannerBG01_Selected",
+        "阿拉德通行证",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              111,
+              26,
+              258,
+              69
+            ],
+            "fill": "#f8deac",
+            "outline": "#b38b4e",
+            "radius": 8
+          },
+          "sections": [
+            {
+              "text": "阿拉德通行证",
+              "box": [
+                111,
+                26,
+                258,
+                69
+              ],
+              "colors": [
+                "#322222",
+                "#f1d4a0",
+                "#f9e0ab",
+                "#5c321e",
+                "#271812"
+              ],
+              "fit": true
+            }
+          ]
         }
       ]
     ]

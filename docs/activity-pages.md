@@ -46,6 +46,18 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 
 ## 自动识别图里的韩文
 
+用 `--discover-ui` 从已安装的客户端找候选资源。它枚举 UI 图集和活动、战令、商城、委托等界面的独立图片，也收集这些场景资源包引用的图集。候选清单 `ui-image-candidates.json` 会记录资源从哪里发现。文件名只用来划定资源类型，是否有韩文需要读图判断。
+
+```powershell
+# 枚举候选，也可以加 --match 缩小首次扫描的范围
+python tools/Scan-ActivityAtlasText.py D:/DNFM output/ui-discovery --discover-ui --list-candidates
+python tools/Scan-ActivityAtlasText.py D:/DNFM output/ui-ocr --discover-ui --match 'pass|event|shop|elite|proofarena|magicallock' --propose tools/config/text/image-ui-glossary.json --regions --export-rules
+```
+
+桌面助手查找已审核的小图时会扫描本机 UI 图集。图集即使移动或改名，只要 Sprite 名和原始像素都吻合，且已有规则无冲突，就能重新生成。新的候选图中，两次识别结果一致、命中术语表、可以安全排版的单行按钮或透明字图，能导出到报告下面的 `image-rules`。平滑渐变按钮也会尝试从文字两侧推算底色，判断字形能否分离，只擦除文字区域内符合该颜色模型的像素。看过预览后，可把这目录放在 EXE 旁边。整张海报、复杂艺术字、独立大图仍先进入报告。左边菜单、说明等普通界面文字继续由文字资源处理。
+
+`--regions` 额外按 OCR 词框寻找连续的韩文区域。两次预处理必须在相同位置识别到同一词条或同一译文，邻近的数字、英文和图标要留出足够间距。程序会按局部底色生成预览，同一张图可导出多条互不重叠的替换规则。词库里的已复核 OCR 异体按完整词条匹配。检查生成结果时，重点看常态、禁用状态及其他文字是否保留。
+
 `Scan-ActivityAtlasText.py` 使用 Windows 本地韩文 OCR。Python 继续使用构建图集所需的 UnityPy 和 Pillow。Windows 需启用韩文「光学字符识别」语言功能。OCR 在本机运行，按新增或改变的图片输出原文候选、坐标和预览。
 
 ~~~powershell

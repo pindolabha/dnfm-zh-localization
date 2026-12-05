@@ -47,7 +47,14 @@ def retouch(image, box, colors, tolerance, grow):
 
 def lettering(original, recipe, font_path):
     """Render a Chinese title or its matching FX, preserving approved decoration crops."""
-    result = Image.new("RGBA", original.size)
+    plate = recipe.get("plate")
+    result = original.copy() if plate else Image.new("RGBA", original.size)
+    if plate:
+        left, top, right, bottom = plate["box"]
+        bounds = (left, top, right - 1, bottom - 1)
+        draw = ImageDraw.Draw(result)
+        draw.rounded_rectangle(bounds, radius=plate.get("radius", 0),
+                               fill=plate["fill"], outline=plate["outline"], width=2)
     for box in recipe.get("keep", []):
         result.paste(original.crop(box), box[:2])
     for shape in recipe.get("keep_polygons", []):
@@ -68,9 +75,14 @@ def lettering(original, recipe, font_path):
         left, top, right, bottom = font.getbbox(text, stroke_width=3)
         mask = Image.new("L", (right - left, bottom - top))
         ImageDraw.Draw(mask).text((-left, -top), text, font=font, fill=255, stroke_width=3, stroke_fill=255)
-        mask = mask.crop(mask.getbbox()).resize((w - 10, h - 13), Image.Resampling.LANCZOS)
+        mask = mask.crop(mask.getbbox())
+        if section.get("fit"):
+            # Preserve the glyph proportions for longer names and compact tabs.
+            mask.thumbnail((w - 10, h - 13), Image.Resampling.LANCZOS)
+        else:
+            mask = mask.resize((w - 10, h - 13), Image.Resampling.LANCZOS)
         glyph = Image.new("L", (w, h))
-        glyph.paste(mask, (5, 4))
+        glyph.paste(mask, ((w - mask.width) // 2, (h - mask.height) // 2 - 2) if section.get("fit") else (5, 4))
 
         def layer(color, alpha, shift=(0, 0)):
             rgba = Image.new("RGBA", (w, h), color)

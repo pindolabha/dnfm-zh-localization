@@ -102,7 +102,8 @@ internal static partial class LocalizationJob
                 progress("正在准备装备、界面和图片资源…");
             }
             string installedFontHash = null;
-            var ui = sessionMode ? ReadUiPatches(game, out installedFontHash) : [];
+            var images = sessionMode ? GetImagePatches(game, Path.Combine(reports, gameId), usePreparedOnly, progress) : NoImagePatches;
+            var ui = sessionMode ? ReadUiPatches(game, images, out installedFontHash) : [];
             bool translatedFont = installedFontHash != null || ui.Any(item => item.Resource.Name == EquipmentName);
             string fontProfile = translatedFont ? "translated-font" : "original-font";
             string cache = Path.Combine(currentReportDir, $"cache-{GeneratorId}-{fontProfile}");
