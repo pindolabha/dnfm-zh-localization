@@ -307,138 +307,10 @@
     ]
   ],
   "ui_atlas_contents_event_bungeoppangevent.npk": [
-    "KMDFUI_BungeoPPangEvent_",
+    "",
     [
       [
-        "Title",
-        "热腾腾的鲫鱼饼店",
-        "lettering",
-        null,
-        null,
-        "#ffffff",
-        {
-          "sections": [
-            {
-              "text": "热腾腾",
-              "box": [
-                140,
-                0,
-                330,
-                47
-              ],
-              "colors": [
-                "#ffc75c",
-                "#522516",
-                "#a7682e",
-                "#fff8d3",
-                "#f6a92f"
-              ],
-              "fit": true
-            },
-            {
-              "text": "鲫鱼饼店",
-              "box": [
-                68,
-                43,
-                415,
-                132
-              ],
-              "colors": [
-                "#fff0cd",
-                "#381815",
-                "#9d6430",
-                "#fff6d4",
-                "#ecd3aa"
-              ],
-              "fit": true
-            }
-          ],
-          "keep_polygons": [
-            [
-              [
-                9,
-                58
-              ],
-              [
-                35,
-                21
-              ],
-              [
-                77,
-                1
-              ],
-              [
-                119,
-                9
-              ],
-              [
-                145,
-                35
-              ],
-              [
-                132,
-                39
-              ],
-              [
-                87,
-                35
-              ],
-              [
-                55,
-                48
-              ],
-              [
-                61,
-                90
-              ],
-              [
-                26,
-                86
-              ]
-            ],
-            [
-              [
-                350,
-                15
-              ],
-              [
-                420,
-                9
-              ],
-              [
-                457,
-                19
-              ],
-              [
-                469,
-                59
-              ],
-              [
-                453,
-                84
-              ],
-              [
-                432,
-                94
-              ],
-              [
-                438,
-                60
-              ],
-              [
-                400,
-                52
-              ],
-              [
-                357,
-                47
-              ]
-            ]
-          ]
-        }
-      ],
-      [
-        "BtnInfo2",
+        "KMDFUI_BungeoPPangEvent_BtnInfo2",
         "温暖阿拉德",
         "panel",
         [
@@ -451,7 +323,7 @@
         "#4c2307"
       ],
       [
-        "BubbleTxt",
+        "KMDFUI_BungeoPPangEvent_BubbleTxt",
         "精锐地下城低概率掉落\n可交易的黄金鲫鱼饼",
         "panel",
         [
@@ -464,7 +336,7 @@
         "#164887"
       ],
       [
-        "Bung01Txt",
+        "KMDFUI_BungeoPPangEvent_Bung01Txt",
         "豆",
         "clear",
         null,
@@ -472,7 +344,7 @@
         "#fbfdff"
       ],
       [
-        "Bung02Txt",
+        "KMDFUI_BungeoPPangEvent_Bung02Txt",
         "奶油",
         "clear",
         null,
@@ -480,7 +352,7 @@
         "#fbfdff"
       ],
       [
-        "Bung03Txt",
+        "KMDFUI_BungeoPPangEvent_Bung03Txt",
         "披萨",
         "clear",
         null,
@@ -488,7 +360,7 @@
         "#fbfdff"
       ],
       [
-        "Bung04Txt",
+        "KMDFUI_BungeoPPangEvent_Bung04Txt",
         "薄荷巧克力",
         "clear",
         null,
@@ -496,7 +368,7 @@
         "#fbfdff"
       ],
       [
-        "TabLock",
+        "KMDFUI_BungeoPPangEvent_TabLock",
         "即将开放",
         "panel",
         [
@@ -509,7 +381,7 @@
         "#ffe099"
       ],
       [
-        "TabOpen",
+        "KMDFUI_BungeoPPangEvent_TabOpen",
         "开售",
         "panel",
         [
@@ -522,7 +394,7 @@
         "#ffffff"
       ],
       [
-        "MissionTxt",
+        "KMDFUI_BungeoPPangEvent_MissionTxt",
         "解锁鲫鱼饼食谱",
         "clear",
         null,
@@ -530,7 +402,7 @@
         "#dff7ff"
       ],
       [
-        "MissionRewards",
+        "KMDFUI_BungeoPPangEvent_MissionRewards",
         "鲫鱼饼内的道具",
         "panel",
         [
@@ -543,7 +415,7 @@
         "#ddf7ff"
       ],
       [
-        "BtnMake",
+        "KMDFUI_BungeoPPangEvent_BtnMake",
         "制作鲫鱼饼",
         "panel",
         [
@@ -556,7 +428,7 @@
         "#442500"
       ],
       [
-        "MissionComplete",
+        "KMDFUI_BungeoPPangEvent_MissionComplete",
         "已解锁",
         "panel",
         [
@@ -567,14 +439,191 @@
         ],
         "#79d1ff",
         "#104374"
+      ],
+      [
+        "KMDFUI_BungeoPPangEvent_TabMission",
+        "任务",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              7,
+              7,
+              75,
+              34
+            ],
+            "fill": "#1764bc",
+            "outline": "#1764bc",
+            "radius": 5
+          },
+          "sections": [
+            {
+              "text": "任务",
+              "box": [
+                7,
+                7,
+                75,
+                34
+              ],
+              "colors": [
+                "#ffffff",
+                "#ffffff",
+                "#ffffff",
+                "#ffffff",
+                "#ffffff"
+              ],
+              "fit": true,
+              "solid": "#ffffff"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_BungeoPPangEvent_Title",
+        "热腾腾的鲫鱼饼店",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "keep_polygons": [
+            [
+              [
+                19,
+                49
+              ],
+              [
+                43,
+                16
+              ],
+              [
+                72,
+                2
+              ],
+              [
+                108,
+                3
+              ],
+              [
+                136,
+                23
+              ],
+              [
+                143,
+                36
+              ],
+              [
+                106,
+                35
+              ],
+              [
+                72,
+                41
+              ],
+              [
+                57,
+                53
+              ],
+              [
+                52,
+                78
+              ],
+              [
+                29,
+                77
+              ]
+            ],
+            [
+              [
+                344,
+                38
+              ],
+              [
+                365,
+                15
+              ],
+              [
+                416,
+                11
+              ],
+              [
+                448,
+                20
+              ],
+              [
+                467,
+                34
+              ],
+              [
+                469,
+                47
+              ],
+              [
+                453,
+                73
+              ],
+              [
+                436,
+                80
+              ],
+              [
+                422,
+                59
+              ],
+              [
+                385,
+                52
+              ]
+            ]
+          ],
+          "sections": [
+            {
+              "text": "热腾腾",
+              "box": [
+                141,
+                0,
+                332,
+                50
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            },
+            {
+              "text": "鲫鱼饼店",
+              "box": [
+                32,
+                43,
+                456,
+                135
+              ],
+              "colors": [
+                "#fff0cd",
+                "#381815",
+                "#9d6430",
+                "#fff6d4",
+                "#ecd3aa"
+              ],
+              "fit": false
+            }
+          ]
+        }
       ]
     ]
   ],
   "ui_atlas_contents_event_distortedbondevent.npk": [
-    "KMDFUI_DistortedBondEvent_",
+    "",
     [
       [
-        "Title",
+        "KMDFUI_DistortedBondEvent_Title",
         "阻止白斯！",
         "lettering",
         null,
@@ -620,7 +669,7 @@
         }
       ],
       [
-        "Weekly01",
+        "KMDFUI_DistortedBondEvent_Weekly01",
         "第1周",
         "clear",
         null,
@@ -628,7 +677,7 @@
         "#fff1be"
       ],
       [
-        "Weekly02",
+        "KMDFUI_DistortedBondEvent_Weekly02",
         "第2周",
         "clear",
         null,
@@ -636,7 +685,7 @@
         "#fff1be"
       ],
       [
-        "Weekly03",
+        "KMDFUI_DistortedBondEvent_Weekly03",
         "第3周",
         "clear",
         null,
@@ -644,7 +693,7 @@
         "#fff1be"
       ],
       [
-        "MissionBG",
+        "KMDFUI_DistortedBondEvent_MissionBG",
         "任务",
         "panel",
         [
@@ -657,7 +706,7 @@
         "#ffe6b5"
       ],
       [
-        "Mission_Btn01",
+        "KMDFUI_DistortedBondEvent_Mission_Btn01",
         "立即前往 »",
         "panel",
         [
@@ -670,7 +719,7 @@
         "#542a02"
       ],
       [
-        "Mission_Btn02",
+        "KMDFUI_DistortedBondEvent_Mission_Btn02",
         "一键阻止",
         "panel",
         [
@@ -683,7 +732,7 @@
         "#612a07"
       ],
       [
-        "Mission_Btn03",
+        "KMDFUI_DistortedBondEvent_Mission_Btn03",
         "已领取",
         "panel",
         [
@@ -696,7 +745,7 @@
         "#444444"
       ],
       [
-        "Slot_Btn01",
+        "KMDFUI_DistortedBondEvent_Slot_Btn01",
         "阻止",
         "panel",
         [
@@ -709,7 +758,7 @@
         "#612a07"
       ],
       [
-        "Slot_Btn02",
+        "KMDFUI_DistortedBondEvent_Slot_Btn02",
         "已领取",
         "panel",
         [
@@ -722,7 +771,7 @@
         "#444444"
       ],
       [
-        "Slot_TextMark01",
+        "KMDFUI_DistortedBondEvent_Slot_TextMark01",
         "已消失",
         "panel",
         [
@@ -735,7 +784,7 @@
         "#e9e9e9"
       ],
       [
-        "Slot_TextMark02",
+        "KMDFUI_DistortedBondEvent_Slot_TextMark02",
         "需要阻止",
         "panel",
         [
@@ -748,7 +797,7 @@
         "#c8edff"
       ],
       [
-        "Slot_TextMark03",
+        "KMDFUI_DistortedBondEvent_Slot_TextMark03",
         "进行中…",
         "panel",
         [
@@ -761,7 +810,7 @@
         "#9cc4e9"
       ],
       [
-        "Btn_EventInfo",
+        "KMDFUI_DistortedBondEvent_Btn_EventInfo",
         "活动信息",
         "panel",
         [
@@ -774,17 +823,45 @@
         "#f5d1d7"
       ],
       [
-        "SpeechBubble",
+        "KMDFUI_DistortedBondEvent_SpeechBubble",
         "你这家伙，有两下子。",
-        "panel",
-        [
-          65,
-          90,
-          935,
-          675
-        ],
-        "#dfdcdd",
-        "#2d2122"
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              10,
+              5,
+              147,
+              38
+            ],
+            "fill": "#c4c1bf",
+            "outline": "#c4c1bf",
+            "radius": 4
+          },
+          "sections": [
+            {
+              "text": "你这家伙，有两下子。",
+              "box": [
+                10,
+                5,
+                147,
+                38
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
       ]
     ]
   ],
@@ -2722,27 +2799,142 @@
   "ui_atlas_scene_armorypopupui.npk": [
     "",
     [
-      ["CMDFUI_ArmoryPopUpUI_Change_Text", "更换", "clear", null, "#000000", "#c5f35a", {"stroke": 0}]
+      [
+        "CMDFUI_ArmoryPopUpUI_Change_Text",
+        "更换",
+        "clear",
+        null,
+        "#000000",
+        "#c5f35a",
+        {
+          "stroke": 0
+        }
+      ]
     ]
   ],
   "sprite_ui_prefabs_newitemicon.npk": [
     "",
     [
-      ["UI_ItemIconLookTag_1000", "外观", "retouch", [92, 90, 585, 610], "#000000", "#c6ff9c",
-        {"source_colors": ["#adfb63", "#c6ff9c"], "tolerance": 110, "grow": 1, "angle": 45, "size": 15}],
-      ["UI_ItemIconLookEquipmentTag_1000", "已装备", "retouch", [40, 28, 705, 665], "#000000", "#c6ff9c",
-        {"source_colors": ["#adfb6b", "#ceffad"], "tolerance": 110, "grow": 1, "angle": 45, "size": 13}],
-      ["UI_ItemIconEquipmentTag_1000", "已装备", "retouch", [42, 30, 710, 640], "#000000", "#ffc537",
-        {"source_colors": ["#ffaa00", "#ffc700"], "tolerance": 100, "grow": 1, "angle": 45, "size": 13}],
-      ["UI_ItemIconBindedTag_1000", "冒险团", "retouch", [42, 60, 700, 710], "#000000", "#f7be73",
-        {"source_colors": ["#f7b263", "#efbe73"], "tolerance": 115, "grow": 1, "angle": 45, "size": 13}]
+      [
+        "UI_ItemIconLookTag_1000",
+        "外观",
+        "retouch",
+        [
+          92,
+          90,
+          585,
+          610
+        ],
+        "#000000",
+        "#c6ff9c",
+        {
+          "source_colors": [
+            "#adfb63",
+            "#c6ff9c"
+          ],
+          "tolerance": 110,
+          "grow": 1,
+          "angle": 45,
+          "size": 15
+        }
+      ],
+      [
+        "UI_ItemIconLookEquipmentTag_1000",
+        "已装备",
+        "retouch",
+        [
+          40,
+          28,
+          705,
+          665
+        ],
+        "#000000",
+        "#c6ff9c",
+        {
+          "source_colors": [
+            "#adfb6b",
+            "#ceffad"
+          ],
+          "tolerance": 110,
+          "grow": 1,
+          "angle": 45,
+          "size": 13
+        }
+      ],
+      [
+        "UI_ItemIconEquipmentTag_1000",
+        "已装备",
+        "retouch",
+        [
+          42,
+          30,
+          710,
+          640
+        ],
+        "#000000",
+        "#ffc537",
+        {
+          "source_colors": [
+            "#ffaa00",
+            "#ffc700"
+          ],
+          "tolerance": 100,
+          "grow": 1,
+          "angle": 45,
+          "size": 13
+        }
+      ],
+      [
+        "UI_ItemIconBindedTag_1000",
+        "冒险团",
+        "retouch",
+        [
+          42,
+          60,
+          700,
+          710
+        ],
+        "#000000",
+        "#f7be73",
+        {
+          "source_colors": [
+            "#f7b263",
+            "#efbe73"
+          ],
+          "tolerance": 115,
+          "grow": 1,
+          "angle": 45,
+          "size": 13
+        }
+      ]
     ]
   ],
   "ui_atlas_common.npk": [
     "",
     [
-      ["KMDFUI_Common_itemMark_C1", "冒险团", "retouch", [42, 60, 700, 730], "#000000", "#f7be73",
-        {"source_colors": ["#f7b66b", "#efbe73"], "tolerance": 115, "grow": 1, "angle": 45, "size": 13}],
+      [
+        "KMDFUI_Common_itemMark_C1",
+        "冒险团",
+        "retouch",
+        [
+          42,
+          60,
+          700,
+          730
+        ],
+        "#000000",
+        "#f7be73",
+        {
+          "source_colors": [
+            "#f7b66b",
+            "#efbe73"
+          ],
+          "tolerance": 115,
+          "grow": 1,
+          "angle": 45,
+          "size": 13
+        }
+      ],
       [
         "UI_CompleteStamp",
         "完成!",
@@ -2787,6 +2979,17 @@
           "tolerance": 90,
           "grow": 1,
           "stroke": 0
+        }
+      ],
+      [
+        "KDMFUI_Common_TextBestClear",
+        "最佳通关时间",
+        "clear",
+        null,
+        null,
+        "#ffd771",
+        {
+          "stroke": 1
         }
       ]
     ]
@@ -2851,6 +3054,528 @@
             }
           ]
         }
+      ],
+      [
+        "KMDFUI_TrueorFalse_BtnFalse",
+        "假",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              54,
+              12,
+              119,
+              45
+            ],
+            "fill": "#ad542f",
+            "outline": "#ad542f",
+            "radius": 3
+          },
+          "sections": [
+            {
+              "text": "假",
+              "box": [
+                54,
+                12,
+                119,
+                45
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_BtnHistory",
+        "已揭晓的传闻 »",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              19,
+              14,
+              198,
+              47
+            ],
+            "fill": "#955224",
+            "outline": "#955224",
+            "radius": 4
+          },
+          "sections": [
+            {
+              "text": "已揭晓的传闻 »",
+              "box": [
+                19,
+                14,
+                198,
+                47
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true,
+              "solid": "#fff1d0"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_BtnReSelect",
+        "重新选择",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              25,
+              13,
+              168,
+              49
+            ],
+            "fill": "#d4a123",
+            "outline": "#d4a123",
+            "radius": 4
+          },
+          "sections": [
+            {
+              "text": "重新选择",
+              "box": [
+                25,
+                13,
+                168,
+                49
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_BtnTalk",
+        "对话",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              21,
+              6,
+              103,
+              31
+            ],
+            "fill": "#442d1c",
+            "outline": "#442d1c",
+            "radius": 6
+          },
+          "sections": [
+            {
+              "text": "对话",
+              "box": [
+                21,
+                6,
+                103,
+                31
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true,
+              "solid": "#fff1d0"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_BtnTure",
+        "真",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              55,
+              12,
+              119,
+              45
+            ],
+            "fill": "#e5ad2a",
+            "outline": "#e5ad2a",
+            "radius": 3
+          },
+          "sections": [
+            {
+              "text": "真",
+              "box": [
+                55,
+                12,
+                119,
+                45
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_Deco02",
+        "今日传闻",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "今日传闻",
+              "box": [
+                36,
+                0,
+                148,
+                29
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              32,
+              27
+            ],
+            [
+              0,
+              29,
+              245,
+              36
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_HistoryPopupTitleBg",
+        "已揭晓的传闻",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              61,
+              7,
+              248,
+              39
+            ],
+            "fill": "#aa6834",
+            "outline": "#aa6834",
+            "radius": 3
+          },
+          "sections": [
+            {
+              "text": "已揭晓的传闻",
+              "box": [
+                61,
+                7,
+                248,
+                39
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true,
+              "solid": "#fff1d0"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_ReSelectPopupTitleBg",
+        "重新选择",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              65,
+              6,
+              244,
+              40
+            ],
+            "fill": "#aa6834",
+            "outline": "#aa6834",
+            "radius": 3
+          },
+          "sections": [
+            {
+              "text": "重新选择",
+              "box": [
+                65,
+                6,
+                244,
+                40
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true,
+              "solid": "#fff1d0"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_Reward",
+        "答对奖励",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              7,
+              14,
+              108,
+              49
+            ],
+            "fill": "#24180f",
+            "outline": "#24180f",
+            "radius": 6
+          },
+          "sections": [
+            {
+              "text": "答对奖励",
+              "box": [
+                7,
+                14,
+                108,
+                49
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true,
+              "solid": "#fff4c3"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_RewardDesc",
+        "今日传闻每天早上6点更新",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              74,
+              1,
+              501,
+              33
+            ],
+            "fill": "#774823",
+            "outline": "#774823",
+            "radius": 0
+          },
+          "sections": [
+            {
+              "text": "今日传闻每天早上6点更新",
+              "box": [
+                74,
+                1,
+                501,
+                33
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true,
+              "solid": "#fff4c3"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_StampFalse",
+        "假",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "假",
+              "box": [
+                36,
+                9,
+                95,
+                65
+              ],
+              "colors": [
+                "#a13d32",
+                "#71261e",
+                "#99392d",
+                "#b75645",
+                "#953727"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              131,
+              12
+            ],
+            [
+              0,
+              60,
+              131,
+              73
+            ],
+            [
+              0,
+              12,
+              19,
+              60
+            ],
+            [
+              111,
+              12,
+              131,
+              60
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_TrueorFalse_StampTure",
+        "真",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "真",
+              "box": [
+                36,
+                9,
+                95,
+                65
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              131,
+              12
+            ],
+            [
+              0,
+              60,
+              131,
+              73
+            ],
+            [
+              0,
+              12,
+              19,
+              60
+            ],
+            [
+              111,
+              12,
+              131,
+              60
+            ]
+          ]
+        }
       ]
     ]
   ],
@@ -2884,6 +3609,131 @@
               "fit": true
             }
           ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_Avatar_Btn_AllReceive",
+        "一键领取",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                100,
+                32,
+                228,
+                70
+              ],
+              "colors": [
+                "#fff0a4",
+                "#e5a23b",
+                "#ffe3a2"
+              ],
+              "tolerance": 130,
+              "grow": 3
+            }
+          ],
+          "sections": [
+            {
+              "text": "一键领取",
+              "box": [
+                91,
+                23,
+                235,
+                74
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_Avatar_Btn_Preview",
+        "装扮预览",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                13,
+                43,
+                94,
+                87
+              ],
+              "colors": [
+                "#ffdd7c",
+                "#fff1bc",
+                "#d28b30"
+              ],
+              "tolerance": 115,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "装扮预览",
+              "box": [
+                13,
+                42,
+                99,
+                83
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Pass_Avatar_ListRewardTitle01",
+        "免费通行证",
+        "clear",
+        null,
+        null,
+        "#533309",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_Pass_Avatar_ListRewardTitle02",
+        "额外奖励通行证",
+        "clear",
+        null,
+        null,
+        "#673b0e",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_Pass_Avatar_ListRewardTitle03",
+        "人偶剧团通行证",
+        "clear",
+        null,
+        null,
+        "#772c18",
+        {
+          "stroke": 0
         }
       ]
     ]
@@ -3216,6 +4066,2155 @@
                 "#271812"
               ],
               "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_event_newcharacterreserve05.npk": [
+    "",
+    [
+      [
+        "KMDFUI_NewCharacterReserve05Event_BG",
+        "封印与解放预登记礼盒",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              293,
+              280,
+              617,
+              313
+            ],
+            "fill": "#81625a",
+            "outline": "#b08b6d",
+            "radius": 6
+          },
+          "sections": [
+            {
+              "text": "封印与解放预登记礼盒",
+              "box": [
+                293,
+                280,
+                617,
+                313
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true,
+              "solid": "#fff1d0"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_NewCharacterReserve05Event_Btn",
+        "参与预登记",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              34,
+              14,
+              190,
+              46
+            ],
+            "fill": "#f4db94",
+            "outline": "#f4db94",
+            "radius": 5
+          },
+          "sections": [
+            {
+              "text": "参与预登记",
+              "box": [
+                34,
+                14,
+                190,
+                46
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_NewCharacterReserve05Event_Btn02",
+        "参与预登记",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              34,
+              14,
+              190,
+              46
+            ],
+            "fill": "#aba28c",
+            "outline": "#aba28c",
+            "radius": 5
+          },
+          "sections": [
+            {
+              "text": "参与预登记",
+              "box": [
+                34,
+                14,
+                190,
+                46
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_NewCharacterReserve05Event_Title",
+        "封印与解放",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "封印",
+              "box": [
+                43,
+                65,
+                298,
+                235
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            },
+            {
+              "text": "与",
+              "box": [
+                277,
+                104,
+                362,
+                217
+              ],
+              "colors": [
+                "#a16578",
+                "#41264b",
+                "#633841",
+                "#ffffff",
+                "#ffe1be"
+              ],
+              "fit": true
+            },
+            {
+              "text": "解放",
+              "box": [
+                342,
+                63,
+                573,
+                237
+              ],
+              "colors": [
+                "#f010ff",
+                "#34114d",
+                "#5e22b8",
+                "#ffd5ff",
+                "#a257ff"
+              ],
+              "fit": true
+            },
+            {
+              "text": "驱魔师、复仇者 12月17日上线",
+              "box": [
+                113,
+                234,
+                516,
+                286
+              ],
+              "colors": [
+                "#a16578",
+                "#41264b",
+                "#633841",
+                "#ffffff",
+                "#ffe1be"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": []
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_event_superpowerevent.npk": [
+    "",
+    [
+      [
+        "KMDFUI_SuperPowerEvent_Btn_01",
+        "前往活动",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "plate": {
+            "box": [
+              52,
+              13,
+              200,
+              49
+            ],
+            "fill": "#dedb72",
+            "outline": "#dedb72",
+            "radius": 8
+          },
+          "sections": [
+            {
+              "text": "前往活动",
+              "box": [
+                52,
+                13,
+                200,
+                49
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#4b2b16"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_MainTitle",
+        "手印纪念章",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "手印纪念章",
+              "box": [
+                0,
+                0,
+                294,
+                91
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true
+            },
+            {
+              "text": "世上最珍贵的手作勋章",
+              "box": [
+                8,
+                86,
+                286,
+                125
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": []
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_Object_00",
+        "章节完成",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "章节完成",
+              "box": [
+                8,
+                121,
+                163,
+                172
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              169,
+              120
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_TabTitle_01",
+        "CH 1. 小小英雄的第一步",
+        "clear",
+        [
+          0,
+          0,
+          900,
+          1000
+        ],
+        null,
+        "#ffda96",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_TabTitle_02",
+        "CH 2. 默默牵起的手",
+        "clear",
+        [
+          0,
+          0,
+          880,
+          1000
+        ],
+        null,
+        "#ffda96",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_TabTitle_03",
+        "CH 3. 世上最珍贵的勋章",
+        "clear",
+        null,
+        null,
+        "#ffda96",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_00",
+        "剧情",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_01",
+        "在哪里？",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_02",
+        "制作",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_03",
+        "传递",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_04",
+        "助威",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_05",
+        "领取",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_06",
+        "打开",
+        "clear",
+        null,
+        null,
+        "#ffdaa7",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_08",
+        "确认",
+        "clear",
+        null,
+        null,
+        "#ffdaa7",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDFUI_SuperPowerEvent_btn_Text_09",
+        "完成",
+        "clear",
+        null,
+        null,
+        "#7d301b",
+        {
+          "stroke": 0
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_invitefriendevent.npk": [
+    "",
+    [
+      [
+        "KMDNFUI_InviteFriend_ItemDeco",
+        "两套内衣装扮",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "keep_polygons": [
+            [
+              [
+                0,
+                0
+              ],
+              [
+                55,
+                0
+              ],
+              [
+                72,
+                18
+              ],
+              [
+                68,
+                26
+              ],
+              [
+                17,
+                46
+              ],
+              [
+                0,
+                37
+              ]
+            ],
+            [
+              [
+                230,
+                0
+              ],
+              [
+                300,
+                0
+              ],
+              [
+                300,
+                34
+              ],
+              [
+                282,
+                40
+              ],
+              [
+                263,
+                25
+              ],
+              [
+                231,
+                23
+              ]
+            ]
+          ],
+          "sections": [
+            {
+              "text": "内衣装扮足足两套！",
+              "box": [
+                12,
+                21,
+                288,
+                58
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_MainBG",
+        "阿拉德好友邀请",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                20,
+                39,
+                182,
+                90
+              ],
+              "colors": [
+                "#ffd467",
+                "#ffda8f",
+                "#fff0a6"
+              ],
+              "tolerance": 130,
+              "grow": 4
+            },
+            {
+              "box": [
+                34,
+                59,
+                569,
+                177
+              ],
+              "colors": [
+                "#ffffff",
+                "#e2c3b7",
+                "#feebbf",
+                "#fce57d",
+                "#ffbb21"
+              ],
+              "tolerance": 120,
+              "grow": 5
+            },
+            {
+              "box": [
+                462,
+                22,
+                602,
+                49
+              ],
+              "colors": [
+                "#782a1b",
+                "#a54832"
+              ],
+              "tolerance": 100,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "阿拉德",
+              "box": [
+                20,
+                38,
+                167,
+                86
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            },
+            {
+              "text": "好友邀请活动",
+              "box": [
+                30,
+                65,
+                575,
+                174
+              ],
+              "colors": [
+                "#a16578",
+                "#41264b",
+                "#633841",
+                "#ffffff",
+                "#ffe1be"
+              ],
+              "fit": true
+            },
+            {
+              "text": "还有黑色款！",
+              "box": [
+                450,
+                12,
+                611,
+                56
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#812a1a"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextInvite",
+        "复制邀请链接",
+        "clear",
+        null,
+        null,
+        "#fff3dd",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextOngoing",
+        "进行中…",
+        "clear",
+        null,
+        null,
+        "#b89259",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextPropose",
+        "提交申请",
+        "clear",
+        null,
+        null,
+        "#fff3dd",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab1",
+        "好友申请\n已收到",
+        "clear",
+        null,
+        null,
+        "#ffd477",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab2",
+        "好友申请\n已收到",
+        "clear",
+        null,
+        null,
+        "#ad8253",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab3",
+        "邀请\n好友",
+        "clear",
+        null,
+        null,
+        "#ffd477",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab4",
+        "邀请\n好友",
+        "clear",
+        null,
+        null,
+        "#ad8253",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab5",
+        "申请\n好友",
+        "clear",
+        null,
+        null,
+        "#ffd477",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab6",
+        "申请\n好友",
+        "clear",
+        null,
+        null,
+        "#ad8253",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab7",
+        "好友申请\n已发送",
+        "clear",
+        null,
+        null,
+        "#ffd477",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_TextTab8",
+        "好友申请\n已发送",
+        "clear",
+        null,
+        null,
+        "#ad8253",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_letterBG1",
+        "我的代表角色",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                76,
+                46,
+                200,
+                74
+              ],
+              "colors": [
+                "#67402a",
+                "#81583f"
+              ],
+              "tolerance": 78,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "我的代表角色",
+              "box": [
+                72,
+                43,
+                203,
+                77
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#694831"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_letterBG2",
+        "当前配对的好友",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                63,
+                25,
+                198,
+                54
+              ],
+              "colors": [
+                "#67402a",
+                "#81583f"
+              ],
+              "tolerance": 78,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "当前配对的好友",
+              "box": [
+                58,
+                23,
+                201,
+                57
+              ],
+              "colors": [
+                "#8b613d",
+                "#ead3a4",
+                "#b6884e",
+                "#4b2b16",
+                "#341904"
+              ],
+              "fit": true,
+              "solid": "#694831"
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_InviteFriend_letterBG3",
+        "邀请内容",
+        "clear",
+        null,
+        null,
+        "#fff9ed",
+        {
+          "stroke": 0
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_artifactoptionchangeevent2.npk": [
+    "",
+    [
+      [
+        "KMDFUI_ArtifactOptionChangeEvent2_BG",
+        "宠物装备属性转移",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                22,
+                76,
+                570,
+                153
+              ],
+              "colors": [
+                "#fffbb0",
+                "#fff1c7",
+                "#d88e3d",
+                "#b67028"
+              ],
+              "tolerance": 145,
+              "grow": 4
+            },
+            {
+              "box": [
+                112,
+                153,
+                497,
+                181
+              ],
+              "colors": [
+                "#ffeeae",
+                "#b9682c"
+              ],
+              "tolerance": 125,
+              "grow": 3
+            }
+          ],
+          "sections": [
+            {
+              "text": "宠物装备属性转移",
+              "box": [
+                23,
+                74,
+                566,
+                153
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            },
+            {
+              "text": "活动期间可转移至卢克宠物装备",
+              "box": [
+                112,
+                148,
+                505,
+                187
+              ],
+              "colors": [
+                "#c1884c",
+                "#341911",
+                "#704228",
+                "#fff1d0",
+                "#edb66b"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_ArtifactOptionChangeEvent2_Btn",
+        "转移",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                71,
+                18,
+                175,
+                54
+              ],
+              "colors": [
+                "#fff5ca",
+                "#ffffff",
+                "#bc612c"
+              ],
+              "tolerance": 123,
+              "grow": 3
+            }
+          ],
+          "sections": [
+            {
+              "text": "转移",
+              "box": [
+                65,
+                14,
+                179,
+                57
+              ],
+              "colors": [
+                "#a16578",
+                "#41264b",
+                "#633841",
+                "#ffffff",
+                "#ffe1be"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_scheduler.npk": [
+    "",
+    [
+      [
+        "KMDNFUI_Scheduler_BannerBG01",
+        "世界领主",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                126,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "世界领主",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG02",
+        "罗特斯突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                175,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "罗特斯突袭",
+              "box": [
+                10,
+                109,
+                175,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG03",
+        "降临：罗特斯",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                165,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "降临：罗特斯",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG04",
+        "奥兹玛突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                180,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "奥兹玛突袭",
+              "box": [
+                10,
+                109,
+                180,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG05",
+        "降临：奥兹玛",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                170,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "降临：奥兹玛",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG06",
+        "灾害：雷海马戈斯",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                208,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "灾害：雷海马戈斯",
+              "box": [
+                10,
+                109,
+                208,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG07",
+        "使徒安徒恩",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                146,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "使徒安徒恩",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG08",
+        "降临：使徒安徒恩",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                193,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "降临：使徒安徒恩",
+              "box": [
+                10,
+                109,
+                193,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG09",
+        "灾害：消亡的卡利克斯",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                230,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "灾害：消亡的卡利克斯",
+              "box": [
+                10,
+                109,
+                230,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG10",
+        "领主挑战",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                170,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "领主挑战",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG11",
+        "黑龙突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                168,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "黑龙突袭",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG12",
+        "英雄：黑龙突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                218,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "英雄：黑龙突袭",
+              "box": [
+                10,
+                109,
+                218,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG13",
+        "觉醒：黑龙奈伊泽",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                220,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "觉醒：黑龙奈伊泽",
+              "box": [
+                10,
+                109,
+                220,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG14",
+        "灾害：破光的阿斯玛尔",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                277,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "灾害：破光的阿斯玛尔",
+              "box": [
+                10,
+                109,
+                277,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG15",
+        "灾害：破光的阿斯玛尔",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                277,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "灾害：破光的阿斯玛尔",
+              "box": [
+                10,
+                109,
+                277,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG16",
+        "侵蚀的希洛克突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                251,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "侵蚀的希洛克突袭",
+              "box": [
+                10,
+                109,
+                251,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG17",
+        "武神：索德罗斯",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                185,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "武神：索德罗斯",
+              "box": [
+                10,
+                109,
+                185,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDNFUI_Scheduler_BannerBG18",
+        "卢克突袭",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "retouches": [
+            {
+              "box": [
+                10,
+                112,
+                163,
+                141
+              ],
+              "colors": [
+                "#fff35f",
+                "#fff4a6",
+                "#ffce29",
+                "#ffdb28",
+                "#fffdd6"
+              ],
+              "tolerance": 125,
+              "grow": 2
+            }
+          ],
+          "sections": [
+            {
+              "text": "卢克突袭",
+              "box": [
+                10,
+                109,
+                170,
+                146
+              ],
+              "colors": [
+                "#ffae44",
+                "#532407",
+                "#a26322",
+                "#fff4c3",
+                "#ffcb70"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_scene_moonlightpubwindow.npk": [
+    "",
+    [
+      [
+        "KMDFUI_EliteDungeon_8_Title",
+        "月光花园",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "月光花园",
+              "box": [
+                3,
+                11,
+                365,
+                155
+              ],
+              "colors": [
+                "#5699e9",
+                "#080d35",
+                "#3b5797",
+                "#f0f8ff",
+                "#7cadff"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_rawimage_moonlightpubwindowcontentbg.npk": [
+    "",
+    [
+      [
+        "GLBUI_RequestSpecialDungeonBG30",
+        "证明的战场",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "证明的战场",
+              "box": [
+                10,
+                12,
+                191,
+                70
+              ],
+              "colors": [
+                "#78a7f0",
+                "#0b1634",
+                "#496c9e",
+                "#ffffff",
+                "#bcd8fb"
+              ],
+              "fit": true
+            },
+            {
+              "text": "第2赛季",
+              "box": [
+                128,
+                0,
+                208,
+                32
+              ],
+              "colors": [
+                "#f0bd51",
+                "#3e211d",
+                "#9c5835",
+                "#fff2bb",
+                "#f9ba4c"
+              ],
+              "fit": true
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                11,
+                13,
+                202,
+                69
+              ],
+              "colors": [
+                "#ffffff",
+                "#dfdbd8",
+                "#aa3627",
+                "#ca4a30",
+                "#eabc58"
+              ],
+              "tolerance": 115,
+              "grow": 2
+            }
+          ]
+        }
+      ],
+      [
+        "GLBUI_RequestSpecialDungeonBG33",
+        "索德罗斯",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "索德罗斯",
+              "box": [
+                3,
+                5,
+                181,
+                78
+              ],
+              "colors": [
+                "#78a7f0",
+                "#0b1634",
+                "#496c9e",
+                "#ffffff",
+                "#bcd8fb"
+              ],
+              "fit": true
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                0,
+                6,
+                204,
+                73
+              ],
+              "colors": [
+                "#ffffff",
+                "#adccff",
+                "#7269aa",
+                "#c8d9e9"
+              ],
+              "tolerance": 115,
+              "grow": 2
+            }
+          ]
+        }
+      ],
+      [
+        "GLBUI_RequestSpecialDungeonBG34",
+        "魔境",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "魔境",
+              "box": [
+                5,
+                2,
+                113,
+                65
+              ],
+              "colors": [
+                "#8953ed",
+                "#160b32",
+                "#50378c",
+                "#f3dfff",
+                "#a67dfc"
+              ],
+              "fit": true
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                13,
+                0,
+                113,
+                63
+              ],
+              "colors": [
+                "#dfabff",
+                "#884fe6",
+                "#bd85f3",
+                "#592d96"
+              ],
+              "tolerance": 115,
+              "grow": 2
+            }
+          ]
+        }
+      ],
+      [
+        "GLBUI_RequestSpecialDungeonBG36",
+        "征伐·削龙加利亚尔",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "征伐·削龙加利亚尔",
+              "box": [
+                6,
+                0,
+                301,
+                71
+              ],
+              "colors": [
+                "#7eb6a0",
+                "#142027",
+                "#416059",
+                "#efffd9",
+                "#8fc8ae"
+              ],
+              "fit": true
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                4,
+                2,
+                311,
+                70
+              ],
+              "colors": [
+                "#c6e0c8",
+                "#9aacc4",
+                "#6576a6",
+                "#d0e797",
+                "#8bc3a5"
+              ],
+              "tolerance": 115,
+              "grow": 2
             }
           ]
         }

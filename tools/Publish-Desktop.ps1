@@ -18,13 +18,17 @@ $bundlePath = Join-Path $OutputDirectory ('.ui-pack-' + [guid]::NewGuid() + '.zi
 $imageBuild = Join-Path $repo ('output/desktop-image-worker-' + [guid]::NewGuid().ToString('N'))
 $rules = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-labels.json'
 $pixels = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-pixels.json'
+$imageGlossary = Join-Path $PSScriptRoot 'config/text/image-ui-glossary.json'
+$eventText = Join-Path $PSScriptRoot 'config/scene/event-window-text.json'
+$ocrWorker = Join-Path $PSScriptRoot 'Read-KoreanImageText.ps1'
 
 try {
     $null = New-Item -ItemType Directory -Path $imageBuild
     uv run --python 3.12 --with 'pyinstaller==6.17.0' --with 'UnityPy==1.25.4' --with 'Pillow==13.0.0' --with 'etcpak==0.9.15' pyinstaller `
         --noconfirm --onefile --name DnfmImageBuilder --collect-data UnityPy --collect-data archspec --collect-all etcpak --collect-all fmod_toolkit `
         --distpath $imageBuild --workpath (Join-Path $imageBuild 'obj') --specpath $imageBuild `
-        --add-data "${rules}:config/atlas" --add-data "${pixels}:config/atlas" (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py')
+        --add-data "${rules}:config/atlas" --add-data "${pixels}:config/atlas" `
+        --add-data "${imageGlossary}:config/text" --add-data "${eventText}:config/scene" --add-data "${ocrWorker}:." (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py')
     if ($LASTEXITCODE -ne 0) { throw 'Image builder packaging failed.' }
     $imageBuilder = Join-Path $imageBuild 'DnfmImageBuilder.exe'
 

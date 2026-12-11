@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
@@ -113,29 +114,26 @@ public static class WindowsLocalizationPack
         return BuildCore(archive, originalGroup, originalPackedIndex, mask, memory, fallback, allowNoChanges: false);
     }
 
-    internal static string ReadGameMask(string game) => StrTable.ReadTextMask(
-        File.ReadAllBytes(Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat")),
-        File.ReadAllBytes(Path.Combine(game, "GameAssembly.dll")));
+    internal static string ReadGameMask(string game)
+    {
+        using var metadata = File.OpenRead(Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat"));
+        using var assembly = File.OpenRead(Path.Combine(game, "GameAssembly.dll"));
+        return StrTable.ReadTextMask(metadata, assembly);
+    }
 
     internal static Result BuildFromMemory(byte[] originalGroup, byte[] originalPackedIndex, string mask,
         Stream memory, Stream fallback) =>
         BuildCore(null, originalGroup, originalPackedIndex, mask, memory, fallback, allowNoChanges: true);
-
-    private static T ReadJson<T>(Stream stream)
-    {
-        using var reader = new StreamReader(stream, Utf8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
-        return JsonSerializer.Deserialize<T>(reader.ReadToEnd());
-    }
 
     private static Result BuildCore(string archive, byte[] originalGroup, byte[] originalPackedIndex, string mask,
         Stream memoryInput, Stream fallbackInput, bool allowNoChanges)
     {
         byte[] originalIndex = ScriptBlockReader.Read(originalPackedIndex);
         var memory = memoryInput == null ? null :
-            ReadJson<Dictionary<ulong, Dictionary<string, string[]>>>(memoryInput)
+            JsonSerializer.Deserialize<Dictionary<ulong, Dictionary<string, string[]>>>(memoryInput)
                 ?? throw new InvalidDataException("Expected a translation memory JSON object.");
         Dictionary<ulong, HashSet<string>> fallback = fallbackInput == null
-            ? [] : ReadJson<Dictionary<ulong, HashSet<string>>>(fallbackInput);
+            ? [] : JsonSerializer.Deserialize<Dictionary<ulong, HashSet<string>>>(fallbackInput);
         byte[] samplePackedIndex = null;
         byte[] sample = null;
         Dictionary<int, byte[]> packages = null;
@@ -156,35 +154,34 @@ public static class WindowsLocalizationPack
         }
 
         var groupRows = new List<int>();
-        var text = new Dictionary<int, string>();
         for (int i = 0; i < count; i++)
         {
             int row = 8 + i * RowSize;
             if (sample != null && Id(originalIndex, row) != Id(sample, row))
                 throw new InvalidDataException("Resource identities do not match.");
-            if (Field(originalIndex, row, 10) != 1) continue;
-            groupRows.Add(row);
+            if (Field(originalIndex, row, 10) == 1) groupRows.Add(row);
+        }
+        var decoded = new HashSet<ulong>();
+        var replacements = new Dictionary<int, byte[]>();
+        var expected = new Dictionary<int, byte[]>();
+        var result = new Result();
+        foreach (int row in groupRows)
+        {
             if (memory == null && !packages.ContainsKey(Field(sample, row, 10))) continue;
-            var plainBytes = originalGroup.AsSpan(Field(originalIndex, row, 14), Field(originalIndex, row, 18)).ToArray();
+            string plain;
             try
             {
-                string plain = ReadText(plainBytes, mask);
-                if (Hangul.IsMatch(plain) && StrTable.ReadPairs(plain).Count != 0)
-                    text.Add(row, plain);
+                plain = ReadText(originalGroup.AsSpan(Field(originalIndex, row, 14), Field(originalIndex, row, 18)).ToArray(), mask);
             }
-            catch (DecoderFallbackException) { }
-        }
-        var replacements = new Dictionary<int, byte[]>();
-        var expected = new Dictionary<int, string>();
-        var result = new Result();
-        foreach (var pair in text)
-        {
-            int row = pair.Key;
+            catch (DecoderFallbackException) { continue; }
+            if (!Hangul.IsMatch(plain)) continue;
+            var original = StrTable.ReadPairs(plain);
+            if (original.Count == 0) continue;
             ulong id = Id(originalIndex, row);
+            decoded.Add(id);
             string resourceId = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
             byte[] recovered = null;
             string translated = null;
-            var original = StrTable.ReadPairs(pair.Value);
             Dictionary<string, string> translations = null;
             Dictionary<string, string[]> saved = null;
             if (memory == null)
@@ -218,11 +215,11 @@ public static class WindowsLocalizationPack
                 continue;
             }
             fallback.TryGetValue(id, out var originalTextKeys);
-            var approved = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            var approved = allowNoChanges ? null : new Dictionary<string, string[]>(StringComparer.Ordinal);
             int changed = 0;
             int retained = 0;
             var changedKeys = new HashSet<string>(StringComparer.Ordinal);
-            string merged = TextLine.Replace(pair.Value, match =>
+            string merged = TextLine.Replace(plain, match =>
             {
                 string key = match.Groups[1].Value, before = match.Groups[2].Value;
                 string after;
@@ -257,7 +254,7 @@ public static class WindowsLocalizationPack
                     retained++;
                     return match.Value;
                 }
-                approved.TryAdd(key, new[] { before, after });
+                approved?.TryAdd(key, new[] { before, after });
                 if (originalTextKeys != null && originalTextKeys.Contains(key))
                 {
                     result.FallbackRows++;
@@ -268,20 +265,21 @@ public static class WindowsLocalizationPack
                 return key + ">" + after;
             });
             result.PreservedRows += retained;
-            if (approved.Count != 0) result.TranslationMemory.Add(id, approved);
+            if (approved?.Count > 0) result.TranslationMemory.Add(id, approved);
             if (changed == 0) continue;
             var verified = StrTable.ReadPairs(merged);
             if (verified.Count != original.Count || original.Count(item => verified[item.Key] != item.Value) != changedKeys.Count)
                 throw new InvalidDataException($"Text verification failed for resource {id}.");
             if (memory == null && id == CommonTableId && verified["Start_Game"] != "\u5f00\u59cb\u6e38\u620f")
                 throw new InvalidDataException("The in-game test button is missing from the merged table.");
-            replacements.Add(row, merged == translated ? recovered : Pack(StrTable.Transform(Utf8.GetBytes(merged), mask)));
-            expected.Add(row, merged);
+            byte[] mergedBytes = Utf8.GetBytes(merged);
+            replacements.Add(row, merged == translated ? recovered : Pack(StrTable.Transform(mergedBytes, mask)));
+            expected.Add(row, SHA256.HashData(mergedBytes));
             result.ChangedRows += changedKeys.Count;
             result.Tables.Add($"{id}: keys={original.Count}, changed={changedKeys.Count}, retained={retained}");
         }
         foreach (ulong required in new[] { CommonTableId, 3581813010790274758UL, 12111912313159667006UL, 14966726418525964176UL })
-            if (!text.Keys.Any(row => Id(originalIndex, row) == required) || (memory == null && !replacements.Keys.Any(row => Id(originalIndex, row) == required)))
+            if (!decoded.Contains(required) || (memory == null && !replacements.Keys.Any(row => Id(originalIndex, row) == required)))
                 throw new InvalidDataException($"Required text table {required} was not recovered: {string.Join("; ", result.SkippedTables)}");
 
         if (replacements.Count == 0)
@@ -293,7 +291,9 @@ public static class WindowsLocalizationPack
         }
 
         var outputIndex = (byte[])originalIndex.Clone();
-        using var newGroup = new MemoryStream();
+        int groupSize = checked(originalGroup.Length + replacements.Sum(pair => pair.Value.Length - Field(originalIndex, pair.Key, 18)));
+        result.Group = new byte[groupSize];
+        using var newGroup = new MemoryStream(result.Group, writable: true);
         int oldEnd = 0;
         foreach (int row in groupRows.OrderBy(row => Field(originalIndex, row, 14)))
         {
@@ -309,7 +309,6 @@ public static class WindowsLocalizationPack
             oldEnd += length;
         }
         if (oldEnd != originalGroup.Length) throw new InvalidDataException("Original group coverage failed.");
-        result.Group = newGroup.ToArray();
         result.Index = Pack(outputIndex);
         var decodedIndex = ScriptBlockReader.Read(result.Index);
         if (!decodedIndex.AsSpan().SequenceEqual(outputIndex)) throw new InvalidDataException("Rebuilt index did not round trip.");
@@ -318,7 +317,8 @@ public static class WindowsLocalizationPack
             var rebuilt = result.Group.AsSpan(Field(decodedIndex, row, 14), Field(decodedIndex, row, 18));
             if (expected.TryGetValue(row, out var translated))
             {
-                if (ReadText(rebuilt.ToArray(), mask) != translated)
+                byte[] roundTrip = StrTable.Transform(ScriptBlockReader.Read(rebuilt.ToArray()), mask);
+                if (!SHA256.HashData(roundTrip).AsSpan().SequenceEqual(translated))
                     throw new InvalidDataException("Rebuilt text failed verification.");
             }
             else if (!rebuilt.SequenceEqual(originalGroup.AsSpan(Field(originalIndex, row, 14), Field(originalIndex, row, 18))))

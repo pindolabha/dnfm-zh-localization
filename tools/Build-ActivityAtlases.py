@@ -1,5 +1,6 @@
 """Build and preview Chinese activity atlas patches from a Windows resource snapshot."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -12,9 +13,12 @@ import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
 from atlas_geometry import edit_area, sprite_objects
-from atlas_discovery import ATLAS_PREFIXES, SEARCH_PREFIXES
+from atlas_discovery import ATLAS_PREFIXES, is_search_image
 from atlas_lettering import lettering, retouch
-from image_localization import render as render_ocr_label
+from desktop_image_ocr import scan_new_images
+from event_scene_text import is_ui_scene, is_ui_sublayer, patch_scene_text, scene_translations
+from image_localization import render as render_ocr_label, translations
+from image_ocr import read_json
 
 
 def sha(data):
@@ -144,7 +148,7 @@ def draw_label(image, rule, font_file):
 def read_atlas(data, env=None):
     if env is None:
         env = UnityPy.load(data)
-    bundle, = env.files.values()
+    bundle = env.file
     sprites = {key: obj.read() for key, obj in sprite_objects(env).items()}
     atlas_entries = {}
     for obj in env.objects:
@@ -162,7 +166,7 @@ def sprite_edits(sprites, entries, prefix, rules):
         sprite = sprites[name]
         data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
         texture = data.texture.read()
-        if data.settingsRaw not in (3, 64, 67) or data.alphaTexture or texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
+        if data.settingsRaw not in (3, 64, 65, 67, 69) or data.alphaTexture or texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
             raise ValueError(f"Unsupported sprite or texture layout: {name}")
         edits.setdefault(texture.m_Name, (texture, {}))[1].setdefault(name, (sprite, data, []))[2].append(rule)
     return edits
@@ -224,12 +228,21 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     for sprite_name, (sprite, layout, rules) in edits.items():
         box = image_box(layout.textureRect, h)
         crop = source.crop(box)
+        flipped = layout.settingsRaw == 69  # Packed with horizontal flip.
+        if flipped:
+            crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         expected = sprite.image.convert("RGBA")
-        if crop.size != expected.size or ImageChops.difference(expected, crop).getbbox(alpha_only=False):
+        if crop.size != expected.size:
             raise ValueError(f"Sprite crop does not match Unity export: {sprite_name}")
-        approved[sprite_name] = sha(crop.tobytes())
+        difference = ImageChops.difference(expected, crop)
+        visible = expected.getchannel("A").point(lambda value: 255 if value else 0)
+        if any(ImageChops.multiply(channel, visible).getbbox() for channel in difference.split()):
+            raise ValueError(f"Visible sprite crop does not match Unity export: {sprite_name}")
+        approved[sprite_name] = sha(expected.tobytes())
         for rule in rules:
             crop = draw_label(crop, rule, font_file)
+        if flipped:
+            crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         edited.paste(crop, box)
     dirty = ImageChops.difference(source, edited).getbbox(alpha_only=False)
     if dirty is None:
@@ -336,6 +349,28 @@ def choose_sprite_rules(name, fingerprint, assigned, baseline, reusable):
     return next(iter(equivalents.values())) if len(equivalents) == 1 else []
 
 
+def build_atlas_result(original, env, approved, automatic, font, skipped, name):
+    bundle, sprites, entries = read_atlas(original, env)
+    edits = sprite_edits(sprites, entries, "", approved)
+    for sprite, rules in automatic.items():
+        try:
+            for texture_name, (texture, changes) in sprite_edits(sprites, entries, "", rules).items():
+                edits.setdefault(texture_name, (texture, {}))[1].update(changes)
+        except (ValueError, KeyError, RuntimeError, NotImplementedError) as error:
+            skipped.append(f"{name}: OCR {sprite}: {error}")
+    if not edits:
+        return None
+    originals = {}
+    for texture, changes in edits.values():
+        originals.update(patch_texture(bundle, texture, changes, font, sprites, entries))
+    result = bundle.save(packer="lz4")
+    _, rebuilt_sprites, _ = read_atlas(result, UnityPy.Environment(result, path=env.path))
+    for sprite, before in originals.items():
+        if sha(rebuilt_sprites[sprite].image.convert("RGBA").tobytes()) == before:
+            raise ValueError(f"Texture changes did not survive round trip: {sprite}")
+    return result
+
+
 def build_for_desktop(args):
     config = json.loads(args.rules.read_text(encoding="utf-8"))
     baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
@@ -358,17 +393,76 @@ def build_for_desktop(args):
         names = sorted(set(json.loads(sources.read_text(encoding="utf-8-sig"))))
     else:
         names = sorted({*config, *(path.name for path in original_root.glob("*.npk")
-                                  if path.name.startswith(SEARCH_PREFIXES))})
+                                  if is_search_image(path.name) or is_ui_scene(path.name))})
     for name in names:
-        if not name.startswith(ATLAS_PREFIXES) or Path(name).name != name or not name.endswith(".npk"):
+        if Path(name).name != name or not name.endswith(".npk") or not (name.startswith(ATLAS_PREFIXES) or is_ui_scene(name)):
             raise ValueError(f"Invalid atlas name: {name}")
+    names = [name for name in names if not name.startswith("ui_rawimage_") or name in config or is_search_image(name)]
+    try:
+        extra_terms = translations(read_json(args.user_terms)) if args.user_terms else {}
+    except (OSError, ValueError) as error:
+        skipped.append(f"localization-terms.json: {error}")
+        extra_terms = {}
+    scene_names = {name for name in names if is_ui_scene(name)}
+    scene_terms = scene_translations(args.event_text, args.ocr_glossary, args.translation_memory, extra_terms) if scene_names else {}
+    window_terms = scene_translations(args.event_text, args.ocr_glossary, None, extra_terms) if scene_names else {}
+    def build_scene(name):
+        path = original_root / name
+        if not path.is_file():
+            return name, None, 0, {}, None
+        try:
+            original = path.read_bytes()
+            base = args.base_scenes / name if args.base_scenes else None
+            source = base.read_bytes() if base and base.is_file() else original
+            result, translated, pending = patch_scene_text(source, scene_terms if is_ui_sublayer(name) else window_terms)
+            if result is None:
+                return name, None, translated, pending, None
+            (destination / name).write_bytes(result)
+            return name, {"originalSha256": sha(original), "patchedSha256": sha(result)}, translated, pending, None
+        except (OSError, ValueError, RuntimeError, AttributeError) as error:
+            return name, None, 0, {}, str(error)
+
+    def scan_images():
+        if not args.ocr_cache:
+            return {}, {}
+
+        def assigned(name, sprite, fingerprint):
+            return bool(choose_sprite_rules(sprite, fingerprint, rules_by_atlas.get(name, {}),
+                                            baseline.get(name, {}), reusable))
+        try:
+            return scan_new_images(original_root, [name for name in names if name not in scene_names],
+                                   rules_by_atlas, assigned, args.font, args.ocr_cache,
+                                   args.ocr_glossary, args.translation_memory, extra_terms)
+        except (OSError, ValueError, RuntimeError) as error:
+            return {}, {"failure": str(error), "pending": 1}
+
+    scene_status = {"translated": 0, "reviewItems": {}}
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        scenes = workers.map(build_scene, sorted(scene_names))
+        automatic, ocr = scan_images()
+        for name, entry, translated, pending, error in scenes:
+            scene_status["translated"] += translated
+            if pending:
+                scene_status["reviewItems"][name] = pending
+            if entry:
+                manifest[name] = entry
+            if error:
+                skipped.append(f"{name}: {error}")
+
+    for name in names:
+        if name in scene_names:
+            continue
         try:
             original = (original_root / name).read_bytes()
-            env = UnityPy.load(original)
-            matched = {key: obj for key, obj in sprite_objects(env).items() if key in reusable}
+            env = UnityPy.Environment(original, path=str(original_root))
+            auto_recipes = automatic.get(name, {})
+            # A sprite whose atlas is external is an alias. Its owning bundle is built separately.
+            matched = {key: obj for key, obj in sprite_objects(env).items()
+                       if (key in reusable or key in auto_recipes) and not obj.read().m_SpriteAtlas.m_FileID}
             if not matched:
                 continue
             approved = []
+            verified_auto = {}
             assigned = rules_by_atlas.get(name, {})
             for sprite_name in dict.fromkeys((*assigned, *matched)):
                 obj = matched.get(sprite_name)
@@ -378,31 +472,32 @@ def build_for_desktop(args):
                     fingerprint = sha(obj.read().image.convert("RGBA").tobytes())
                     rules = choose_sprite_rules(sprite_name, fingerprint, assigned, baseline.get(name, {}), reusable)
                     approved.extend(rule for rule in rules if rule[2] != "preserve")
-                    if not rules and sprite_name in assigned:
+                    candidate = auto_recipes.get(sprite_name)
+                    if not rules and candidate and candidate[0] == fingerprint:
+                        verified_auto[sprite_name] = candidate[1]
+                    elif not rules and sprite_name in assigned:
                         skipped.append(f"{name}: {sprite_name}")
                 except (ValueError, RuntimeError, OSError, AttributeError) as error:
                     skipped.append(f"{name}: {sprite_name}: {error}")
-            if not approved:
+            if not approved and not verified_auto:
                 continue
-            bundle, sprites, entries = read_atlas(original, env)
-            edits = sprite_edits(sprites, entries, "", approved)
-            if not edits:
+            try:
+                result = build_atlas_result(original, env, approved, verified_auto, args.font, skipped, name)
+            except (ValueError, RuntimeError, OSError, KeyError, AttributeError, NotImplementedError) as error:
+                if not verified_auto:
+                    raise
+                skipped.append(f"{name}: OCR changes rejected: {error}")
+                result = build_atlas_result(original, UnityPy.Environment(original, path=str(original_root)), approved, {}, args.font,
+                                            skipped, name) if approved else None
+            if result is None:
                 continue
-            originals = {}
-            for texture, changes in edits.values():
-                originals.update(patch_texture(bundle, texture, changes, args.font, sprites, entries))
-            result = bundle.save(packer="lz4")
-            _, rebuilt_sprites, _ = read_atlas(result)
-            for sprite_name, before in originals.items():
-                if sha(rebuilt_sprites[sprite_name].image.convert("RGBA").tobytes()) == before:
-                    raise ValueError(f"Texture changes did not survive round trip: {sprite_name}")
         except Exception as error:
             skipped.append(f"{name}: {error}")
             continue
         (destination / name).write_bytes(result)
         manifest[name] = {"originalSha256": sha(original), "patchedSha256": sha(result)}
-    document = {"patches": manifest, "skipped": skipped}
-    (destination / "activity-atlases.json").write_text(json.dumps(document, indent=2), encoding="utf-8")
+    document = {"patches": manifest, "skipped": skipped, "ocr": ocr, "sceneText": scene_status}
+    (destination / "activity-atlases.json").write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
@@ -418,6 +513,12 @@ if __name__ == "__main__":
     parser.add_argument("--extra-rules", type=Path, help="Replace selected desktop atlas rules")
     parser.add_argument("--extra-baseline", type=Path, help="Pixel fingerprints for the replacement rules")
     parser.add_argument("--input-list", type=Path, help="JSON list of local bundles selected by the desktop assistant")
+    parser.add_argument("--ocr-cache", type=Path, help="Enable local OCR and cache scanned atlases")
+    parser.add_argument("--ocr-glossary", type=Path, default=config_dir.parent / "text/image-ui-glossary.json")
+    parser.add_argument("--translation-memory", type=Path, help="Optional existing Korean to Chinese translations")
+    parser.add_argument("--event-text", type=Path, default=config_dir.parent / "scene/event-window-text.json")
+    parser.add_argument("--base-scenes", type=Path, help="Compatible bundled scene patches to extend")
+    parser.add_argument("--user-terms", type=Path, help="Optional local Korean-to-Chinese terminology")
     args = parser.parse_args()
     if args.desktop:
         build_for_desktop(args)

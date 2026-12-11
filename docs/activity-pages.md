@@ -58,6 +58,10 @@ python tools/Scan-ActivityAtlasText.py D:/DNFM output/ui-ocr --discover-ui --mat
 
 `--regions` 额外按 OCR 词框寻找连续的韩文区域。两次预处理必须在相同位置识别到同一词条或同一译文，邻近的数字、英文和图标要留出足够间距。程序会按局部底色生成预览，同一张图可导出多条互不重叠的替换规则。词库里的已复核 OCR 异体按完整词条匹配。检查生成结果时，重点看常态、禁用状态及其他文字是否保留。
 
+桌面单文件版本也会在准备汉化时调用 Windows 本机韩文 OCR。首次准备扫描近期更新的 UI 图集和已有规则覆盖的图集，之后按本机缓存识别新增或变更的图集。译文来自随助手打包的短语词库和现有游戏翻译记忆中无歧义的整句。能够安全分离和排版的图中文字会自动写入图集；未识别、没有可靠译文或复杂底图无法安全分离的素材进入复核清单。不发送图片到网络。同一批已通过像素校验的人工规则优先应用。
+
+首次扫描耗时可能较长。请等助手显示汉化已准备，再启动游戏。若系统没有韩文 OCR 语言组件，助手仍会使用已有规则，扫描会在下次准备时重试。资源报告的 `activity-atlases.json` 包含 OCR 数量、待复核的素材名和当前未完成的图集数。
+
 `Scan-ActivityAtlasText.py` 使用 Windows 本地韩文 OCR。Python 继续使用构建图集所需的 UnityPy 和 Pillow。Windows 需启用韩文「光学字符识别」语言功能。OCR 在本机运行，按新增或改变的图片输出原文候选、坐标和预览。
 
 ~~~powershell
@@ -109,3 +113,9 @@ python tools/Scan-ActivityAtlasText.py D:/DNFM/DNFM output/image-localization-pi
 卡妮娜会员页有三份需要同步处理的标题素材，包括主标题、同形发光层和商城小广告。称号道具图使用 `sprite_item_03_new_equipment_10_title.npk` 的 Sprite `511`。正文及图标的局部掩膜只移除原字颜色，用周围像素恢复底纹后再排字。分层标题保存渐变、描边与装饰区域配置。新增图或换了底色时，先调掩膜规则，再从打包成品检查残边。
 
 `Update-LocalizationPack.ps1 -ReviewOnly -Discover` 同时生成原图和重打包素材的 OCR 报告。看 `ocr-repacked/activity-ocr.json` 找成品候选，看 `preserved-art.json` 找明确保留原图的项目。艺术字需要复核，OCR 未命中只说明识别器未发现。
+
+### 桌面助手的增量处理
+
+桌面助手会发现新增或变更的界面图集，对整图识别，并对部分大图按重叠区域重试。OCR 结果要定位到同一区域并匹配词库，字底通过检查后才应用。界面子层按 Unity 文字组件的结构和原句匹配词库，同一结构可跨场景文件使用。已支持原版的完整场景补丁优先。
+
+可以在助手 EXE 同目录放置 `localization-terms.json` 补充单行译文，例如 `{"붙여넣기": "粘贴"}`。下次准备汉化时会读取词表并重建相关缓存。未能自动处理的内容可在 `%LOCALAPPDATA%/DNFM-Localization/reports` 下最新的 `images/*/activity-atlases.json` 查到。图片报告包含素材名、识别文字和位置，场景报告包含原句与文字对象编号。

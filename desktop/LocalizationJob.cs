@@ -23,7 +23,13 @@ internal static partial class LocalizationJob
     internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false);
     internal sealed record PreparedBuild(string Root, string[] Stamps, string[] Hashes);
     private sealed record CachedPack(string GroupHash, string IndexHash, Summary Summary);
-    private static readonly string GeneratorId = typeof(LocalizationJob).Module.ModuleVersionId.ToString("N");
+    private const string ScriptFormatRevision = "script-pack-v1";
+
+    private static string ResourceHash(string name)
+    {
+        using var resource = typeof(LocalizationJob).Assembly.GetManifestResourceStream(name);
+        return resource == null ? "-" : Convert.ToHexString(SHA256.HashData(resource));
+    }
 
     internal static bool HasBundledMemory => typeof(LocalizationJob).Assembly.GetManifestResourceInfo("BundledTranslationMemory") != null;
 
@@ -44,9 +50,12 @@ internal static partial class LocalizationJob
         try { locked = mutex.WaitOne(0); }
         catch (AbandonedMutexException) { locked = true; }
         if (!locked) throw new IOException("当前目录已有汉化任务在运行。");
+        Task<(List<UiPatch> Patches, string FontHash)> uiTask = null;
         try
         {
             if (!verifyOnly) CheckCanWrite();
+            if (sessionMode && (beforeGame || afterUpdater))
+                return ApplyPreparedLaunch(game, reports, beforeGame, progress);
             string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
             // Check the parent chain before inspecting or replacing any installed resources.
             for (var directory = new DirectoryInfo(scripts); directory != null; directory = directory.Parent)
@@ -58,15 +67,36 @@ internal static partial class LocalizationJob
             string metadata = Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat");
             string[] buildFiles = [exe, assembly, metadata];
             string[] buildStamps = buildFiles.Select(BuildStamp).ToArray();
-            string[] buildHashes;
-            if (beforeGame)
+            ImageInputs imageInputs = sessionMode && !verifyOnly ? GetImageInputs(game) : null;
+            string memoryHash;
+            if (memory.CanSeek)
             {
-                if (preparedBuild == null || !string.Equals(game, preparedBuild.Root, StringComparison.OrdinalIgnoreCase) ||
-                    !buildStamps.SequenceEqual(preparedBuild.Stamps))
-                {
-                    DebugDiagnostics.Log("EARLY skip: game build not prepared or changed");
-                    return null;
-                }
+                long position = memory.Position;
+                memoryHash = Convert.ToHexString(SHA256.HashData(memory));
+                memory.Position = position;
+            }
+            else memoryHash = Guid.NewGuid().ToString("N");
+            string generatorId = Digest(Encoding.UTF8.GetBytes(ScriptFormatRevision + memoryHash + ResourceHash("FontFallback")));
+            string preparedKey = Digest(Encoding.UTF8.GetBytes(generatorId + (imageInputs?.Key ?? "-") +
+                ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog")));
+            if (prepareOnly && sessionMode && TryReusePreparedLaunch(game, reports, preparedKey, buildStamps) is { } ready)
+            {
+                progress("正在复用已验证的汉化资源…");
+                onBuildVerified?.Invoke(ready.Build);
+                return new Outcome(ready.Summary, ready.Report);
+            }
+            bool samePreparedRoot = preparedBuild != null &&
+                string.Equals(game, preparedBuild.Root, StringComparison.OrdinalIgnoreCase);
+            bool reuseBuildHashes = (beforeGame || afterUpdater) && samePreparedRoot &&
+                buildStamps.SequenceEqual(preparedBuild.Stamps);
+            string[] buildHashes;
+            if (beforeGame && !samePreparedRoot)
+            {
+                DebugDiagnostics.Log("EARLY skip: game build not prepared");
+                return null;
+            }
+            if (reuseBuildHashes)
+            {
                 buildHashes = preparedBuild.Hashes;
             }
             else
@@ -74,6 +104,11 @@ internal static partial class LocalizationJob
                 buildHashes = buildFiles.Select(FileDigest).ToArray();
                 if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps))
                     throw new IOException("游戏版本在校验时发生变化。");
+                if (beforeGame && !buildHashes.SequenceEqual(preparedBuild.Hashes))
+                {
+                    DebugDiagnostics.Log("EARLY skip: game build content changed");
+                    return null;
+                }
                 DebugDiagnostics.Log("PREP verified current game build");
                 onBuildVerified?.Invoke(new(game, buildStamps, buildHashes));
             }
@@ -88,30 +123,31 @@ internal static partial class LocalizationJob
             string currentReceipt = Path.Combine(currentReportDir, "applied.json");
             if (File.Exists(currentReport) && File.Exists(currentReceipt) &&
                 JsonSerializer.Deserialize<Summary>(File.ReadAllText(currentReceipt), Json) is { ChangedRows: > 0 } previous)
-                return new Outcome(previous, currentReport, AlreadyApplied: true);
+            {
+                if (!verifyOnly || !sessionMode || IsPreparedBatchInstalled(game, reports))
+                    return new Outcome(previous, currentReport, AlreadyApplied: true);
+                return null;
+            }
             if (verifyOnly) return null;
             RejectKnownPatched(groupHash, indexHash);
             bool usePreparedOnly = beforeGame || afterUpdater;
-            if (sessionMode && !PreparedUi.IsValueCreated)
-            {
-                if (usePreparedOnly)
-                {
-                    DebugDiagnostics.Log("APPLY skip: bundled UI was not prepared");
-                    return null;
-                }
-                progress("正在准备装备、界面和图片资源…");
-            }
             string installedFontHash = null;
-            var images = sessionMode ? GetImagePatches(game, Path.Combine(reports, gameId), usePreparedOnly, progress) : NoImagePatches;
-            var ui = sessionMode ? ReadUiPatches(game, images, out installedFontHash) : [];
-            bool translatedFont = installedFontHash != null || ui.Any(item => item.Resource.Name == EquipmentName);
+            List<UiPatch> ui = [];
+            bool translatedFont = false;
+            if (sessionMode)
+            {
+                progress("正在并行准备文本和图片汉化…");
+                translatedFont = HasTranslatedFontForBuild(game);
+                uiTask = Task.Run(LoadUi);
+            }
             string fontProfile = translatedFont ? "translated-font" : "original-font";
-            string cache = Path.Combine(currentReportDir, $"cache-{GeneratorId}-{fontProfile}");
+            string cache = Path.Combine(currentReportDir, $"cache-{generatorId}-{fontProfile}");
             var cachedPack = ReadCache(cache);
             if (cachedPack is { } cached)
             {
                 DebugDiagnostics.Log("PACK cache hit");
-                if (prepareOnly) PrepareOriginals(cached.Info);
+                FinishUi();
+                if (prepareOnly) PrepareOriginals(cached.Info, cached.Group, cached.Index, Path.Combine(cache, "pending-translations.json"));
                 else Install(cached.Group, cached.Index, cached.Info);
                 return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"));
             }
@@ -123,7 +159,7 @@ internal static partial class LocalizationJob
             }
 
             DebugDiagnostics.Log("PACK cache miss; building");
-            progress("正在生成汉化资源…");
+            if (uiTask == null) progress("正在生成汉化资源…");
             var pack = WindowsLocalizationPack.BuildFromMemory(sourceGroup, sourceIndex,
                 (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, translatedFont ? null : fallback);
             var summary = new Summary(pack.ChangedRows, pack.ChangedTables, pack.UnmatchedRows,
@@ -135,26 +171,58 @@ internal static partial class LocalizationJob
             File.WriteAllText(report, JsonSerializer.Serialize(pack.PendingTranslations, Json));
             if (pack.ChangedRows > 0)
             {
+                FinishUi();
                 Directory.CreateDirectory(cache);
                 WriteAtomic(Path.Combine(cache, WindowsLocalizationPack.GroupName), pack.Group);
                 WriteAtomic(Path.Combine(cache, WindowsLocalizationPack.IndexName), pack.Index);
                 File.Copy(report, Path.Combine(cache, "pending-translations.json"), overwrite: true);
                 var info = new CachedPack(outputGroupHash, outputIndexHash, summary);
                 WriteAtomic(Path.Combine(cache, "pack.json"), JsonSerializer.SerializeToUtf8Bytes(info, Json));
-                if (prepareOnly) PrepareOriginals(info);
+                if (prepareOnly) PrepareOriginals(info, pack.Group, pack.Index, report);
                 else Install(pack.Group, pack.Index, info);
             }
             return new Outcome(summary, report);
 
+            (List<UiPatch>, string) LoadUi()
+            {
+                // Keep progress on the calling thread while the independent workloads overlap.
+                var images = GetImagePatches(game, Path.Combine(reports, gameId), imageInputs);
+                var patches = ReadUiPatches(game, images, out var fontHash);
+                return (patches, fontHash);
+            }
+
+            void FinishUi()
+            {
+                if (uiTask == null) return;
+                (ui, installedFontHash) = uiTask.GetAwaiter().GetResult();
+                if (UsesTranslatedFont(ui, installedFontHash) != translatedFont)
+                    throw new IOException("游戏字体资源在准备期间发生变化，请重试。");
+            }
+
             SessionRecord Record(CachedPack info) => new(buildHashes, groupHash,
                 indexHash, info.GroupHash, info.IndexHash, Ui: ui.Select(item => item.Resource).ToArray());
 
-            void PrepareOriginals(CachedPack info)
+            void PrepareOriginals(CachedPack info, byte[] patchedGroup, byte[] patchedIndex, string report)
             {
                 if (!sessionMode) return;
-                var record = Record(info);
+                var files = new[]
+                {
+                    new Payload(group, groupHash, patchedGroup, info.GroupHash),
+                    new Payload(index, indexHash, patchedIndex, info.IndexHash)
+                }.Concat(ui.OrderBy(item => item.Resource.Name == EquipmentName ? 0 :
+                    item.Resource.Name.StartsWith("ui_prefab_messagebox", StringComparison.Ordinal) ? 1 :
+                    IsAtlas(item.Resource.Name) || item.Resource.Name.StartsWith("ui_rawimage_", StringComparison.Ordinal) ? 2 : 3)
+                    .Select(item => item.Payload)).ToArray();
+                var record = Record(info) with { OriginalTimes = ReadOriginalTimes(files) };
                 SaveOriginals(BackupDirectory(SessionDirectory(game, reports), record), record,
                     sourceGroup, sourceIndex, ui);
+                string receiptDir = ReportDirectory(info.GroupHash, info.IndexHash);
+                Directory.CreateDirectory(receiptDir);
+                string receiptReport = Path.Combine(receiptDir, "pending-translations.json");
+                if (!string.Equals(report, receiptReport, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(report, receiptReport, overwrite: true);
+                progress("正在暂存整包汉化供启动时替换…");
+                PrepareLaunch(game, new(game, buildStamps, buildHashes), record, files, info.Summary, receiptReport, preparedKey);
             }
 
             void Install(byte[] patchedGroup, byte[] patchedIndex, CachedPack info)
@@ -169,26 +237,40 @@ internal static partial class LocalizationJob
                     new(group, groupHash, patchedGroup, info.GroupHash),
                     new(index, indexHash, patchedIndex, info.IndexHash)
                 };
-                files.InsertRange(0, ui.Select(item => item.Payload));
-                if (sessionMode) SaveSession(game, reports, Record(info), sourceGroup, sourceIndex, ui);
+                files.AddRange(ui.OrderBy(item => item.Resource.Name == EquipmentName ? 0 :
+                    IsAtlas(item.Resource.Name) ? 1 : 2).Select(item => item.Payload));
+                if (sessionMode)
+                {
+                    var originalTimes = ReadOriginalTimes(files);
+                    SaveSession(game, reports, Record(info) with { OriginalTimes = originalTimes }, sourceGroup, sourceIndex, ui, usePreparedOnly);
+                }
                 DebugDiagnostics.Log($"WRITE prepare group={info.GroupHash} index={info.IndexHash}");
                 try
                 {
-                    ApplyPair(files.ToArray(), () =>
-                    {
-                        if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps) ||
-                            (!beforeGame && !buildFiles.Select(FileDigest).SequenceEqual(buildHashes)))
-                            throw new IOException("游戏版本在处理期间发生变化，已停止写入。");
-                        if (installedFontHash != null && FileDigest(UiPath(game, EquipmentName)) != installedFontHash)
-                            throw new IOException("游戏字体资源在处理期间发生变化，已停止写入。");
-                        CheckCanWrite();
-                    }, CheckCanWrite);
+                    ApplyPair(files.ToArray(), ValidateBuild, CheckCanWrite, fastLaunch: usePreparedOnly);
                 }
                 catch
                 {
                     if (sessionMode) DiscardUnappliedSession(game, reports, files);
                     throw;
                 }
+            }
+
+            static Dictionary<string, ResourceTimes> ReadOriginalTimes(IEnumerable<Payload> files) =>
+                files.Where(file => file.Before != file.After).ToDictionary(file => Path.GetFileName(file.Path), file =>
+                {
+                    var fileInfo = new FileInfo(file.Path);
+                    return new ResourceTimes(fileInfo.CreationTimeUtc, fileInfo.LastWriteTimeUtc);
+                }, StringComparer.Ordinal);
+
+            void ValidateBuild()
+            {
+                if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps) ||
+                    (!beforeGame && !reuseBuildHashes && !buildFiles.Select(FileDigest).SequenceEqual(buildHashes)))
+                    throw new IOException("游戏版本在处理期间发生变化，已停止写入。");
+                if (installedFontHash != null && FileDigest(UiPath(game, EquipmentName)) != installedFontHash)
+                    throw new IOException("游戏字体资源在处理期间发生变化，已停止写入。");
+                CheckCanWrite();
             }
 
             void CheckCanWrite()
@@ -204,7 +286,13 @@ internal static partial class LocalizationJob
                     throw new IOException("请等待官方更新器退出；首次准备汉化时也需先关闭游戏。");
             }
         }
-        finally { mutex.ReleaseMutex(); }
+        finally
+        {
+            // The read-only UI branch may still be finishing if text preparation failed.
+            try { uiTask?.GetAwaiter().GetResult(); }
+            catch (Exception ex) { DebugDiagnostics.Log($"UI prepare failed: {ex}"); }
+            finally { mutex.ReleaseMutex(); }
+        }
     }
 
     private static (CachedPack Info, byte[] Group, byte[] Index)? ReadCache(string cache)
@@ -262,9 +350,10 @@ internal static partial class LocalizationJob
     {
         RequireRegular(path, 0);
         using var stream = OpenShared(path);
-        using var bytes = new MemoryStream();
-        stream.CopyTo(bytes);
-        return bytes.ToArray();
+        byte[] bytes = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new IOException($"读取期间资源大小发生变化：{path}");
+        return bytes;
     }
 
     private static FileStream OpenShared(string path) =>
@@ -284,31 +373,46 @@ internal static partial class LocalizationJob
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 
-    internal sealed record Payload(string Path, string Before, byte[] Bytes, string After);
+    internal sealed record Payload(string Path, string Before, byte[] Bytes, string After, ResourceTimes Times = null);
 
-    internal static void ApplyPair(Payload[] files, Action checkBuild, Action beforeWrite = null)
+    internal static void ApplyPair(Payload[] files, Action checkBuild, Action beforeWrite = null, bool fastLaunch = false)
     {
         var changed = files.Where(file => file.Before != file.After)
             .Select(file => (File: file, Stage: file.Path + ".dnfm-" + Guid.NewGuid().ToString("N"))).ToArray();
         var replaced = new List<(Payload File, string Previous)>();
         try
         {
-            foreach (var (file, stage) in changed)
+            void Stage((Payload File, string Stage) entry)
             {
+                var (file, stage) = entry;
                 using (var stream = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     stream.Write(file.Bytes);
                 if (FileDigest(stage) != file.After) throw new IOException("暂存文件校验失败。");
             }
+            if (fastLaunch)
+                Parallel.ForEach(changed, new ParallelOptions { MaxDegreeOfParallelism = 6 }, Stage);
+            else
+                foreach (var entry in changed) Stage(entry);
             checkBuild();
             CheckHashes(files, payload => payload.Before);
+            long nextGuardCheck = 0;
             foreach (var (file, stage) in changed)
             {
                 if (FileDigest(file.Path) != file.Before) throw new IOException($"文件已变化：{file.Path}");
-                beforeWrite?.Invoke();
+                if (!fastLaunch || Environment.TickCount64 >= nextGuardCheck)
+                {
+                    beforeWrite?.Invoke();
+                    nextGuardCheck = Environment.TickCount64 + 40;
+                }
                 string previous = stage + ".previous";
                 DebugDiagnostics.Log($"WRITE replace begin file={Path.GetFileName(file.Path)}");
                 File.Replace(stage, file.Path, previous);
                 replaced.Add((file, previous));
+                if (file.Times is { } times)
+                {
+                    File.SetCreationTimeUtc(file.Path, times.CreationUtc);
+                    File.SetLastWriteTimeUtc(file.Path, times.LastWriteUtc);
+                }
                 DebugDiagnostics.Log($"WRITE replace done file={Path.GetFileName(file.Path)}");
             }
             CheckHashes(files, payload => payload.After);

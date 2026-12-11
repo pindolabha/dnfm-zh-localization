@@ -38,16 +38,19 @@ $results = @(foreach ($job in $jobs) {
         $bitmap = Wait-WinRT ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
         $result = Wait-WinRT ($ocr.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
         $lines = @(foreach ($line in $result.Lines) {
-            $rects = @($line.Words | ForEach-Object BoundingRect)
-            if ($rects.Count -eq 0) { continue }
-            $left = ($rects | Measure-Object X -Minimum).Minimum
-            $top = ($rects | Measure-Object Y -Minimum).Minimum
-            $right = ($rects | ForEach-Object { $_.X + $_.Width } | Measure-Object -Maximum).Maximum
-            $bottom = ($rects | ForEach-Object { $_.Y + $_.Height } | Measure-Object -Maximum).Maximum
+            $left = $top = [double]::PositiveInfinity
+            $right = $bottom = [double]::NegativeInfinity
             $words = @(foreach ($word in $line.Words) {
                 $r = $word.BoundingRect
-                @{ text = $word.Text; box = @($r.X, $r.Y, ($r.X + $r.Width), ($r.Y + $r.Height)) }
+                $wordRight = $r.X + $r.Width
+                $wordBottom = $r.Y + $r.Height
+                $left = [math]::Min($left, $r.X)
+                $top = [math]::Min($top, $r.Y)
+                $right = [math]::Max($right, $wordRight)
+                $bottom = [math]::Max($bottom, $wordBottom)
+                @{ text = $word.Text; box = @($r.X, $r.Y, $wordRight, $wordBottom) }
             })
+            if ($words.Count -eq 0) { continue }
             @{ text = $line.Text; box = @($left, $top, $right, $bottom); words = $words }
         })
         @{ id = $job.id; lines = $lines }

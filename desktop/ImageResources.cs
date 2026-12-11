@@ -1,51 +1,67 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
 internal static partial class LocalizationJob
 {
-    private sealed record ImageBuild(string Game, string Key, Dictionary<UiResource, byte[]> Patches);
-    private sealed record ImageManifest(Dictionary<string, ImageEntry> Patches, string[] Skipped);
+    private sealed record ImageManifest(Dictionary<string, ImageEntry> Patches, string[] Skipped, OcrStatus Ocr);
+    private sealed record OcrStatus(int Sprites, int Review, int Errors, int Pending, string Failure);
     private sealed record ImageEntry(string OriginalSha256, string PatchedSha256);
     private sealed record ExtraImageRules(byte[] Rules, byte[] Pixels, string[] Names);
+    private sealed record ImageInputs(string Key, string Revision, string Font, ExtraImageRules Extra,
+        byte[] Terms, HashSet<string> ExplicitNames, SortedDictionary<string, string> Files);
+    internal sealed class ImagePreparationException(string message, Exception inner) : IOException(message, inner);
+    private static bool IsUiScene(string name) => name.StartsWith("ui_prefab_messagebox", StringComparison.Ordinal) ||
+        name.StartsWith("ui_scene_", StringComparison.Ordinal) &&
+        !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
+        (name.EndsWith("_uisublayer.npk", StringComparison.Ordinal) ||
+         name.Contains("_uisublayer_", StringComparison.Ordinal) ||
+         name.EndsWith("window.npk", StringComparison.Ordinal) || name.Contains("popup", StringComparison.Ordinal));
 
-    private static readonly Dictionary<UiResource, byte[]> NoImagePatches = new();
-    private static ImageBuild preparedImages;
+    private static readonly Dictionary<UiResource, string> NoImagePatches = new();
     private static readonly Lazy<string> ImageBuilderHash = new(() =>
     {
         using var stream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder");
         return stream == null ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     });
 
-    private static Dictionary<UiResource, byte[]> GetImagePatches(string game, string reports, bool preparedOnly, Action<string> progress)
+    private static ImageInputs GetImageInputs(string game)
     {
-        var previous = Volatile.Read(ref preparedImages);
-        bool sameGame = previous != null && StringComparer.OrdinalIgnoreCase.Equals(previous.Game, game);
-        if (preparedOnly) return sameGame ? previous.Patches : NoImagePatches;
+        string workerHash = ImageBuilderHash.Value;
+        if (workerHash == null) return null;
+        using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
+        using var catalog = JsonDocument.Parse(catalogStream);
+        var extra = ReadExtraImageRules();
+        var termsPath = Path.Combine(AppContext.BaseDirectory, "localization-terms.json");
+        byte[] terms = File.Exists(termsPath) ? ReadRegularFile(termsPath) : null;
+        var explicitNames = catalog.RootElement.EnumerateArray()
+            .Select(entry => entry.GetProperty("Name").GetString())
+            .Where(IsAtlas).Concat(extra?.Names ?? []).ToHashSet(StringComparer.Ordinal);
+        var inputs = ImageInputStamps(game, explicitNames);
+        if (inputs.Count == 0) return null;
+        string font = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyhbd.ttc");
+        if (!File.Exists(font)) throw new IOException("缺少用于重绘图片文字的微软雅黑粗体。");
+        string revision = extra == null ? "" : Digest(extra.Rules) + Digest(extra.Pixels);
+        if (terms != null) revision += Digest(terms);
+        string scanVersion = Digest(Encoding.UTF8.GetBytes(workerHash + FileDigest(font) + revision +
+            ResourceHash("BundledTranslationMemory") + ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog")));
+        string key = Digest(Encoding.UTF8.GetBytes(scanVersion +
+            string.Concat(inputs.Select(entry => entry.Key + "=" + entry.Value + "\n"))));
+        return new(key, scanVersion, font, extra, terms, explicitNames, inputs);
+    }
+
+    private static Dictionary<UiResource, string> GetImagePatches(string game, string reports, ImageInputs image)
+    {
+        if (image == null) return NoImagePatches;
         try
         {
-            string workerHash = ImageBuilderHash.Value;
-            if (workerHash == null) return NoImagePatches;
-            using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
-            using var catalog = JsonDocument.Parse(catalogStream);
-            var extra = ReadExtraImageRules();
-            var explicitNames = catalog.RootElement.EnumerateArray()
-                .Select(entry => entry.GetProperty("Name").GetString())
-                .Where(IsAtlas).Concat(extra?.Names ?? []).ToHashSet(StringComparer.Ordinal);
-            var inputs = ImageInputStamps(game, explicitNames);
-            if (inputs.Count == 0) return NoImagePatches;
-            string font = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyhbd.ttc");
-            if (!File.Exists(font)) throw new IOException("缺少用于重绘图片文字的微软雅黑粗体。");
-            string revision = extra == null ? "" : Digest(extra.Rules) + Digest(extra.Pixels);
-            string key = Digest(Encoding.UTF8.GetBytes(workerHash + FileDigest(font) + revision +
-                string.Concat(inputs.Select(entry => entry.Key + "=" + entry.Value + "\n"))));
-            if (sameGame && previous.Key == key) return previous.Patches;
             string cacheRoot = Path.Combine(reports, "images");
-            string cache = Path.Combine(cacheRoot, key);
+            var inputs = image.Files;
+            string cache = Path.Combine(cacheRoot, image.Key);
             var ready = ReadImageCache(cache, game, inputs);
             if (ready == null)
             {
-                progress("正在根据本机图集生成图片汉化…");
                 DebugDiagnostics.Log("IMAGE cache miss; building from installed atlases");
                 Directory.CreateDirectory(cacheRoot);
                 RequireRegular(cacheRoot, FileAttributes.Directory);
@@ -57,9 +73,12 @@ internal static partial class LocalizationJob
                     using (var source = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder"))
                     using (var target = File.Create(worker)) source.CopyTo(target);
                     string output = Path.Combine(staging, "result");
-                    RunImageBuilder(worker, game, output, font, extra, inputs.Keys);
-                    ready = ReadImageCache(output, game, inputs) ?? throw new InvalidDataException("图片构建结果校验失败。");
-                    if (!inputs.SequenceEqual(ImageInputStamps(game, explicitNames)))
+                    string ocrCache = Path.Combine(cacheRoot, "ocr-" + image.Revision + ".json");
+                    if (File.Exists(ocrCache)) RequireRegular(ocrCache, 0);
+                    RunImageBuilder(worker, game, output, image.Font, image.Extra, image.Terms, inputs.Keys, ocrCache);
+                    ready = ReadImageCache(output, game, inputs, finalDirectory: cache) ??
+                        throw new InvalidDataException("图片构建结果校验失败。");
+                    if (!inputs.SequenceEqual(ImageInputStamps(game, image.ExplicitNames)))
                         throw new IOException("原版图集在生成期间发生变化。");
                     if (Directory.Exists(cache))
                     {
@@ -76,13 +95,12 @@ internal static partial class LocalizationJob
                 }
             }
             else DebugDiagnostics.Log("IMAGE cache hit");
-            Volatile.Write(ref preparedImages, new(game, key, ready));
             return ready;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or System.ComponentModel.Win32Exception)
         {
             DebugDiagnostics.Log($"IMAGE unavailable: {ex}");
-            return NoImagePatches;
+            throw new ImagePreparationException("图片汉化准备失败。" + ex.Message, ex);
         }
     }
 
@@ -98,7 +116,7 @@ internal static partial class LocalizationJob
             using var config = JsonDocument.Parse(rules);
             using var baseline = JsonDocument.Parse(pixels);
             string[] names = config.RootElement.EnumerateObject().Select(item => item.Name).ToArray();
-            if (names.Any(name => !IsAtlas(name) || name != Path.GetFileName(name) ||
+            if (names.Any(name => !(IsAtlas(name) || name.StartsWith("ui_rawimage_", StringComparison.Ordinal)) || name != Path.GetFileName(name) ||
                 !name.EndsWith(".npk", StringComparison.Ordinal) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 !baseline.RootElement.TryGetProperty(name, out var item) || item.ValueKind != JsonValueKind.Object))
                 throw new InvalidDataException("图片规则缺少有效的图集名或像素基线。");
@@ -122,13 +140,15 @@ internal static partial class LocalizationJob
             string name = file.Name;
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0 ||
                 (!explicitNames.Contains(name) && !name.StartsWith("ui_atlas_", StringComparison.Ordinal) &&
-                    !name.StartsWith("sprite_ui_", StringComparison.Ordinal))) continue;
+                    !name.StartsWith("sprite_ui_", StringComparison.Ordinal) &&
+                    !name.StartsWith("ui_rawimage_", StringComparison.Ordinal) && !IsUiScene(name))) continue;
             inputs.Add(name, BuildStamp(file.FullName));
         }
         return inputs;
     }
 
-    private static Dictionary<UiResource, byte[]> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs)
+    private static Dictionary<UiResource, string> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs,
+        string finalDirectory = null)
     {
         try
         {
@@ -137,25 +157,41 @@ internal static partial class LocalizationJob
             RequireRegular(directory, FileAttributes.Directory);
             var manifest = JsonSerializer.Deserialize<ImageManifest>(ReadRegularFile(path), Json);
             if (manifest?.Patches == null || manifest.Skipped == null) return null;
-            var result = new Dictionary<UiResource, byte[]>();
+            var result = new Dictionary<UiResource, string>();
             foreach (var (name, entry) in manifest.Patches)
             {
-                if (!inputs.ContainsKey(name) || entry?.OriginalSha256 == null) return null;
-                string original = FileDigest(UiPath(game, name));
-                if (!original.Equals(entry.OriginalSha256, StringComparison.OrdinalIgnoreCase)) return null;
-                byte[] data = ReadRegularFile(Path.Combine(directory, name));
-                string patched = Digest(data);
-                if (patched == original || !patched.Equals(entry.PatchedSha256, StringComparison.OrdinalIgnoreCase)) return null;
-                result.Add(new(name, original, patched), data);
+                if (inputs.ContainsKey(name) && entry?.OriginalSha256 != null)
+                {
+                    try
+                    {
+                        string original = FileDigest(UiPath(game, name));
+                        if (original.Equals(entry.OriginalSha256, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string patched = FileDigest(Path.Combine(directory, name));
+                            if (patched != original && patched.Equals(entry.PatchedSha256, StringComparison.OrdinalIgnoreCase))
+                            {
+                                result.Add(new(name, original, patched), Path.Combine(finalDirectory ?? directory, name));
+                                continue;
+                            }
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        DebugDiagnostics.Log($"IMAGE skipped {name}: {ex.Message}");
+                    }
+                }
+                return null;
             }
             DebugDiagnostics.Log($"IMAGE verified {result.Count} atlas patches, {manifest.Skipped.Length} skipped entries");
+            if (manifest.Ocr is { } ocr)
+                DebugDiagnostics.Log($"IMAGE OCR localized={ocr.Sprites} review={ocr.Review} errors={ocr.Errors} pending={ocr.Pending} failure={ocr.Failure}");
             return result;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
     private static void RunImageBuilder(string worker, string game, string output, string font, ExtraImageRules extra,
-        IEnumerable<string> inputs)
+        byte[] terms, IEnumerable<string> inputs, string ocrCache)
     {
         var start = new ProcessStartInfo(worker)
         {
@@ -165,11 +201,54 @@ internal static partial class LocalizationJob
             RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(worker)
         };
-        foreach (string argument in new[] { game, output, "--font", font, "--desktop" }) start.ArgumentList.Add(argument);
+        foreach (string argument in new[] { game, output, "--font", font, "--desktop" })
+            start.ArgumentList.Add(argument);
+        if (ocrCache != null)
+        {
+            start.ArgumentList.Add("--ocr-cache");
+            start.ArgumentList.Add(ocrCache);
+        }
+        using (var source = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledTranslationMemory"))
+        {
+            if (source != null)
+            {
+                string memory = Path.Combine(start.WorkingDirectory, "translation-memory.json");
+                using (var target = File.Create(memory)) source.CopyTo(target);
+                start.ArgumentList.Add("--translation-memory");
+                start.ArgumentList.Add(memory);
+            }
+        }
         string inputList = Path.Combine(start.WorkingDirectory, "input-list.json");
         File.WriteAllBytes(inputList, JsonSerializer.SerializeToUtf8Bytes(inputs, Json));
         start.ArgumentList.Add("--input-list");
         start.ArgumentList.Add(inputList);
+        string sceneBase = Path.Combine(start.WorkingDirectory, "base-scenes");
+        using (var bundled = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledUiPack"))
+        using (var pack = bundled == null ? null : new ZipArchive(bundled, ZipArchiveMode.Read))
+        {
+            foreach (var scene in PreparedUi.Value.Where(item => IsUiScene(item.Name) && inputs.Contains(item.Name)))
+            {
+                if (FileDigest(UiPath(game, scene.Name)) != scene.Original) continue;
+                var entry = pack?.GetEntry(scene.Name) ?? throw new InvalidDataException("缺少内置场景资源。");
+                Directory.CreateDirectory(sceneBase);
+                string staged = Path.Combine(sceneBase, scene.Name);
+                using (var source = entry.Open())
+                using (var target = File.Create(staged)) source.CopyTo(target);
+                if (FileDigest(staged) != scene.Patched) throw new InvalidDataException("内置场景校验失败。");
+            }
+        }
+        if (Directory.Exists(sceneBase))
+        {
+            start.ArgumentList.Add("--base-scenes");
+            start.ArgumentList.Add(sceneBase);
+        }
+        if (terms != null)
+        {
+            string termsFile = Path.Combine(start.WorkingDirectory, "localization-terms.json");
+            File.WriteAllBytes(termsFile, terms);
+            start.ArgumentList.Add("--user-terms");
+            start.ArgumentList.Add(termsFile);
+        }
         if (extra != null)
         {
             string rules = Path.Combine(start.WorkingDirectory, "rules.json");
@@ -181,7 +260,7 @@ internal static partial class LocalizationJob
         using var process = Process.Start(start) ?? throw new IOException("无法启动图片构建程序。");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(120_000))
+        if (!process.WaitForExit(300_000))
         {
             process.Kill(entireProcessTree: true);
             throw new IOException("图片构建超时。");

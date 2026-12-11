@@ -48,7 +48,10 @@ def retouch(image, box, colors, tolerance, grow):
 def lettering(original, recipe, font_path):
     """Render a Chinese title or its matching FX, preserving approved decoration crops."""
     plate = recipe.get("plate")
-    result = original.copy() if plate else Image.new("RGBA", original.size)
+    retouches = recipe.get("retouches", [])
+    result = original.copy() if plate or retouches else Image.new("RGBA", original.size)
+    for area in retouches:
+        retouch(result, tuple(area["box"]), area["colors"], area["tolerance"], area.get("grow", 1))
     if plate:
         left, top, right, bottom = plate["box"]
         bounds = (left, top, right - 1, bottom - 1)
@@ -89,6 +92,9 @@ def lettering(original, recipe, font_path):
             rgba.putalpha(alpha)
             result.alpha_composite(rgba, (x0 + shift[0], y0 + shift[1]))
 
+        if section.get("solid"):
+            layer(section["solid"], glyph)
+            continue
         edge = glyph.filter(ImageFilter.MaxFilter(5))
         if recipe.get("glow_only"):
             fade = edge.filter(ImageFilter.GaussianBlur(4)).point(lambda a: a * 2 // 5)

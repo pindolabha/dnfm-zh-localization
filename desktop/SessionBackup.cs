@@ -3,9 +3,10 @@ using System.Text.Json;
 internal static partial class LocalizationJob
 {
     internal enum RestoreResult { None, Restored, AlreadyOriginal, Changed }
+    internal sealed record ResourceTimes(DateTime CreationUtc, DateTime LastWriteUtc);
     private sealed record SessionRecord(string[] Build, string GroupOriginal, string IndexOriginal,
         string GroupPatched, string IndexPatched, string EquipmentOriginal = null, string EquipmentPatched = null,
-        UiResource[] Ui = null);
+        UiResource[] Ui = null, Dictionary<string, ResourceTimes> OriginalTimes = null);
 
     internal static bool HasSession(string game, string reports) =>
         File.Exists(Path.Combine(SessionDirectory(game, reports), "active.json"));
@@ -19,22 +20,28 @@ internal static partial class LocalizationJob
             string.Concat((record.Ui ?? []).Select(resource => resource.Name + resource.Original)))));
 
     private static void SaveSession(string game, string reports, SessionRecord record, byte[] group,
-        byte[] index, List<UiPatch> ui)
+        byte[] index, List<UiPatch> ui, bool fastLaunch)
     {
         string session = SessionDirectory(game, reports);
         string active = Path.Combine(session, "active.json");
         if (File.Exists(active)) throw new IOException("上一次汉化会话尚未处理。");
-        SaveOriginals(BackupDirectory(session, record), record, group, index, ui);
+        SaveOriginals(BackupDirectory(session, record), record, group, index, ui, fastLaunch);
         WriteAtomic(active, JsonSerializer.SerializeToUtf8Bytes(record, Json));
         DebugDiagnostics.Log("SESSION original backup recorded");
     }
 
-    private static void SaveOriginals(string backup, SessionRecord record, byte[] group, byte[] index, List<UiPatch> ui)
+    private static void SaveOriginals(string backup, SessionRecord record, byte[] group, byte[] index,
+        List<UiPatch> ui, bool fastLaunch = false)
     {
         Directory.CreateDirectory(backup);
         Save(WindowsLocalizationPack.GroupName, record.GroupOriginal, group);
         Save(WindowsLocalizationPack.IndexName, record.IndexOriginal, index);
-        foreach (var patch in ui) Save(patch.Resource.Name, patch.Resource.Original, patch.Original);
+        if (fastLaunch)
+            Parallel.ForEach(ui, new ParallelOptions { MaxDegreeOfParallelism = 6 }, SaveUi);
+        else
+            foreach (var patch in ui) SaveUi(patch);
+
+        void SaveUi(UiPatch patch) => Save(patch.Resource.Name, patch.Resource.Original, patch.Original);
 
         void Save(string name, string hash, byte[] bytes)
         {
@@ -115,7 +122,9 @@ internal static partial class LocalizationJob
                     continue;
                 }
                 byte[] bytes = ReadRegularFile(Path.Combine(backup, Path.GetFileName(path)));
-                restore.Add(new(path, patched, bytes, original));
+                ResourceTimes times = null;
+                record.OriginalTimes?.TryGetValue(Path.GetFileName(path), out times);
+                restore.Add(new(path, patched, bytes, original, times));
             }
             if (scriptsChanged) restore.RemoveAll(file => file.Path == group || file.Path == index);
             if (restore.Count == 0) return Finish(changed ? RestoreResult.Changed : RestoreResult.AlreadyOriginal);
@@ -134,6 +143,11 @@ internal static partial class LocalizationJob
         {
             EnsureIdle();
             File.Delete(active);
+            if (result is RestoreResult.Restored or RestoreResult.AlreadyOriginal)
+            {
+                try { RearmPreparedLaunch(game); }
+                catch (Exception ex) { DebugDiagnostics.Log($"SESSION restaging failed: {ex}"); }
+            }
             DebugDiagnostics.Log($"SESSION restore {result}");
             return result;
         }

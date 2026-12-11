@@ -54,7 +54,8 @@
     "KMDFUI_BungeoPPangEvent_MissionTxt": "ec85525962464acf4842bf083e485e848e7bb4780884a2a811964443758c547a",
     "KMDFUI_BungeoPPangEvent_TabLock": "98e70b94b529cbba9ef168d0109cd56c832375f75e1dd70069b8baad992785a6",
     "KMDFUI_BungeoPPangEvent_TabOpen": "6304ecc1ff161488ce288b5e502b831e4df057b3a15ba77bf74ec365465eaebd",
-    "KMDFUI_BungeoPPangEvent_Title": "a0b3e317fda9e6d57837fa39f1452bb1f588b1f03aea7d470fce3304bbd6c03b"
+    "KMDFUI_BungeoPPangEvent_Title": "a0b3e317fda9e6d57837fa39f1452bb1f588b1f03aea7d470fce3304bbd6c03b",
+    "KMDFUI_BungeoPPangEvent_TabMission": "4aa89925508c95a366821a68963155801c96708ac0ba0bd6cbad2a6a6df5573f"
   },
   "ui_atlas_contents_event_distortedbondevent.npk": {
     "KMDFUI_DistortedBondEvent_Btn_EventInfo": "6cd079a600ac1de689435abd43f6c4948d07c8184edca7fdcf18779cdeab9ba6",
@@ -177,7 +178,8 @@
   "ui_atlas_common.npk": {
     "KMDFUI_Common_itemMark_C1": "c6d2d50714436382b7e78d233557e635c703545597169bcafab6f5ab2b5f15ec",
     "M5UI_Common_CompleteStamp": "201a383df85d516fff94ea7f76b05c52dc10e584f47b17f1d5c9e2eebc3196cc",
-    "UI_CompleteStamp": "4ae5c6466ed52d92a3805e5a57e3170d85dc1ecf728bae0e362b21cdf233fe03"
+    "UI_CompleteStamp": "4ae5c6466ed52d92a3805e5a57e3170d85dc1ecf728bae0e362b21cdf233fe03",
+    "KDMFUI_Common_TextBestClear": "23dbd7c0e083892c705d9eb4d6aaed4c5858de0aad8bce333514dfcef151eb21"
   },
   "ui_atlas_hud_townhudm5.npk": {
     "M6UI_TownHUD_BtnChangeChar_text": "2b7c8ea4b5597605d638942eb83dc84d9e10822e19e2a519c7a4e3515da1048c",
@@ -192,10 +194,27 @@
   },
   "ui_atlas_contents_event_trueorfalse.npk": {
     "KMDFUI_TrueorFalse_Title": "6baf9dd9c250ae382cd0fd91073a82054d814448ecad893927b91815d083ace1",
-    "KMDFUI_TrueorFalse_SubTitle": "bd03b4d5ab24b28ffa9a0b783b5db7fdcc77f06cfed9a21a88df811ba93aa8f8"
+    "KMDFUI_TrueorFalse_SubTitle": "bd03b4d5ab24b28ffa9a0b783b5db7fdcc77f06cfed9a21a88df811ba93aa8f8",
+    "KMDFUI_TrueorFalse_BtnFalse": "48a3c12ff280f2f0527cb56b8c0e348a9dda24299e6b9fee537485f86f41800a",
+    "KMDFUI_TrueorFalse_BtnHistory": "7f68d24885e8405e04b0c4ab6a787a29d03977425cb3322e009a0b32f755d524",
+    "KMDFUI_TrueorFalse_BtnReSelect": "449f82abb4c5479fe34ab235e9dfab65866c149bdaf71de47a1aace6a93abb94",
+    "KMDFUI_TrueorFalse_BtnTalk": "54aefdbba2244531fa1d7b89bad40032b035b36ca20c0a345395c9390d76f7c6",
+    "KMDFUI_TrueorFalse_BtnTure": "86822323eab3b450c90e7dc42fb9b8e097f10c1f419b7ba1835cf1eb597da004",
+    "KMDFUI_TrueorFalse_Deco02": "29ac2655200864e8bcbfeb7a098ce637e1a33395c21da134c21eea72958ec340",
+    "KMDFUI_TrueorFalse_HistoryPopupTitleBg": "4e4bc70b966e133f10e344c7807c79a9307cddc746eaddfc7063664ff5e0be02",
+    "KMDFUI_TrueorFalse_ReSelectPopupTitleBg": "034f352153c35e4f90c0b0c8cc9f941a4f8030dadaf8ab8dde5acdb55d3055a7",
+    "KMDFUI_TrueorFalse_Reward": "982789b3398a127d5c197b5677b2c5dda2a773da1ec92858725578f503acabff",
+    "KMDFUI_TrueorFalse_RewardDesc": "945d94a7dcc0781533a334766994254df7aab161dfad97d42e5de3d024789c2f",
+    "KMDFUI_TrueorFalse_StampFalse": "ae5009221c228602129870625a4b9a51c33c83e4c2a33971bbe087948173eb0f",
+    "KMDFUI_TrueorFalse_StampTure": "35fc048ad5ef0f2e9c9011238124adb8b2010ba062a8fe986beafade74e1b739"
   },
   "ui_atlas_contents_pass_avatar.npk": {
-    "KMDFUI_Pass_Avatar_Title": "687d6dad1e2d9bc7257159fc899986d7a395b4b4ce7429cb99f1bd9347c52ee1"
+    "KMDFUI_Pass_Avatar_Title": "687d6dad1e2d9bc7257159fc899986d7a395b4b4ce7429cb99f1bd9347c52ee1",
+    "KMDFUI_Pass_Avatar_Btn_AllReceive": "6a3d5923a8e9b399994594e2d5f41484d8baf68d008ceca24a755db377803bc4",
+    "KMDFUI_Pass_Avatar_Btn_Preview": "6ebb41645e40c3739af2ae820186ac86b99596c82ead0992b9baaed1779d00df",
+    "KMDFUI_Pass_Avatar_ListRewardTitle01": "3bf5c2f063830a36a2289e06bf0830ca02ee1121bdb8ffe915b20d46d8db485d",
+    "KMDFUI_Pass_Avatar_ListRewardTitle02": "0ed3ebfaa44ecff8177036547d59f85ab0a08b8ebb61c1322d6c8be481eddaf9",
+    "KMDFUI_Pass_Avatar_ListRewardTitle03": "12b7d04296a78fc77ee387c9072ae8112bec1ac4b6dc39036a35bfb990ffb8b4"
   },
   "ui_atlas_contents_shop_passarad.npk": {
     "KMDFUI_Shop_PassArad_Title": "e458deb49949f3e6e77467919a726a71f0ecebb1ccde533f09f323582a4e674c"
@@ -208,5 +227,79 @@
     "KMDFUI_Pass_BannerBG02": "0ede053e761aa62142b05f2fbca9994000f9644e49fdd825eb6f504b62cfbd6a",
     "KMDFUI_Pass_BannerBG01": "143a6c16e51b06bbdcfc725e34ce332b0066e3ea1085a4b0199e59fa1755f11a",
     "KMDFUI_Pass_BannerBG01_Selected": "52e3acb1020df95df3c4dfd0a45cc1ce6977e38079bb1c1eed0f9100ee453288"
+  },
+  "ui_atlas_contents_event_newcharacterreserve05.npk": {
+    "KMDFUI_NewCharacterReserve05Event_BG": "8a0c2123686e83de44ae4f88814ab506405de4faef76f4435fb343cec6e56fdc",
+    "KMDFUI_NewCharacterReserve05Event_Btn": "651e24a4efaa2a71ad7489bb35205a4a1f6ffd2d8c05ea810b5a923ef93d0a89",
+    "KMDFUI_NewCharacterReserve05Event_Btn02": "dfcc9aeaeaa0417b4522439f11fed5307591661eaca9a8deee71d4c528ad294d",
+    "KMDFUI_NewCharacterReserve05Event_Title": "9a301597fe1c691c1f89f0f7b175b729afa58e4e089c81790df7d9e0f94526cc"
+  },
+  "ui_atlas_contents_event_superpowerevent.npk": {
+    "KMDFUI_SuperPowerEvent_Btn_01": "71eb003bf3a9e38b44089f11c5ddd5befe7b82b869c66ff15e42563eedaae400",
+    "KMDFUI_SuperPowerEvent_MainTitle": "0043dfa4cac65f7539b550cfc51cb0d8e35511fc565961bc576bf80caae55360",
+    "KMDFUI_SuperPowerEvent_Object_00": "2f0a88532a011999571d984b7e2d5a2f170e5212b35c205f62ecd2e44c19e336",
+    "KMDFUI_SuperPowerEvent_TabTitle_01": "7a752445a20a2b9d7781b85d0a26e2052df2c94127b634474168e8dbbbc3cf56",
+    "KMDFUI_SuperPowerEvent_TabTitle_02": "646bfcdbbd0ffb50199daa16e8f0a1696bfb760054a057bc2fd6c481f6021ec0",
+    "KMDFUI_SuperPowerEvent_TabTitle_03": "47860a0ff3ccf148362881758ea468e6a06741e79037c3d6368affe6fe87e71c",
+    "KMDFUI_SuperPowerEvent_btn_Text_00": "83a9ab9a30314eb65d796dd78f9a8bf83dcb68fe5111579674708fa1c42b07ee",
+    "KMDFUI_SuperPowerEvent_btn_Text_01": "6d817578e695defea3682f6fb72c41852d5633fcc60b13f12a64e9086d9988c3",
+    "KMDFUI_SuperPowerEvent_btn_Text_02": "272f540df9155da03b23f85a1f5dc6b4dad2adce91578788465b4aa6f4db9bf4",
+    "KMDFUI_SuperPowerEvent_btn_Text_03": "da952bf013c282315b06a08e756fba279622cf002e806e6f32e39d5e1ae058a4",
+    "KMDFUI_SuperPowerEvent_btn_Text_04": "4975f8de0f1177cac513d1232331af507757894dedc4d3861499ab47bd4dcd91",
+    "KMDFUI_SuperPowerEvent_btn_Text_05": "feda78b78b8f58c2e26a8adee1275f534079850300cec2853fd4cb2b3b1a7677",
+    "KMDFUI_SuperPowerEvent_btn_Text_06": "7c6eb5defa787e24704f3447b0f4bd0fd24c0dda87a51776d36437c56d145bcb",
+    "KMDFUI_SuperPowerEvent_btn_Text_08": "aef7b45f974b761763d78698c3b8a684f7b3d259e50fee3b6654f048f87a3e41",
+    "KMDFUI_SuperPowerEvent_btn_Text_09": "c5691aac863cb5a880380d0cc56316b28754afeb7a68ddf69f3f33560e0e4594"
+  },
+  "ui_atlas_contents_invitefriendevent.npk": {
+    "KMDNFUI_InviteFriend_ItemDeco": "9b6738928a31e1e01c1096af888c07e0eb0306fcac58b12a6107ccb9ca09f479",
+    "KMDNFUI_InviteFriend_MainBG": "29ff47c6c92ed8b5616bd19a3c7cac456050d81fdc5c99c6c4553d79bff11e8e",
+    "KMDNFUI_InviteFriend_TextInvite": "05a06e0b1eba0ff56a2c265bc0684987c0cfff0e1926ed20da35b392551c0a0f",
+    "KMDNFUI_InviteFriend_TextOngoing": "21b735338c96a97cbccb455e037e922dce94296e6bea6d4079885cbcf4b2b436",
+    "KMDNFUI_InviteFriend_TextPropose": "a205d962fba8409a27f95e6d42ea8fd840f90f7afb23104d77f3d22e4ac76655",
+    "KMDNFUI_InviteFriend_TextTab1": "4f87aaa28ee50c6db5effee400015385b2d797c16ab76959c809ea799ab81895",
+    "KMDNFUI_InviteFriend_TextTab2": "966d18d2237218da97c5f7ea638eea60176abfadb03104a5c9640afcaf98cb3f",
+    "KMDNFUI_InviteFriend_TextTab3": "a9b472f73f52bb6f420de9485f91f5394a1ed350699f852eed8af1596537bcef",
+    "KMDNFUI_InviteFriend_TextTab4": "b28bed063385c820275f82c56c8587bec3ec5f2dedd2a5aa026d35309549ceb5",
+    "KMDNFUI_InviteFriend_TextTab5": "24c90954a37fab962328babac3751e5f5dfc22ac10c898463b0952f881397b09",
+    "KMDNFUI_InviteFriend_TextTab6": "26e20762c6947beaf44a0a6365f2090aba4a4a8f7568149327b88f6dfc36ddf3",
+    "KMDNFUI_InviteFriend_TextTab7": "a7abffc4e9caf5882a01b0460017990e8082a9d5d023bf034f774d74a4d54c58",
+    "KMDNFUI_InviteFriend_TextTab8": "227053d5c8c0fafb0dcf527433822462d843011b4a1b80938cc87fcbe533613c",
+    "KMDNFUI_InviteFriend_letterBG1": "ca64213be95ba50cf5367e470801f71319865ae79de61bbfd95143af207ff3d2",
+    "KMDNFUI_InviteFriend_letterBG2": "124febfa4dfaa1bf594767904b433c044552ae1bbfa1613bd6ca42caec1ac61c",
+    "KMDNFUI_InviteFriend_letterBG3": "13e211390f346c6dd76d4e44fd6554ebeb94ce9c9237d5e7f1f2f7ba485f72a6"
+  },
+  "ui_atlas_contents_artifactoptionchangeevent2.npk": {
+    "KMDFUI_ArtifactOptionChangeEvent2_BG": "9cbc4e22729d71f3ca4fb7c8a3e2fde494739bbcc3be3eb7740b0fba768d6b7d",
+    "KMDFUI_ArtifactOptionChangeEvent2_Btn": "cb1b7b807f2872d18a68f9e0eb113ca8fc163a9d2a88eb0e32d3132ce57d2dbf"
+  },
+  "ui_atlas_contents_scheduler.npk": {
+    "KMDNFUI_Scheduler_BannerBG01": "93f7828d26f37e862c416591d906fe8a136fc9d847c2b2b470fc1ec120b46c70",
+    "KMDNFUI_Scheduler_BannerBG02": "1b3b76227f4e20bca08f5f9d182ce1c09c1eea73d0d00b9950c12e09e26cc4d1",
+    "KMDNFUI_Scheduler_BannerBG03": "96217beedac0f947b2c447e9dfd4ad62456aeb9396327127742aa5f2a9bbe1eb",
+    "KMDNFUI_Scheduler_BannerBG04": "08ce45823b580651f356299f77d47f8df7022ca3e243858945c9e9326462742a",
+    "KMDNFUI_Scheduler_BannerBG05": "7b6fbecc8c18274b0a318bfb0323cdc715618f81deb4be391d9eca8014605251",
+    "KMDNFUI_Scheduler_BannerBG06": "77692a02ce3afaeefa9d388f2b6e5dfe7e47f410ae1b6a790929d6d1c4535103",
+    "KMDNFUI_Scheduler_BannerBG07": "6f58a058b3ccef19d60a9593fb23acef1d6148ed0e36f106e78bb8621415c66c",
+    "KMDNFUI_Scheduler_BannerBG08": "3c228c2e63bf7a5b94b9ebcf9f7ef0b71023446e11cce6f1d6c73a0c690be0aa",
+    "KMDNFUI_Scheduler_BannerBG09": "c989ea4caf031d58aef731a7540075fc23cd0ac2044d129545c6b8ab220493ae",
+    "KMDNFUI_Scheduler_BannerBG10": "a8ca7e0fe93fbb9e24ae9366ee65c9c9189ba7d753fecc55633a67f1aae26dea",
+    "KMDNFUI_Scheduler_BannerBG11": "657fc4d5557260f24a4bf25cbdcd4fde5f00f17103813836c7bffc17b49c1cd5",
+    "KMDNFUI_Scheduler_BannerBG12": "aa684f48876833012aceae5285584191286f8955c8498d1073ded4a5080902e4",
+    "KMDNFUI_Scheduler_BannerBG13": "4d4906bfa2f72c611c9d4db41d96fed912fa214fd0e7be575906e63f62c606e4",
+    "KMDNFUI_Scheduler_BannerBG14": "0f53cc25b9f58b584f28cd78259fcf1e30cb13ffa4f7908fbf125577d4b8bd03",
+    "KMDNFUI_Scheduler_BannerBG15": "a9ebacf40a623aa818838b8766609d2d558c6b67d175b9d301e5d3fc496b03c9",
+    "KMDNFUI_Scheduler_BannerBG16": "12fda1422c5a3486c5793ec40eb3f6542d5d17df89b32a8da4a9178a2264c280",
+    "KMDNFUI_Scheduler_BannerBG17": "a57cfb947fdcd19e5678f9d80e63d108688ffe3d3f20f1834e658c781dd4371d",
+    "KMDNFUI_Scheduler_BannerBG18": "20b2d295efb11026e4ef57012a6cac5b89c4d2324e9b134eb45b4e5d40b037b6"
+  },
+  "ui_atlas_scene_moonlightpubwindow.npk": {
+    "KMDFUI_EliteDungeon_8_Title": "693b72406f12706bceba35797465ab5490f7421b59f57b5f4521bb919763fac6"
+  },
+  "ui_rawimage_moonlightpubwindowcontentbg.npk": {
+    "GLBUI_RequestSpecialDungeonBG30": "955e655fb51336637b304c831025e265dda20c3fcf17d30f0338b38c4bb54c08",
+    "GLBUI_RequestSpecialDungeonBG33": "82e335f51e88716765d59b106c747ab05878a530303284263fcfde7b22f10de3",
+    "GLBUI_RequestSpecialDungeonBG34": "6308367dca290019899e738eaf71a92023a4aa223821589a91b14bace36ed3e7",
+    "GLBUI_RequestSpecialDungeonBG36": "5edc7fea16319e03d6c2bd956c18416a294ead4bf0ee749f3b30d14ee7e1bd7f"
   }
 }

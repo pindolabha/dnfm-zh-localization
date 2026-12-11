@@ -152,6 +152,13 @@ try
         onBuildVerified: build => sessionBuild = build, prepareOnly: true, sessionMode: true);
     Require(ready.Summary.ChangedRows == 1 && Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore &&
         !LocalizationJob.HasSession(session.Game, session.Reports), "Preparing a session must leave the originals installed");
+    string planPath = Path.Combine(session.Game, "DNFM_Data", ".dnfm-prepared", "plan.json");
+    string preparedPlan = File.ReadAllText(planPath);
+    bool reused = false;
+    LocalizationJob.Run(session.Game, session.Reports, status => reused |= status.Contains("复用"),
+        _ => throw new Exception("Unchanged preparation rebuilt the scripts"), () => File.OpenRead(session.Memory),
+        prepareOnly: true, sessionMode: true);
+    Require(reused && File.ReadAllText(planPath) == preparedPlan, "Repeated preparation discarded the existing staged resources");
     void ApplySession() => LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => throw new Exception("Session should use its cache"),
         () => File.OpenRead(session.Memory), beforeGame: true, preparedBuild: sessionBuild, sessionMode: true);
     ApplySession();
@@ -169,6 +176,12 @@ try
     File.WriteAllBytes(session.Group, originalGroup);
     File.WriteAllBytes(session.Index, originalIndex);
     ApplySession();
+    Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before,
+        "A consumed batch must be prepared again after an external edit");
+    LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => Mask, () => File.OpenRead(session.Memory),
+        onBuildVerified: build => sessionBuild = build, prepareOnly: true, sessionMode: true);
+    ApplySession();
+    Require(LocalizationJob.HasSession(session.Game, session.Reports), "Re-preparing did not recover the session");
     File.AppendAllText(Path.Combine(session.Game, "GameAssembly.dll"), "new build");
     Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Changed &&
         File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup), "An old session overwrote a new build");

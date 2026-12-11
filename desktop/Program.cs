@@ -1,11 +1,17 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is [LocalizationWorker.Switch])
+        {
+            LocalizationWorker.Serve();
+            return;
+        }
         ApplicationConfiguration.Initialize();
         using var instance = new Mutex(true, @"Local\DNFM-Localization-Desktop", out bool firstInstance);
         if (!firstInstance)
@@ -28,10 +34,13 @@ internal sealed class MainForm : Form
     private static readonly Color Warning = Color.FromArgb(153, 62, 26);
     private static readonly Color Canvas = Color.FromArgb(243, 247, 249);
     private static readonly string Preferences = Path.Combine(LocalizationJob.AppData, "desktop-preferences.json");
+    private const int LaunchPollMilliseconds = 400;
+    private const int UpdaterPollMilliseconds = 100;
+    private const int InGamePollMilliseconds = 2000;
 
     private readonly Button apply = MakeButton("开启汉化", true);
     private readonly Label mode = MakeLabel("未开启", 9, FontStyle.Bold);
-    private readonly System.Windows.Forms.Timer guardTimer = new() { Interval = 400 };
+    private readonly System.Windows.Forms.Timer guardTimer = new() { Interval = LaunchPollMilliseconds };
     private readonly GuardSchedule guard = new();
     private readonly Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     private readonly NotifyIcon tray = new() { Text = "DNFM 汉化助手" };
@@ -54,10 +63,11 @@ internal sealed class MainForm : Form
     private bool sessionSawGame;
     private LocalizationJob.PreparedBuild preparedBuild;
     private const string ReadyMessage = "汉化完成。现在可以正常启动游戏。";
-    private static string Reports => Path.Combine(LocalizationJob.AppData, "reports");
+    private readonly string Reports;
 
-    internal MainForm()
+    internal MainForm(string reports = null)
     {
+        Reports = reports ?? Path.Combine(LocalizationJob.AppData, "reports");
         Icon = appIcon ?? SystemIcons.Application;
         tray.Icon = Icon;
         Text = "DNFM 汉化助手";
@@ -125,7 +135,7 @@ internal sealed class MainForm : Form
         finding = ready;
         UpdateButtons();
         if (!ready) SetStatus("此版本不可用，请使用正式发布版。", Warning);
-        Shown += async (_, _) => { if (ready) await FindGameAsync(); };
+        Shown += async (_, _) => { if (ready && gamePath == null) await FindGameAsync(); };
         chooseDirectory.Click += (_, _) => ChooseGameDirectory();
         apply.Click += async (_, _) =>
         {
@@ -137,6 +147,12 @@ internal sealed class MainForm : Form
         trayMenu.Items.Add("退出程序", null, (_, _) =>
         {
             if (applying) { ShowWindow(); return; }
+            if (gamePath != null && LocalizationJob.HasSession(gamePath, Reports))
+            {
+                ShowWindow();
+                SetStatus("游戏退出并恢复原版后，可从托盘退出助手。", Muted);
+                return;
+            }
             quitting = true;
             Close();
         });
@@ -199,6 +215,12 @@ internal sealed class MainForm : Form
             finding = false;
             if (!IsDisposed) UpdateButtons();
         }
+        if (!IsDisposed && gamePath != null && LocalizationJob.HasSession(gamePath, Reports))
+        {
+            StartGuard();
+            sessionLaunchDeadline = DateTime.UtcNow;
+            await CheckGuardAsync();
+        }
     }
 
     private void ChooseGameDirectory()
@@ -234,8 +256,9 @@ internal sealed class MainForm : Form
             if (!GameSession.IsRunning("NGM64") && GameSession.IsRunning("DNFM"))
             {
                 string snapshot = GameSession.ObserveResources(game);
-                var current = await Task.Run(() => LocalizationJob.Run(game, Reports, _ => { }, verifyOnly: true,
-                    onBuildVerified: build => preparedBuild = build));
+                var check = await LocalizationWorker.RunAsync(new(game, Reports, VerifyOnly: true));
+                preparedBuild = check.Prepared;
+                var current = check.Outcome;
                 if (current?.AlreadyApplied == true && !GameSession.IsRunning("NGM64") &&
                     snapshot == GameSession.ObserveResources(game))
                 {
@@ -287,6 +310,7 @@ internal sealed class MainForm : Form
         DebugDiagnostics.ResetObservation();
         DebugDiagnostics.Log("GUARD started");
         retryAfter = DateTime.MinValue;
+        guardTimer.Interval = LaunchPollMilliseconds;
         guardTimer.Start();
     }
 
@@ -296,16 +320,23 @@ internal sealed class MainForm : Form
         string game = gamePath;
         DebugDiagnostics.Observe(game);
         if (applying) return;
-        var updater = GameSession.ObserveUpdater();
-        bool updating = updater.Running;
         bool playing = GameSession.IsRunning("DNFM");
         if (LocalizationJob.HasSession(game, Reports))
         {
-            if (playing) sessionSawGame = true;
-            if (!playing && !updating && (sessionSawGame || DateTime.UtcNow >= sessionLaunchDeadline))
+            if (playing)
+            {
+                sessionSawGame = true;
+                guardTimer.Interval = InGamePollMilliseconds;
+                return;
+            }
+            guardTimer.Interval = LaunchPollMilliseconds;
+            if ((sessionSawGame || DateTime.UtcNow >= sessionLaunchDeadline) && !GameSession.IsRunning("NGM64"))
                 await RestoreAfterSessionAsync(game);
             return;
         }
+        var updater = GameSession.ObserveUpdater();
+        bool updating = updater.Running;
+        guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
         var decision = guard.Observe(updating, playing, updating ? null : GameSession.ObserveResources(game), updater.HasWindow);
         DebugDiagnostics.Decision(decision, updating, playing);
         switch (decision)
@@ -334,21 +365,20 @@ internal sealed class MainForm : Form
         try
         {
             IProgress<string> progress = new Progress<string>(message => SetStatus(message, Muted));
-            var (outcome, snapshot) = await Task.Run(() =>
-            {
-                var result = LocalizationJob.Run(game, Reports, progress.Report,
-                    afterUpdater: afterUpdater, beforeGame: beforeGame, preparedBuild: preparedBuild,
-                    onBuildVerified: build => preparedBuild = build,
-                    prepareOnly: !beforeGame && !afterUpdater, sessionMode: true);
-                return (result, GameSession.ObserveResources(game));
-            });
+            var result = await LocalizationWorker.RunAsync(new(game, Reports, AfterUpdater: afterUpdater,
+                BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: !beforeGame && !afterUpdater), progress.Report);
+            preparedBuild = result.Prepared;
+            var outcome = result.Outcome;
+            string snapshot = GameSession.ObserveResources(game);
             if (outcome == null)
             {
                 if (afterUpdater)
                 {
                     guard.Reset();
-                    retryAfter = DateTime.UtcNow.AddSeconds(20);
-                    SetStatus("本次启动没有匹配的预备资源。退出游戏后，助手会重新准备。", Warning);
+                    enabled = prepared = false;
+                    guardTimer.Stop();
+                    ShowWindow();
+                    SetStatus("预备资源与当前游戏不一致，整批未应用。退出游戏后请重新开启汉化。", Warning);
                 }
                 else
                 {
@@ -405,6 +435,14 @@ internal sealed class MainForm : Form
             {
                 SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
             }
+            else if (ex is LocalizationJob.ImagePreparationException)
+            {
+                guard.Reset();
+                enabled = false;
+                guardTimer.Stop();
+                ShowWindow();
+                SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], Warning);
+            }
             else if (ex is IOException)
             {
                 retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
@@ -421,6 +459,7 @@ internal sealed class MainForm : Form
             applying = false;
             UpdateButtons();
         }
+        if (prepared) ReleaseIdleMemory();
     }
 
     private async Task RestoreAfterSessionAsync(string game)
@@ -431,20 +470,26 @@ internal sealed class MainForm : Form
         SetStatus("正在还原游戏原版资源…", Muted);
         try
         {
-            var result = await Task.Run(() => LocalizationJob.RestoreSession(game, Reports));
+            var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true));
+            var result = worker.Restored;
             sessionSawGame = false;
             sessionLaunchDeadline = DateTime.MinValue;
             guard.Settle(GameSession.ObserveResources(game));
             if (result == LocalizationJob.RestoreResult.Changed)
             {
-                prepared = false;
+                enabled = prepared = false;
                 preparedBuild = null;
+                guardTimer.Stop();
+                ShowWindow();
                 SetStatus("游戏文件已变化，未覆盖；请重新开启汉化。", Warning);
             }
             else
             {
-                prepared = true;
-                SetStatus("已恢复原版资源。下次从官方启动器进游戏时再应用汉化。", Accent);
+                prepared = preparedBuild != null;
+                retryAfter = DateTime.MinValue;
+                SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
+                    "原版已还原，正在重新准备下次启动的汉化资源。", Accent);
+                if (!prepared) guard.Reset();
             }
         }
         catch (Exception ex)
@@ -458,7 +503,22 @@ internal sealed class MainForm : Form
             applying = false;
             UpdateButtons();
         }
+        if (prepared) ReleaseIdleMemory();
     }
+
+    private void ReleaseIdleMemory()
+    {
+        BeginInvoke(() =>
+        {
+            if (applying || IsDisposed) return;
+            using var self = Process.GetCurrentProcess();
+            EmptyWorkingSet(self.Handle);
+        });
+    }
+
+    [DllImport("psapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EmptyWorkingSet(IntPtr process);
 
     private void StopGuard()
     {

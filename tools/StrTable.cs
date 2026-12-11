@@ -9,42 +9,57 @@ public static class StrTable
     private const int TextReaderFileOffset = 103137840;
     private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
-    internal static string ReadTextMask(byte[] metadata, byte[] assembly)
+    internal static string ReadTextMask(Stream metadataFile, Stream assemblyFile)
     {
+        using var assembly = new BinaryReader(assemblyFile, StrictUtf8, leaveOpen: true);
+        using var metadata = new BinaryReader(metadataFile, StrictUtf8, leaveOpen: true);
         // The entry point checks the assembly digest before using these build-specific offsets.
-        int pe = BitConverter.ToInt32(assembly, 60);
-        int sectionCount = BitConverter.ToUInt16(assembly, pe + 6);
-        int sections = pe + 24 + BitConverter.ToUInt16(assembly, pe + 20);
+        int pe = ReadInt32(assembly, 60);
+        assemblyFile.Position = pe + 6;
+        int sectionCount = assembly.ReadUInt16();
+        assemblyFile.Position = pe + 20;
+        int sections = pe + 24 + assembly.ReadUInt16();
         int instruction = TextReaderFileOffset + 0xb3;
-        if (assembly[instruction] != 0x4c || assembly[instruction + 1] != 0x8b ||
-            assembly[instruction + 2] != 0x05)
+        assemblyFile.Position = instruction;
+        if (assembly.ReadByte() != 0x4c || assembly.ReadByte() != 0x8b || assembly.ReadByte() != 0x05)
             throw new InvalidDataException("Text reader instruction did not match.");
 
+        int displacement = assembly.ReadInt32();
         int instructionRva = FileOffsetToRva(assembly, sections, sectionCount, instruction);
-        int targetRva = instructionRva + 7 + BitConverter.ToInt32(assembly, instruction + 3);
+        int targetRva = instructionRva + 7 + displacement;
         int target = RvaToFileOffset(assembly, sections, sectionCount, targetRva);
-        uint usage = BitConverter.ToUInt32(assembly, target);
+        assemblyFile.Position = target;
+        uint usage = assembly.ReadUInt32();
         if ((usage >> 29) != 5 || (usage & 1) == 0)
             throw new InvalidDataException("Expected a string literal reference.");
 
         int index = (int)((usage & 0x1ffffffe) >> 1);
-        int entry = BitConverter.ToInt32(metadata, 8) + 8 * index;
-        int length = BitConverter.ToInt32(metadata, entry);
-        int position = BitConverter.ToInt32(metadata, 16) + BitConverter.ToInt32(metadata, entry + 4);
+        int entry = ReadInt32(metadata, 8) + 8 * index;
+        int length = ReadInt32(metadata, entry);
+        int position = ReadInt32(metadata, 16) + ReadInt32(metadata, entry + 4);
         if (length <= 0 || length > 128)
             throw new InvalidDataException("Unexpected text mask length.");
 
-        return StrictUtf8.GetString(metadata, position, length);
+        metadataFile.Position = position;
+        byte[] mask = metadata.ReadBytes(length);
+        if (mask.Length != length) throw new EndOfStreamException("Incomplete text mask.");
+        return StrictUtf8.GetString(mask);
     }
 
-    private static int FileOffsetToRva(byte[] assembly, int table, int count, int offset)
+    private static int ReadInt32(BinaryReader reader, int offset)
+    {
+        reader.BaseStream.Position = offset;
+        return reader.ReadInt32();
+    }
+
+    private static int FileOffsetToRva(BinaryReader assembly, int table, int count, int offset)
     {
         for (int i = 0; i < count; i++)
         {
             int section = table + 40 * i;
-            int address = BitConverter.ToInt32(assembly, section + 12);
-            int rawSize = BitConverter.ToInt32(assembly, section + 16);
-            int rawOffset = BitConverter.ToInt32(assembly, section + 20);
+            int address = ReadInt32(assembly, section + 12);
+            int rawSize = assembly.ReadInt32();
+            int rawOffset = assembly.ReadInt32();
             if (offset >= rawOffset && offset - rawOffset < rawSize)
                 return address + offset - rawOffset;
         }
@@ -52,14 +67,14 @@ public static class StrTable
         throw new InvalidDataException("File offset is outside the assembly sections.");
     }
 
-    private static int RvaToFileOffset(byte[] assembly, int table, int count, int address)
+    private static int RvaToFileOffset(BinaryReader assembly, int table, int count, int address)
     {
         for (int i = 0; i < count; i++)
         {
             int section = table + 40 * i;
-            int start = BitConverter.ToInt32(assembly, section + 12);
-            int rawSize = BitConverter.ToInt32(assembly, section + 16);
-            int rawOffset = BitConverter.ToInt32(assembly, section + 20);
+            int start = ReadInt32(assembly, section + 12);
+            int rawSize = assembly.ReadInt32();
+            int rawOffset = assembly.ReadInt32();
             if (address >= start && address - start < rawSize)
                 return rawOffset + address - start;
         }
@@ -101,7 +116,10 @@ public static class StrTable
 
     public static IEnumerable<string> Audit(string scriptPath, string metadataPath, string assemblyPath)
     {
-        string mask = ReadTextMask(File.ReadAllBytes(metadataPath), File.ReadAllBytes(assemblyPath));
+        string mask;
+        using (var metadata = File.OpenRead(metadataPath))
+        using (var assembly = File.OpenRead(assemblyPath))
+            mask = ReadTextMask(metadata, assembly);
         byte[] file = File.ReadAllBytes(scriptPath);
 
         // These four byte ranges were verified against the pinned build's resource index.

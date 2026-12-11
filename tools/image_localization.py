@@ -112,11 +112,13 @@ def regional_ink(image, area, text_box):
     pixels = image.load()
     ring = [pixels[x, y][:3] for y in range(y0, y1) for x in range(x0, x1)
             if not (l <= x < r and t <= y < b)]
-    if not ring or any(max(channel) - min(channel) > 105 for channel in zip(*ring)):
+    if not ring or any(max(channel) - min(channel) > 140 for channel in zip(*ring)):
         return None
     def luminance(rgb):
         return (rgb[0] * 3 + rgb[1] * 6 + rgb[2]) // 10
     low, high = min(map(luminance, ring)), max(map(luminance, ring))
+    if high - low > 75:
+        return None
     dark, light = [], []
     for y in range(t, b):
         for x in range(l, r):
@@ -142,7 +144,11 @@ def regional_ink(image, area, text_box):
 def plan_regions(row, image, glossary):
     if row.get("ocrErrors"):
         return []
-    regions = row.get("regions", [])
+    regions = list(row.get("regions", []))
+    for hit in row.get("hits", []):
+        if normalize(hit["text"]) in glossary:
+            regions.extend({"text": hit["text"], "box": hit["box"], "korean": True, "variant": variant}
+                           for variant in hit["variants"])
     replacements = []
     for region in regions:
         source = normalize(region["text"])
@@ -163,11 +169,65 @@ def plan_regions(row, image, glossary):
             continue
         x0, y0, x1, y1 = proposal["box"]
         sample_area = (x0 - 3, y0 - 2, x1 + 3, y1 + 2)
-        if any(intersects(sample_area, other["box"]) for other in regions if other not in peers):
+        if any(intersects(sample_area, other["box"])
+               and (other["variant"] not in {"bright-ink", "strong-ink", "alpha-ink", "warm-ink", "warm-bright"} or
+                    not same_region(box, other["box"]))
+               for other in regions if other not in peers):
             continue
         if not any(intersects(sample_area, other["box"]) for other in replacements):
             replacements.append(proposal)
     return replacements
+
+
+def plan_isolated_text(row, image, glossary):
+    """Re-letter a transparent text-only sprite when OCR also explains its visible bounds."""
+    alpha = image.getchannel("A")
+    visible = alpha.point(lambda value: 255 if value >= 96 else 0).getbbox()
+    if row.get("ocrErrors") or visible is None or sum(alpha.histogram()[:32]) < image.width * image.height * .20:
+        return None
+    if image.width > 700 or image.height > 220:
+        return None
+    variants = defaultdict(list)
+    for region in row.get("regions", []):
+        variants[region["variant"]].append(region)
+    matches = defaultdict(list)
+    uncertain = []
+    for regions in variants.values():
+        text = normalize(" ".join(region["text"].strip("|lI") for region in regions))
+        target = glossary.get(text)
+        if target:
+            matches[target].append((text, [region["box"] for region in regions]))
+        elif len(regions) == 1:
+            uncertain.append((text, regions[0]["box"]))
+    if len(matches) != 1:
+        return None
+    target, choices = next(iter(matches.items()))
+    if len(choices) == 1:
+        source = choices[0][0]
+        if len(source) >= 4 and len(choices[0][1]) == 1:
+            for text, box in uncertain:
+                if (text.rstrip("1Il|") == source[:-1] and text != source[:-1]
+                        and same_region(box, choices[0][1][0])):
+                    choices.append((source, [box]))
+                    break
+    if len(choices) < 2:
+        return None
+    boxes = [box for _, group in choices for box in group]
+    x0, y0 = min(box[0] for box in boxes), min(box[1] for box in boxes)
+    x1, y1 = max(box[2] for box in boxes), max(box[3] for box in boxes)
+    margin = max(3, (y1 - y0) // 7)
+    ink_bounds = alpha.getbbox()
+    if not (x0 - margin <= visible[0] < visible[2] <= x1 + margin
+            and y0 - margin <= visible[1] < visible[3] <= y1 + margin
+            and x0 - 2 * margin <= ink_bounds[0] < ink_bounds[2] <= x1 + 2 * margin
+            and y0 - 2 * margin <= ink_bounds[1] < ink_bounds[3] <= y1 + 2 * margin):
+        return None
+    colors = [pixel[:3] for pixel in image.crop(visible).get_flattened_data() if pixel[3] >= 224]
+    foreground = dominant_color(colors)
+    if foreground is None:
+        return None
+    return {"style": "transparent", "box": list(ink_bounds), "foreground": foreground,
+            "translation": target, "source": choices[0][0]}
 
 
 def flat_colors(image, area):
