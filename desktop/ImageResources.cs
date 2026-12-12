@@ -19,17 +19,10 @@ internal static partial class LocalizationJob
          name.Contains("_uisublayer_", StringComparison.Ordinal) ||
          name.EndsWith("window.npk", StringComparison.Ordinal) || name.Contains("popup", StringComparison.Ordinal));
 
-    private static readonly Dictionary<UiResource, string> NoImagePatches = new();
-    private static readonly Lazy<string> ImageBuilderHash = new(() =>
-    {
-        using var stream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder");
-        return stream == null ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
-    });
-
     private static ImageInputs GetImageInputs(string game)
     {
-        string workerHash = ImageBuilderHash.Value;
-        if (workerHash == null) return null;
+        string workerHash = ResourceHash("BundledImageBuilder");
+        if (workerHash == "-") return null;
         using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
         using var catalog = JsonDocument.Parse(catalogStream);
         var extra = ReadExtraImageRules();
@@ -51,9 +44,9 @@ internal static partial class LocalizationJob
         return new(key, scanVersion, font, extra, terms, explicitNames, inputs);
     }
 
-    private static Dictionary<UiResource, string> GetImagePatches(string game, string reports, ImageInputs image)
+    private static List<UiPatch> GetImagePatches(string game, string reports, ImageInputs image)
     {
-        if (image == null) return NoImagePatches;
+        if (image == null) return [];
         try
         {
             string cacheRoot = Path.Combine(reports, "images");
@@ -76,7 +69,7 @@ internal static partial class LocalizationJob
                     string ocrCache = Path.Combine(cacheRoot, "ocr-" + image.Revision + ".json");
                     if (File.Exists(ocrCache)) RequireRegular(ocrCache, 0);
                     RunImageBuilder(worker, game, output, image.Font, image.Extra, image.Terms, inputs.Keys, ocrCache);
-                    ready = ReadImageCache(output, game, inputs, finalDirectory: cache) ??
+                    ready = ReadImageCache(output, game, inputs) ??
                         throw new InvalidDataException("图片构建结果校验失败。");
                     if (!inputs.SequenceEqual(ImageInputStamps(game, image.ExplicitNames)))
                         throw new IOException("原版图集在生成期间发生变化。");
@@ -142,52 +135,47 @@ internal static partial class LocalizationJob
                 (!explicitNames.Contains(name) && !name.StartsWith("ui_atlas_", StringComparison.Ordinal) &&
                     !name.StartsWith("sprite_ui_", StringComparison.Ordinal) &&
                     !name.StartsWith("ui_rawimage_", StringComparison.Ordinal) && !IsUiScene(name))) continue;
-            inputs.Add(name, BuildStamp(file.FullName));
+            inputs.Add(name, BuildStamp(file));
         }
         return inputs;
     }
 
-    private static Dictionary<UiResource, string> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs,
-        string finalDirectory = null)
+    private static List<UiPatch> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs)
     {
         try
         {
-            var path = Path.Combine(directory, "activity-atlases.json");
+            string path = Path.Combine(directory, "activity-atlases.json");
             if (!File.Exists(path)) return null;
             RequireRegular(directory, FileAttributes.Directory);
             var manifest = JsonSerializer.Deserialize<ImageManifest>(ReadRegularFile(path), Json);
             if (manifest?.Patches == null || manifest.Skipped == null) return null;
-            var result = new Dictionary<UiResource, string>();
-            foreach (var (name, entry) in manifest.Patches)
-            {
-                if (inputs.ContainsKey(name) && entry?.OriginalSha256 != null)
-                {
-                    try
-                    {
-                        string original = FileDigest(UiPath(game, name));
-                        if (original.Equals(entry.OriginalSha256, StringComparison.OrdinalIgnoreCase))
-                        {
-                            string patched = FileDigest(Path.Combine(directory, name));
-                            if (patched != original && patched.Equals(entry.PatchedSha256, StringComparison.OrdinalIgnoreCase))
-                            {
-                                result.Add(new(name, original, patched), Path.Combine(finalDirectory ?? directory, name));
-                                continue;
-                            }
-                        }
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        DebugDiagnostics.Log($"IMAGE skipped {name}: {ex.Message}");
-                    }
-                }
-                return null;
-            }
+            var result = manifest.Patches.AsParallel().AsOrdered().WithDegreeOfParallelism(6)
+                .Select(pair => ReadPatch(pair.Key, pair.Value)).ToList();
+            if (result.Contains(null)) return null;
             DebugDiagnostics.Log($"IMAGE verified {result.Count} atlas patches, {manifest.Skipped.Length} skipped entries");
             if (manifest.Ocr is { } ocr)
                 DebugDiagnostics.Log($"IMAGE OCR localized={ocr.Sprites} review={ocr.Review} errors={ocr.Errors} pending={ocr.Pending} failure={ocr.Failure}");
             return result;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+
+        UiPatch ReadPatch(string name, ImageEntry entry)
+        {
+            if (!inputs.ContainsKey(name) || entry?.OriginalSha256 == null) return null;
+            try
+            {
+                string path = UiPath(game, name);
+                RequireRegular(Path.GetDirectoryName(path), FileAttributes.Directory);
+                byte[] original = ReadRegularFile(path);
+                string before = Digest(original);
+                if (!before.Equals(entry.OriginalSha256, StringComparison.OrdinalIgnoreCase)) return null;
+                byte[] translated = ReadRegularFile(Path.Combine(directory, name));
+                string after = Digest(translated);
+                if (before == after || !after.Equals(entry.PatchedSha256, StringComparison.OrdinalIgnoreCase)) return null;
+                return new(new(name, before, after), new(path, before, translated, after), original);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
     }
 
     private static void RunImageBuilder(string worker, string game, string output, string font, ExtraImageRules extra,

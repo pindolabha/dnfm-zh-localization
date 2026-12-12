@@ -6,6 +6,8 @@ internal sealed class GuardSchedule
     private bool sawUpdaterWindow;
     private bool appliedBeforeGame;
 
+    internal bool IsSettled(string snapshot) => !sawUpdater && settled == snapshot;
+
     internal Action Observe(bool updating, bool playing, string snapshot, bool updaterWindow = false)
     {
         if (updating)

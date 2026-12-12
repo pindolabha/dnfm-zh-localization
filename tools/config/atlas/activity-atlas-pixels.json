@@ -179,7 +179,8 @@
     "KMDFUI_Common_itemMark_C1": "c6d2d50714436382b7e78d233557e635c703545597169bcafab6f5ab2b5f15ec",
     "M5UI_Common_CompleteStamp": "201a383df85d516fff94ea7f76b05c52dc10e584f47b17f1d5c9e2eebc3196cc",
     "UI_CompleteStamp": "4ae5c6466ed52d92a3805e5a57e3170d85dc1ecf728bae0e362b21cdf233fe03",
-    "KDMFUI_Common_TextBestClear": "23dbd7c0e083892c705d9eb4d6aaed4c5858de0aad8bce333514dfcef151eb21"
+    "KDMFUI_Common_TextBestClear": "23dbd7c0e083892c705d9eb4d6aaed4c5858de0aad8bce333514dfcef151eb21",
+    "KMDFUI_Common_itemMark_C3": "bbd0be524df9f95264e241c8328362ba9e0be719dda83ffc5cca8f3d34873249"
   },
   "ui_atlas_hud_townhudm5.npk": {
     "M6UI_TownHUD_BtnChangeChar_text": "2b7c8ea4b5597605d638942eb83dc84d9e10822e19e2a519c7a4e3515da1048c",
@@ -217,10 +218,16 @@
     "KMDFUI_Pass_Avatar_ListRewardTitle03": "12b7d04296a78fc77ee387c9072ae8112bec1ac4b6dc39036a35bfb990ffb8b4"
   },
   "ui_atlas_contents_shop_passarad.npk": {
-    "KMDFUI_Shop_PassArad_Title": "e458deb49949f3e6e77467919a726a71f0ecebb1ccde533f09f323582a4e674c"
+    "KMDFUI_Shop_PassArad_Title": "e458deb49949f3e6e77467919a726a71f0ecebb1ccde533f09f323582a4e674c",
+    "KMDFUI_Shop_PassArad_BtnGo": "12e5db6f5d9f27280e2bf9a5f376172727577c6452cda00f6b0a250598f19ef1",
+    "KMDFUI_Shop_PassArad_Pass01": "66e45a3ddd7cf4142530a6b642f913ade80f039100e4e5922b1aeb1d8577f3da",
+    "KMDFUI_Shop_PassArad_Pass02": "9b81a423b1c59526638a56be070482358f23edab30623a7010a7449b32f1c88b"
   },
   "ui_atlas_contents_shop_passavatar.npk": {
-    "KMDFUI_Shop_PassAvatar_Title": "3c2d3f3581a15f51428f59d3ae7e2c170527945969db79ca713258b5860aa738"
+    "KMDFUI_Shop_PassAvatar_Title": "3c2d3f3581a15f51428f59d3ae7e2c170527945969db79ca713258b5860aa738",
+    "KMDFUI_Shop_PassAvatar_BtnGo": "7bf5c8c9e55bb04a1a7c2943c4727ec157bb1849efc6cf0f4adb48890e26c9af",
+    "KMDFUI_Shop_PassAvatar_BtnPreview": "dc9ca47159789d9250592ff323d2861a1769dcf1efa933a2f3fdc733c97edf88",
+    "KMDFUI_Shop_PassAvatar_Noti": "424c753c45c8d8eeaa94ed7e8f40f8c97c3b904ce4f81e58dfe792c7b83d11c0"
   },
   "ui_atlas_contents_pass.npk": {
     "KMDFUI_Pass_BannerBG02_Selected": "fd52d3c17524c5fb5766bbccb3f5d26790111189f3253cd4637ccea1fb6af9cb",
@@ -294,12 +301,70 @@
     "KMDNFUI_Scheduler_BannerBG18": "20b2d295efb11026e4ef57012a6cac5b89c4d2324e9b134eb45b4e5d40b037b6"
   },
   "ui_atlas_scene_moonlightpubwindow.npk": {
-    "KMDFUI_EliteDungeon_8_Title": "693b72406f12706bceba35797465ab5490f7421b59f57b5f4521bb919763fac6"
+    "KMDFUI_EliteDungeon_7_Title": "a19f6a5ffc07ec32db7c42c8ea3992c900d65c0a46c744c2641eff23870aecde",
+    "KMDFUI_EliteDungeon_8_Title": "693b72406f12706bceba35797465ab5490f7421b59f57b5f4521bb919763fac6",
+    "KMDFUI_EliteDungeon_9_Title": "2bb7d7edb5b0bc432bba14feb9b6e24ab3553976b8159556bb7cedae9d90e231"
   },
   "ui_rawimage_moonlightpubwindowcontentbg.npk": {
     "GLBUI_RequestSpecialDungeonBG30": "955e655fb51336637b304c831025e265dda20c3fcf17d30f0338b38c4bb54c08",
     "GLBUI_RequestSpecialDungeonBG33": "82e335f51e88716765d59b106c747ab05878a530303284263fcfde7b22f10de3",
     "GLBUI_RequestSpecialDungeonBG34": "6308367dca290019899e738eaf71a92023a4aa223821589a91b14bace36ed3e7",
     "GLBUI_RequestSpecialDungeonBG36": "5edc7fea16319e03d6c2bd956c18416a294ead4bf0ee749f3b30d14ee7e1bd7f"
+  },
+  "ui_atlas_contents_magicallockwindow.npk": {
+    "M6UI_MagicalLock_ItemText": "ab66a7fd253a5866dc8da10fdddfc8d92e544d0f074fee40040329681c01226c",
+    "M6UI_MagicalLock_ItemText2": "40b2b030e4d63572d2762a4216ee22f992eaba28da7ca5c6eeb554fc1e3e9649",
+    "M6UI_MagicalLock_MainBtn01": "e4efb1b0463cd9f8df284252d3697e206c67455dbdbbaa96e79726fdb0ef4d94",
+    "M6UI_MagicalLock_MainBtn02": "32a9169c8b85e8a0bb69c631655c4a1111f18a2f47c7c8cfd0d07b4c82d355f3",
+    "M6UI_MagicalLock_MainBtn03": "2ac8b36446b4e72620863b8175b86045429158a145c67812b5312fc5bdec5424",
+    "M6UI_MagicalLock_MainBtn04": "4ec84d472a0c9e99d96f5c06f70fbd9b8bf56b1a61aad75e24bf7689f2cd55ba",
+    "M6UI_MagicalLock_Title": "97e47cb3fe48b06a5dc47aba77eae009c1a2f02068aa4d1cad9b69c16dd0c876",
+    "M6UI_MagicalLock_crystalTitle": "ce1a846d8d9c1c4cf1a78a2e496a2c292fee41148d07fbeca92d0865d0332fe1"
+  },
+  "ui_atlas_contents_shop_pass.npk": {
+    "KMDFUI_ShopPass_BannerBG01": "046a57e90746ad48dc892c8d5fad28dadf325cd18fba8ef0f8e200ed8f616082",
+    "KMDFUI_ShopPass_BannerBG01_Selected": "748dc8c7611b30ae2d7a8abb22a34fbc87e207a4bc8088d4224db512d241bf42",
+    "KMDFUI_ShopPass_BannerBG02": "e3f4e07c1a5b88eb464d38af7b61c1f5ddd1fe7e0c3fd926f7be868dc0d49b5d",
+    "KMDFUI_ShopPass_BannerBG02_Selected": "815da1f82562a6572804b81258e45f7b684a11c561970fafb27939b37b656f2c"
+  },
+  "ui_atlas_contents_packageterasupply_s6.npk": {
+    "GLBUI_TeraSupplyPKG_Slot01": "1c7905eae58751b041976d86c19896db5c03b466d2d9ef585e317b5b8ba7f200",
+    "GLBUI_TeraSupplyPKG_Slot02": "768257fe636a98d301829afbc7d69056eef6d812449ea59f850a2c20ba6e56a6",
+    "GLBUI_TeraSupplyPKG_Title": "81f6d9333797682de4d66ec9036b591659ffd1e0f9d7f39ac4438644da2baed6",
+    "GLBUI_TeraSupplyPKG_text01": "d6bad2af1b654acafddfdee809072351f874b73a90084604fbe1796e4052eb3c",
+    "GLBUI_TeraSupplyPKG_text02": "aa92c95aaca79479027abdef0a36d4908f269f34e35703aa302ff0c651a68091"
+  },
+  "ui_atlas_contents_shopavatarpkg_pkgfall2026.npk": {
+    "KMDFUI_PKGFall2026_Title": "35adcabaf70cb6c224d6adae29ac8f670fad0ab9762f2659a841cc235308c349",
+    "KMDFUI_PKGFall2026_TitleSub": "70960eeab4815d0022eb88f75cfea99c1a961a2a146a53048d4e0ccb96aa7d2b"
+  },
+  "ui_atlas_contents_shopads_pkgfall2026.npk": {
+    "KMDFUI_PKGFall2026_Title": "8b9dfdc72d993af7f4c94a2af7cba4d70fc1929587fb2fb495d1bdfed037b9c4"
+  },
+  "ui_atlas_contents_event_pkgfall2026previewevent.npk": {
+    "KMDFUI_PKGFall2026PreviewEvent_BG": "404f29c0512e051258e10eaf1e2eda4db695b492d2af7b6f10f2fe1592d004b7"
+  },
+  "ui_atlas_contents_event_pkgfall2026tradeevent.npk": {
+    "KMDFUI_PKGFall2026TradeEvent_Btn01": "1d84e41279aaaacc273f3da49794fe8e4e8839ee7514713b4dc7f8eb3c9321f4",
+    "KMDFUI_PKGFall2026TradeEvent_Btn02": "0c6947c31fe25b54fc63791deec226e967abde8ec71704097e8f6fe30c251ade",
+    "KMDFUI_PKGFall2026TradeEvent_Tab01_Active": "198893d0f7e5ec0d3015d9d97f37da0ee2d0d0591388f2aefe70cc3a0a03dbbb",
+    "KMDFUI_PKGFall2026TradeEvent_Tab01_Default": "a187e609987b98e6aec380c622c8cc6aabd880a349a4226e118023adfa6882b3",
+    "KMDFUI_PKGFall2026TradeEvent_Tab02_Active": "f8e937118056045f0ee86ecd10fcbafd98edce5cfaa84ae4524ab9d5aa6dd52c",
+    "KMDFUI_PKGFall2026TradeEvent_Tab02_Default": "8a4f9f10bf130e2a0cf869e03f302faf469b7712636e5a84a2e8b1c7cccc8f8e",
+    "KMDFUI_PKGFall2026TradeEvent_Title": "48288f4a9eb14b81271cfa9751f76a708eeb848b97ce43a6b4ad6cee9e72f84d"
+  },
+  "ui_atlas_contents_shopads_pkgterashuffle.npk": {
+    "KMDFUI_PKGTeraShuffle_Title": "2e8894eebdff11892108b09d35f0b01eb75f8eaefba03c5975e0303daa4e3e18",
+    "KMDFUI_PKGTeraShuffle_Title_BlackFriday": "dd51da57567289fff2b6adb9e790f60511275d15c163ed3e2cf2c87275f560bf"
+  },
+  "ui_atlas_contents_shopads.npk": {
+    "KMDFUI_PKGWeekly01_Title": "e977a26775189970ea8ec9fd940c72bb33188a7242ee85fd57aad17ffe3699cd",
+    "KMDFUI_PKGWeekly01_TitleBlackFriday": "6cf43c618bc22f1d3bd20269c9b0665961efc1c974c850e3b41f0e09564e1029"
+  },
+  "ui_atlas_contents_shoplukeartifactpkg.npk": {
+    "KMDFUI_LukeArtifactPKG_Title": "9db341a1d93f7990b893a8644402704199626d23b99c862d06f299bd065753ea"
+  },
+  "sprite_item_02_stackable_03_cash_package.npk": {
+    "1265": "900ecc82e3896990ed1b10ce4ebb86cd6548732bf633770ff766c1725ba60262"
   }
 }

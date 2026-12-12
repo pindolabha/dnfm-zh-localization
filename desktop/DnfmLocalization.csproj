@@ -16,15 +16,15 @@
     <EmbeddedResource Include="$(ImageBuilderFile)" LogicalName="BundledImageBuilder" Condition="'$(ImageBuilderFile)' != ''" />
     <InternalsVisibleTo Include="DnfmLocalization.Tests" />
   </ItemGroup>
-  <Target Name="TrackBundledTranslationMemory" BeforeTargets="CoreCompile">
-    <GetFileHash Files="$(TranslationMemoryFile)" Condition="Exists('$(TranslationMemoryFile)')">
-      <Output TaskParameter="Items" ItemName="HashedTranslationMemory" />
-    </GetFileHash>
-    <WriteLinesToFile File="$(IntermediateOutputPath)translation-memory.identity"
-                      Lines="bundled-translation-memory;@(HashedTranslationMemory->'%(FileHash)')"
-                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  <Target Name="RecordLocalizationResourceHashes" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
-      <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)translation-memory.identity" />
+      <LocalizationInput Include="@(EmbeddedResource)" Condition="'%(EmbeddedResource.LogicalName)' != ''" />
+    </ItemGroup>
+    <GetFileHash Files="@(LocalizationInput)">
+      <Output TaskParameter="Items" ItemName="HashedLocalizationInput" />
+    </GetFileHash>
+    <ItemGroup>
+      <AssemblyMetadata Include="LocalizationHash.%(HashedLocalizationInput.LogicalName)" Value="%(HashedLocalizationInput.FileHash)" />
     </ItemGroup>
   </Target>
   <Target Name="RequireBundledTranslationMemory" BeforeTargets="PrepareForPublish">

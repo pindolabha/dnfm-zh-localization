@@ -320,13 +320,28 @@ internal sealed class MainForm : Form
         string game = gamePath;
         DebugDiagnostics.Observe(game);
         if (applying) return;
-        bool playing = GameSession.IsRunning("DNFM");
         if (LocalizationJob.HasSession(game, Reports))
         {
-            if (playing)
+            using var running = GameSession.FindRunningProcess("DNFM");
+            if (running != null)
             {
                 sessionSawGame = true;
-                guardTimer.Interval = InGamePollMilliseconds;
+                guardTimer.Stop();
+                try { await running.WaitForExitAsync(); }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // A higher-integrity client may deny a wait handle. Keep the polling fallback.
+                    if (!IsDisposed && enabled)
+                    {
+                        guardTimer.Interval = InGamePollMilliseconds;
+                        guardTimer.Start();
+                    }
+                    return;
+                }
+                if (IsDisposed || !enabled) return;
+                guardTimer.Interval = LaunchPollMilliseconds;
+                guardTimer.Start();
+                await CheckGuardAsync();
                 return;
             }
             guardTimer.Interval = LaunchPollMilliseconds;
@@ -337,7 +352,10 @@ internal sealed class MainForm : Form
         var updater = GameSession.ObserveUpdater();
         bool updating = updater.Running;
         guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
-        var decision = guard.Observe(updating, playing, updating ? null : GameSession.ObserveResources(game), updater.HasWindow);
+        var observed = updating ? null : GameSession.ObserveResources(game);
+        if (!updating && guard.IsSettled(observed)) return;
+        bool playing = GameSession.IsRunning("DNFM");
+        var decision = guard.Observe(updating, playing, observed, updater.HasWindow);
         DebugDiagnostics.Decision(decision, updating, playing);
         switch (decision)
         {
@@ -470,7 +488,8 @@ internal sealed class MainForm : Form
         SetStatus("正在还原游戏原版资源…", Muted);
         try
         {
-            var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true));
+            IProgress<string> progress = new Progress<string>(message => SetStatus(message, Muted));
+            var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true), progress.Report);
             var result = worker.Restored;
             sessionSawGame = false;
             sessionLaunchDeadline = DateTime.MinValue;
@@ -485,7 +504,7 @@ internal sealed class MainForm : Form
             }
             else
             {
-                prepared = preparedBuild != null;
+                prepared = preparedBuild != null && result != LocalizationJob.RestoreResult.NeedsPreparation;
                 retryAfter = DateTime.MinValue;
                 SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
                     "原版已还原，正在重新准备下次启动的汉化资源。", Accent);

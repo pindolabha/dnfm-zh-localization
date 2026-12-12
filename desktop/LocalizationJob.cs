@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -25,11 +26,12 @@ internal static partial class LocalizationJob
     private sealed record CachedPack(string GroupHash, string IndexHash, Summary Summary);
     private const string ScriptFormatRevision = "script-pack-v1";
 
-    private static string ResourceHash(string name)
-    {
-        using var resource = typeof(LocalizationJob).Assembly.GetManifestResourceStream(name);
-        return resource == null ? "-" : Convert.ToHexString(SHA256.HashData(resource));
-    }
+    private static readonly Dictionary<string, string> ResourceHashes = typeof(LocalizationJob).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Where(attribute => attribute.Key.StartsWith("LocalizationHash.", StringComparison.Ordinal))
+        .ToDictionary(attribute => attribute.Key["LocalizationHash.".Length..], attribute => attribute.Value);
+
+    private static string ResourceHash(string name) => ResourceHashes.GetValueOrDefault(name, "-");
 
     internal static bool HasBundledMemory => typeof(LocalizationJob).Assembly.GetManifestResourceInfo("BundledTranslationMemory") != null;
 
@@ -38,11 +40,6 @@ internal static partial class LocalizationJob
         bool afterUpdater = false, bool beforeGame = false, PreparedBuild preparedBuild = null,
         Action<PreparedBuild> onBuildVerified = null, bool prepareOnly = false, bool sessionMode = false)
     {
-        using var memory = openMemory == null
-            ? typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledTranslationMemory")
-                ?? throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。")
-            : openMemory();
-        using var fallback = typeof(LocalizationJob).Assembly.GetManifestResourceStream("FontFallback");
         game = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game));
         string gameId = Digest(Encoding.UTF8.GetBytes(game.ToUpperInvariant()));
         using var mutex = new Mutex(false, $@"Local\DNFM-Install-{gameId}");
@@ -56,6 +53,11 @@ internal static partial class LocalizationJob
             if (!verifyOnly) CheckCanWrite();
             if (sessionMode && (beforeGame || afterUpdater))
                 return ApplyPreparedLaunch(game, reports, beforeGame, progress);
+            using var memory = openMemory == null
+                ? typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledTranslationMemory")
+                    ?? throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。")
+                : openMemory();
+            using var fallback = typeof(LocalizationJob).Assembly.GetManifestResourceStream("FontFallback");
             string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
             // Check the parent chain before inspecting or replacing any installed resources.
             for (var directory = new DirectoryInfo(scripts); directory != null; directory = directory.Parent)
@@ -69,7 +71,8 @@ internal static partial class LocalizationJob
             string[] buildStamps = buildFiles.Select(BuildStamp).ToArray();
             ImageInputs imageInputs = sessionMode && !verifyOnly ? GetImageInputs(game) : null;
             string memoryHash;
-            if (memory.CanSeek)
+            if (openMemory == null) memoryHash = ResourceHash("BundledTranslationMemory");
+            else if (memory.CanSeek)
             {
                 long position = memory.Position;
                 memoryHash = Convert.ToHexString(SHA256.HashData(memory));
@@ -90,6 +93,7 @@ internal static partial class LocalizationJob
             bool reuseBuildHashes = (beforeGame || afterUpdater) && samePreparedRoot &&
                 buildStamps.SequenceEqual(preparedBuild.Stamps);
             string[] buildHashes;
+            string[] verifiedChanges = null;
             if (beforeGame && !samePreparedRoot)
             {
                 DebugDiagnostics.Log("EARLY skip: game build not prepared");
@@ -101,8 +105,10 @@ internal static partial class LocalizationJob
             }
             else
             {
+                if (sessionMode && prepareOnly) verifiedChanges = buildFiles.Select(OriginalChangeStamp).ToArray();
                 buildHashes = buildFiles.Select(FileDigest).ToArray();
-                if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps))
+                if (!buildFiles.Select(BuildStamp).SequenceEqual(buildStamps) ||
+                    verifiedChanges != null && !buildFiles.Select(OriginalChangeStamp).SequenceEqual(verifiedChanges))
                     throw new IOException("游戏版本在校验时发生变化。");
                 if (beforeGame && !buildHashes.SequenceEqual(preparedBuild.Hashes))
                 {
@@ -213,15 +219,15 @@ internal static partial class LocalizationJob
                     item.Resource.Name.StartsWith("ui_prefab_messagebox", StringComparison.Ordinal) ? 1 :
                     IsAtlas(item.Resource.Name) || item.Resource.Name.StartsWith("ui_rawimage_", StringComparison.Ordinal) ? 2 : 3)
                     .Select(item => item.Payload)).ToArray();
-                var record = Record(info) with { OriginalTimes = ReadOriginalTimes(files) };
+                var record = Record(info) with { OriginalTimes = ReadOriginalTimes(files), BuildChangeStamps = verifiedChanges };
                 SaveOriginals(BackupDirectory(SessionDirectory(game, reports), record), record,
-                    sourceGroup, sourceIndex, ui);
+                    sourceGroup, sourceIndex, ui, parallel: true);
                 string receiptDir = ReportDirectory(info.GroupHash, info.IndexHash);
                 Directory.CreateDirectory(receiptDir);
                 string receiptReport = Path.Combine(receiptDir, "pending-translations.json");
                 if (!string.Equals(report, receiptReport, StringComparison.OrdinalIgnoreCase))
                     File.Copy(report, receiptReport, overwrite: true);
-                progress("正在暂存整包汉化供启动时替换…");
+                progress("正在准备汉化和原版临时副本…");
                 PrepareLaunch(game, new(game, buildStamps, buildHashes), record, files, info.Summary, receiptReport, preparedKey);
             }
 
@@ -362,9 +368,11 @@ internal static partial class LocalizationJob
     private static string BuildStamp(string path)
     {
         RequireRegular(path, 0);
-        var file = new FileInfo(path);
-        return $"{file.Length}:{file.CreationTimeUtc.Ticks}:{file.LastWriteTimeUtc.Ticks}";
+        return BuildStamp(new FileInfo(path));
     }
+
+    private static string BuildStamp(FileInfo file) =>
+        $"{file.Length}:{file.CreationTimeUtc.Ticks}:{file.LastWriteTimeUtc.Ticks}";
 
     private static string FileDigest(string path)
     {

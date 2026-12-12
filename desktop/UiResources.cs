@@ -51,14 +51,14 @@ internal static partial class LocalizationJob
     private static bool UsesTranslatedFont(List<UiPatch> patches, string installedHash) =>
         installedHash != null || patches.Any(item => item.Resource.Name == EquipmentName);
 
-    private static List<UiPatch> ReadUiPatches(string game, IReadOnlyDictionary<UiResource, string> images, out string installedFontHash)
+    private static List<UiPatch> ReadUiPatches(string game, List<UiPatch> images, out string installedFontHash)
     {
         installedFontHash = null;
         var result = new List<UiPatch>();
         using var zipStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledUiPack");
         using var zip = zipStream == null ? null : new ZipArchive(zipStream, ZipArchiveMode.Read);
-        var generatedNames = images.Keys.Select(resource => resource.Name).ToHashSet(StringComparer.Ordinal);
-        foreach (var resource in PreparedUi.Value.Where(resource => !generatedNames.Contains(resource.Name)).Concat(images.Keys))
+        var generatedNames = images.Select(patch => patch.Resource.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var resource in PreparedUi.Value.Where(resource => !generatedNames.Contains(resource.Name)))
         {
             string name = resource.Name;
             string path = UiPath(game, name);
@@ -68,36 +68,18 @@ internal static partial class LocalizationJob
             string hash = Digest(original);
             if (hash != resource.Original)
             {
-                if (images.ContainsKey(resource))
-                    throw new ImagePreparationException($"图片汉化准备失败。原版资源在准备期间发生变化：{name}", null);
                 if (name == EquipmentName && hash == resource.Patched) installedFontHash = hash;
                 else DebugDiagnostics.Log($"UI skipped: {name} differs from the supported original");
                 continue;
             }
-            byte[] translated;
-            bool generated = images.TryGetValue(resource, out var cachedPath);
-            if (generated)
-            {
-                try { translated = ReadRegularFile(cachedPath); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    throw new ImagePreparationException($"图片汉化准备失败。无法读取已处理的图片：{name}", ex);
-                }
-            }
-            else
-            {
-                var entry = zip?.GetEntry(name) ?? throw new InvalidDataException($"缺少内置界面资源：{name}");
-                using var patch = entry.Open();
-                translated = new byte[checked((int)entry.Length)];
-                patch.ReadExactly(translated);
-            }
-            if (Digest(translated) != resource.Patched)
-            {
-                if (!generated) throw new InvalidDataException($"界面资源校验失败：{name}");
-                throw new ImagePreparationException($"图片汉化准备失败。已处理的图片校验失败：{name}", null);
-            }
+            var entry = zip?.GetEntry(name) ?? throw new InvalidDataException($"缺少内置界面资源：{name}");
+            using var patch = entry.Open();
+            byte[] translated = new byte[checked((int)entry.Length)];
+            patch.ReadExactly(translated);
+            if (Digest(translated) != resource.Patched) throw new InvalidDataException($"界面资源校验失败：{name}");
             result.Add(new(resource, new(path, resource.Original, translated, resource.Patched), original));
         }
+        result.AddRange(images);
         DebugDiagnostics.Log($"UI compatible resources: {result.Count}");
         return result;
     }

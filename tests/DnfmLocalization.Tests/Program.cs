@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -35,6 +36,14 @@ GameSession.FindProcesses = name =>
 };
 try
 {
+    var assembly = typeof(LocalizationJob).Assembly;
+    var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToDictionary(a => a.Key, a => a.Value);
+    foreach (var name in assembly.GetManifestResourceNames())
+    {
+        using var stream = assembly.GetManifestResourceStream(name)!;
+        Require(metadata.TryGetValue("LocalizationHash." + name, out var hash) &&
+            hash == Convert.ToHexString(SHA256.HashData(stream)), $"Published resource identity differs for {name}");
+    }
     var applied = CreateFixture(root, "apply");
     var alternate = CreateFixture(root, "alternate");
     Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
@@ -55,8 +64,10 @@ try
     byte[] originalGroup = File.ReadAllBytes(applied.Group), originalIndex = File.ReadAllBytes(applied.Index);
     var guard = new GuardSchedule();
     guard.Settle("applied");
-    Require(guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
+    Require(guard.IsSettled("applied") && !guard.IsSettled("changed") &&
+        guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
         guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
+        !guard.IsSettled("applied") &&
         guard.Observe(false, true, "original") == GuardSchedule.Action.RefreshAfterUpdater &&
         guard.Observe(false, false, "original") == GuardSchedule.Action.RefreshAfterUpdater,
         "Updater exit must refresh regardless of whether the game is already running");
@@ -160,13 +171,76 @@ try
         prepareOnly: true, sessionMode: true);
     Require(reused && File.ReadAllText(planPath) == preparedPlan, "Repeated preparation discarded the existing staged resources");
     void ApplySession() => LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => throw new Exception("Session should use its cache"),
-        () => File.OpenRead(session.Memory), beforeGame: true, preparedBuild: sessionBuild, sessionMode: true);
+        () => throw new Exception("Launch should not open translation memory"), beforeGame: true, preparedBuild: sessionBuild, sessionMode: true);
+    string scriptDir = Path.GetDirectoryName(session.Group)!;
+    string[] StagedScripts() => Directory.GetFiles(scriptDir, ".dnfm-*.tmp")
+        .Where(p => !p.EndsWith(".original.tmp", StringComparison.Ordinal)).ToArray();
+    string[] RestoreScripts() => Directory.GetFiles(scriptDir, ".dnfm-*.original.tmp");
+    void PrepareAgain() => LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => Mask,
+        () => File.OpenRead(session.Memory), prepareOnly: true, sessionMode: true);
+    var staged = StagedScripts();
+    var originals = RestoreScripts();
+    var groupTime = File.GetLastWriteTimeUtc(session.Group);
+    Require(originals.Length == 2 && originals.Select(Fingerprint).Order().SequenceEqual(new[] { before, indexBefore }.Order()),
+        "Original temps do not match the installed scripts");
+    Require(staged.Length == 2 && staged.Any(p => File.ReadAllBytes(p).SequenceEqual(updatedGroup)),
+        "The launch files must be staged next to their destinations");
+    string unrelated = Path.Combine(scriptDir, ".dnfm-unrelated.tmp");
+    File.WriteAllText(unrelated, "unrelated");
+    File.Delete(staged[1]);
     ApplySession();
+    Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+        Fingerprint(session.Index) == indexBefore, "A deleted stage must reject the entire batch");
+    PrepareAgain();
+    Require(!File.Exists(staged[0]) && originals.All(p => !File.Exists(p)) && File.ReadAllText(unrelated) == "unrelated",
+        "Only the superseded generation's staged files should be removed");
+    File.Delete(unrelated);
+    File.Delete(RestoreScripts().First());
+    ApplySession();
+    Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+        Fingerprint(session.Index) == indexBefore, "Missing Original Temp must reject the entire batch");
+    PrepareAgain();
+    string tampered = StagedScripts().First();
+    var oldTime = File.GetLastWriteTimeUtc(tampered);
+    byte[] altered = File.ReadAllBytes(tampered);
+    altered[^1] ^= 1;
+    File.WriteAllBytes(tampered, altered);
+    File.SetLastWriteTimeUtc(tampered, oldTime);
+    ApplySession();
+    Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+        Fingerprint(session.Index) == indexBefore, "A changed stage with restored write time must reject the batch");
+    PrepareAgain();
+    using (File.Open(session.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Expect<IOException>(ApplySession);
+    Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+        Fingerprint(session.Index) == indexBefore && StagedScripts().Length == 2, "Failed install must roll back and rearm");
+    var launch = await LocalizationWorker.RunAsync(new(session.Game, session.Reports, AfterUpdater: true, Prepared: sessionBuild));
+    Require(launch.Outcome?.Summary.ChangedRows == 1 && launch.Prepared == sessionBuild && StagedScripts().Length == 0 &&
+        RestoreScripts().Length == 2,
+        "A successful launch should consume its staged files and keep the prepared build");
     Require(LocalizationJob.HasSession(session.Game, session.Reports) && File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup),
         "Session start did not apply the patch and retain a backup record");
-    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+    bool consumed = false;
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports, _ =>
+        consumed = RestoreScripts().Length == 0 && StagedScripts().Length == 0) == LocalizationJob.RestoreResult.Restored &&
         !LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
         Fingerprint(session.Index) == indexBefore, "Session end must restore both originals");
+    Require(consumed && StagedScripts().Length == 2 && RestoreScripts().Length == 2 &&
+        File.GetLastWriteTimeUtc(session.Group) == groupTime, "Restore did not consume and refill both sets of temps");
+    ApplySession();
+    File.AppendAllText(RestoreScripts().First(), "corrupt");
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+        Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore &&
+        RestoreScripts().Select(Fingerprint).Order().SequenceEqual(new[] { before, indexBefore }.Order()),
+        "Damaged original temp was used instead of recovering from the independent backup");
+    ApplySession();
+    using (File.Open(session.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Expect<IOException>(() => LocalizationJob.RestoreSession(session.Game, session.Reports));
+    Require(LocalizationJob.HasSession(session.Game, session.Reports) && File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup),
+        "Failed restore did not roll back or retain its recovery record");
+    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+        Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore, "Restore retry failed");
+    Console.WriteLine("Passed: dual temps, restore by rename, backup fallback, locked restore and retry.");
     ApplySession();
     File.AppendAllText(session.Index, "external update");
     string changedIndex = Fingerprint(session.Index);
@@ -182,7 +256,12 @@ try
         onBuildVerified: build => sessionBuild = build, prepareOnly: true, sessionMode: true);
     ApplySession();
     Require(LocalizationJob.HasSession(session.Game, session.Reports), "Re-preparing did not recover the session");
-    File.AppendAllText(Path.Combine(session.Game, "GameAssembly.dll"), "new build");
+    string assemblyPath = Path.Combine(session.Game, "GameAssembly.dll");
+    DateTime assemblyTime = File.GetLastWriteTimeUtc(assemblyPath);
+    var assemblyBytes = File.ReadAllBytes(assemblyPath);
+    assemblyBytes[0] ^= 1;
+    File.WriteAllBytes(assemblyPath, assemblyBytes);
+    File.SetLastWriteTimeUtc(assemblyPath, assemblyTime);
     Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Changed &&
         File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup), "An old session overwrote a new build");
     Console.WriteLine("Passed: session preparation is read-only, repeated apply-and-restore, changed scripts and builds left untouched.");

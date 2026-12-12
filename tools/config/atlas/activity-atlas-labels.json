@@ -2991,6 +2991,29 @@
         {
           "stroke": 1
         }
+      ],
+      [
+        "KMDFUI_Common_itemMark_C3",
+        "可交易",
+        "retouch",
+        [
+          48,
+          63,
+          730,
+          730
+        ],
+        null,
+        "#fff199",
+        {
+          "source_colors": [
+            "#ffdf6b",
+            "#fbe778"
+          ],
+          "tolerance": 145,
+          "grow": 1,
+          "angle": 45,
+          "size": 13
+        }
       ]
     ]
   ],
@@ -3836,6 +3859,67 @@
             ]
           ]
         }
+      ],
+      [
+        "KMDFUI_Shop_PassArad_BtnGo",
+        "前往阿拉德通行证",
+        "retouch",
+        [
+          44,
+          304,
+          855,
+          785
+        ],
+        null,
+        "#ffffff",
+        {
+          "source_colors": [
+            "#ffffff",
+            "#9de6ff"
+          ],
+          "tolerance": 136,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassArad_Pass01",
+        "皇家战令",
+        "retouch",
+        [
+          59,
+          93,
+          266,
+          360
+        ],
+        null,
+        "#003e94",
+        {
+          "source_colors": [
+            "#051688"
+          ],
+          "tolerance": 195,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassArad_Pass02",
+        "终极战令",
+        "retouch",
+        [
+          58,
+          87,
+          308,
+          367
+        ],
+        null,
+        "#a54008",
+        {
+          "source_colors": [
+            "#a13706"
+          ],
+          "tolerance": 170,
+          "grow": 1
+        }
       ]
     ]
   ],
@@ -3903,6 +3987,114 @@
               "fit": true
             }
           ]
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassAvatar_BtnGo",
+        "人偶剧团通行证",
+        "retouch",
+        [
+          215,
+          278,
+          683,
+          557
+        ],
+        null,
+        "#fff4c2",
+        {
+          "source_colors": [
+            "#ffedb6",
+            "#e9a35c"
+          ],
+          "tolerance": 133,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassAvatar_BtnGo",
+        "前往",
+        "retouch",
+        [
+          571,
+          557,
+          772,
+          753
+        ],
+        null,
+        "#ffdf92",
+        {
+          "source_colors": [
+            "#eeb66c"
+          ],
+          "tolerance": 135,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassAvatar_BtnPreview",
+        "装扮 预览",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "装扮",
+              "box": [
+                13,
+                13,
+                84,
+                57
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true
+            },
+            {
+              "text": "预览",
+              "box": [
+                12,
+                47,
+                84,
+                91
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_Shop_PassAvatar_Noti",
+        "购买可获得人偶剧团装扮！",
+        "retouch",
+        [
+          34,
+          109,
+          970,
+          609
+        ],
+        null,
+        "#ffde96",
+        {
+          "source_colors": [
+            "#ffcd79",
+            "#ca8839"
+          ],
+          "tolerance": 138,
+          "grow": 2
         }
       ]
     ]
@@ -5979,6 +6171,35 @@
     "",
     [
       [
+        "KMDFUI_EliteDungeon_7_Title",
+        "绝望之塔",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "绝望之塔",
+              "box": [
+                6,
+                2,
+                379,
+                139
+              ],
+              "colors": [
+                "#51bbff",
+                "#071129",
+                "#32557a",
+                "#f1fbff",
+                "#73b6ee"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
         "KMDFUI_EliteDungeon_8_Title",
         "月光花园",
         "lettering",
@@ -6001,6 +6222,35 @@
                 "#3b5797",
                 "#f0f8ff",
                 "#7cadff"
+              ],
+              "fit": true
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_EliteDungeon_9_Title",
+        "扭曲联结",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "扭曲联结",
+              "box": [
+                36,
+                50,
+                524,
+                218
+              ],
+              "colors": [
+                "#ffae17",
+                "#572006",
+                "#c76a0b",
+                "#fffde4",
+                "#ffc12c"
               ],
               "fit": true
             }
@@ -6217,6 +6467,1728 @@
               "grow": 2
             }
           ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_magicallockwindow.npk": [
+    "",
+    [
+      [
+        "M6UI_MagicalLock_ItemText",
+        "本月道具",
+        "clear",
+        null,
+        null,
+        "#fff4cc",
+        {
+          "stroke": 1
+        }
+      ],
+      [
+        "M6UI_MagicalLock_ItemText2",
+        "特别道具",
+        "clear",
+        null,
+        null,
+        "#ffe1fa",
+        {
+          "stroke": 1
+        }
+      ],
+      [
+        "M6UI_MagicalLock_MainBtn01",
+        "开启1次",
+        "retouch",
+        [
+          385,
+          250,
+          881,
+          694
+        ],
+        null,
+        "#733015",
+        {
+          "source_colors": [
+            "#683011",
+            "#d68653"
+          ],
+          "tolerance": 130,
+          "grow": 2
+        }
+      ],
+      [
+        "M6UI_MagicalLock_MainBtn02",
+        "开启10次",
+        "retouch",
+        [
+          399,
+          250,
+          913,
+          694
+        ],
+        null,
+        "#fffeda",
+        {
+          "source_colors": [
+            "#fbffca"
+          ],
+          "tolerance": 130,
+          "grow": 2
+        }
+      ],
+      [
+        "M6UI_MagicalLock_MainBtn03",
+        "开启1次",
+        "retouch",
+        [
+          385,
+          250,
+          881,
+          694
+        ],
+        null,
+        "#2b1049",
+        {
+          "source_colors": [
+            "#331353",
+            "#956bbc"
+          ],
+          "tolerance": 130,
+          "grow": 2
+        }
+      ],
+      [
+        "M6UI_MagicalLock_MainBtn04",
+        "开启10次",
+        "retouch",
+        [
+          399,
+          250,
+          913,
+          694
+        ],
+        null,
+        "#ffffff",
+        {
+          "source_colors": [
+            "#fff9ff"
+          ],
+          "tolerance": 130,
+          "grow": 2
+        }
+      ],
+      [
+        "M6UI_MagicalLock_Title",
+        "封印之锁",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "封印之锁",
+              "box": [
+                46,
+                20,
+                442,
+                108
+              ],
+              "colors": [
+                "#ffc75c",
+                "#693211",
+                "#bc7b2b",
+                "#4d7838",
+                "#193909"
+              ]
+            }
+          ],
+          "keep": [
+            [
+              2,
+              0,
+              485,
+              22
+            ]
+          ]
+        }
+      ],
+      [
+        "M6UI_MagicalLock_crystalTitle",
+        "封印之锁",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "封印之锁",
+              "box": [
+                46,
+                20,
+                440,
+                108
+              ],
+              "colors": [
+                "#ee7bd8",
+                "#712158",
+                "#d44994",
+                "#ffffff",
+                "#ffd7ea"
+              ]
+            }
+          ],
+          "keep": [
+            [
+              2,
+              0,
+              484,
+              22
+            ]
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shop_pass.npk": [
+    "",
+    [
+      [
+        "KMDFUI_ShopPass_BannerBG01",
+        "阿拉德通行证",
+        "retouch",
+        [
+          459,
+          87,
+          919,
+          433
+        ],
+        null,
+        "#f8dfb5",
+        {
+          "source_colors": [
+            "#b9a584",
+            "#141214"
+          ],
+          "tolerance": 138,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_ShopPass_BannerBG01_Selected",
+        "阿拉德通行证",
+        "retouch",
+        [
+          475,
+          87,
+          928,
+          433
+        ],
+        null,
+        "#653011",
+        {
+          "source_colors": [
+            "#743c0b",
+            "#b89559"
+          ],
+          "tolerance": 138,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_ShopPass_BannerBG02",
+        "人偶剧团通行证",
+        "retouch",
+        [
+          370,
+          87,
+          904,
+          433
+        ],
+        null,
+        "#f8dfb5",
+        {
+          "source_colors": [
+            "#b9a584",
+            "#141214"
+          ],
+          "tolerance": 138,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_ShopPass_BannerBG02_Selected",
+        "人偶剧团通行证",
+        "retouch",
+        [
+          388,
+          87,
+          928,
+          433
+        ],
+        null,
+        "#653011",
+        {
+          "source_colors": [
+            "#743c0b",
+            "#b89559"
+          ],
+          "tolerance": 138,
+          "grow": 1
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_packageterasupply_s6.npk": [
+    "",
+    [
+      [
+        "GLBUI_TeraSupplyPKG_Slot01",
+        "泰拉月卡 Ⅰ",
+        "retouch",
+        [
+          56,
+          85,
+          559,
+          460
+        ],
+        null,
+        "#005447",
+        {
+          "source_colors": [
+            "#005449",
+            "#238770"
+          ],
+          "tolerance": 161,
+          "grow": 2
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_Slot01",
+        "最高可得 296,000 泰拉",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "最高可得",
+              "box": [
+                36,
+                89,
+                118,
+                119
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#fffbe3"
+            },
+            {
+              "text": "296,000 泰拉",
+              "box": [
+                36,
+                111,
+                179,
+                142
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#fffbe3"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                37,
+                95,
+                179,
+                139
+              ],
+              "colors": [
+                "#ecffff"
+              ],
+              "tolerance": 189,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_Slot02",
+        "泰拉月卡 Ⅱ",
+        "retouch",
+        [
+          56,
+          85,
+          559,
+          460
+        ],
+        null,
+        "#68330d",
+        {
+          "source_colors": [
+            "#653704",
+            "#a76a24"
+          ],
+          "tolerance": 161,
+          "grow": 2
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_Slot02",
+        "最高可得 516,000 泰拉",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "最高可得",
+              "box": [
+                36,
+                89,
+                118,
+                119
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#fffbe3"
+            },
+            {
+              "text": "516,000 泰拉",
+              "box": [
+                36,
+                111,
+                179,
+                142
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#fffbe3"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                37,
+                95,
+                179,
+                139
+              ],
+              "colors": [
+                "#ecffff"
+              ],
+              "tolerance": 189,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_Title",
+        "泰拉 月卡充值 每天畅享泰拉福利，立即充值吧！",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "泰拉",
+              "box": [
+                49,
+                25,
+                228,
+                103
+              ],
+              "colors": [
+                "#ffce85",
+                "#d6ab85",
+                "#fffbeb",
+                "#57351c",
+                "#88481e"
+              ],
+              "fit": true
+            },
+            {
+              "text": "月卡充值",
+              "box": [
+                230,
+                1,
+                551,
+                106
+              ],
+              "colors": [
+                "#b5dfcf",
+                "#ac9261",
+                "#fffbed",
+                "#046042",
+                "#039780"
+              ],
+              "fit": true
+            },
+            {
+              "text": "每天畅享泰拉福利，立即充值吧！",
+              "box": [
+                65,
+                103,
+                566,
+                139
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#254439"
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              223,
+              23
+            ],
+            [
+              0,
+              110,
+              59,
+              136
+            ],
+            [
+              571,
+              106,
+              629,
+              136
+            ]
+          ],
+          "keep_teal_ink": [
+            [
+              551,
+              51,
+              628,
+              101
+            ]
+          ]
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_text01",
+        "泰拉月卡 Ⅰ",
+        "clear",
+        null,
+        null,
+        "#ffed00",
+        {
+          "stroke": 0
+        }
+      ],
+      [
+        "GLBUI_TeraSupplyPKG_text02",
+        "泰拉月卡 Ⅱ",
+        "clear",
+        null,
+        null,
+        "#ffed00",
+        {
+          "stroke": 0
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shopavatarpkg_pkgfall2026.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGFall2026_Title",
+        "瓦尔哈拉",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "瓦尔哈拉",
+              "box": [
+                31,
+                62,
+                291,
+                166
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ]
+            }
+          ],
+          "plate": {
+            "box": [
+              31,
+              62,
+              291,
+              166
+            ],
+            "fill": "#603723",
+            "outline": "#965d36",
+            "radius": 8
+          }
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026_TitleSub",
+        "10件装扮＋额外道具特别礼包",
+        "retouch",
+        [
+          52,
+          158,
+          948,
+          868
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fff8cd"
+          ],
+          "tolerance": 168,
+          "grow": 1
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shopads_pkgfall2026.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGFall2026_Title",
+        "瓦尔哈拉",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "瓦尔哈拉",
+              "box": [
+                25,
+                51,
+                246,
+                141
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ]
+            }
+          ],
+          "plate": {
+            "box": [
+              25,
+              51,
+              246,
+              141
+            ],
+            "fill": "#603723",
+            "outline": "#965d36",
+            "radius": 8
+          }
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_event_pkgfall2026previewevent.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "瓦尔哈拉",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "瓦尔哈拉",
+              "box": [
+                320,
+                60,
+                569,
+                159
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ]
+            }
+          ],
+          "plate": {
+            "box": [
+              320,
+              60,
+              569,
+              159
+            ],
+            "fill": "#603723",
+            "outline": "#965d36",
+            "radius": 8
+          }
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "10件装扮＋额外道具特别礼包",
+        "retouch",
+        [
+          341,
+          349,
+          659,
+          393
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fff8cd"
+          ],
+          "tolerance": 168,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "多买多送 累购奖励",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "多买多送",
+              "box": [
+                21,
+                337,
+                173,
+                380
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#994217"
+            },
+            {
+              "text": "累购奖励",
+              "box": [
+                38,
+                372,
+                156,
+                406
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#6c371d"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                25,
+                342,
+                169,
+                403
+              ],
+              "colors": [
+                "#753c1c",
+                "#ed6b27"
+              ],
+              "tolerance": 163,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "立即前往",
+        "retouch",
+        [
+          79,
+          829,
+          168,
+          881
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffce0"
+          ],
+          "tolerance": 128,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "光环变换 活动",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "光环变换",
+              "box": [
+                201,
+                337,
+                353,
+                380
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#994217"
+            },
+            {
+              "text": "活动",
+              "box": [
+                218,
+                372,
+                336,
+                406
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#6c371d"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                205,
+                342,
+                349,
+                403
+              ],
+              "colors": [
+                "#753c1c",
+                "#ed6b27"
+              ],
+              "tolerance": 163,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "立即前往",
+        "retouch",
+        [
+          276,
+          829,
+          365,
+          881
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffce0"
+          ],
+          "tolerance": 128,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "礼包兑换 商店",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "礼包兑换",
+              "box": [
+                381,
+                337,
+                533,
+                380
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#994217"
+            },
+            {
+              "text": "商店",
+              "box": [
+                398,
+                372,
+                516,
+                406
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#6c371d"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                385,
+                342,
+                529,
+                403
+              ],
+              "colors": [
+                "#753c1c",
+                "#ed6b27"
+              ],
+              "tolerance": 163,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "立即前往",
+        "retouch",
+        [
+          474,
+          829,
+          562,
+          881
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffce0"
+          ],
+          "tolerance": 128,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "特别硬币 商店",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "特别硬币",
+              "box": [
+                561,
+                337,
+                713,
+                380
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#994217"
+            },
+            {
+              "text": "商店",
+              "box": [
+                578,
+                372,
+                696,
+                406
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#6c371d"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                565,
+                342,
+                709,
+                403
+              ],
+              "colors": [
+                "#753c1c",
+                "#ed6b27"
+              ],
+              "tolerance": 163,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "立即前往",
+        "retouch",
+        [
+          671,
+          829,
+          760,
+          881
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffce0"
+          ],
+          "tolerance": 128,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "高级 售货机",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "高级",
+              "box": [
+                741,
+                337,
+                893,
+                380
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#994217"
+            },
+            {
+              "text": "售货机",
+              "box": [
+                758,
+                372,
+                876,
+                406
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true,
+              "solid": "#6c371d"
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                745,
+                342,
+                889,
+                403
+              ],
+              "colors": [
+                "#753c1c",
+                "#ed6b27"
+              ],
+              "tolerance": 163,
+              "grow": 1
+            }
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026PreviewEvent_BG",
+        "立即前往",
+        "retouch",
+        [
+          868,
+          829,
+          957,
+          881
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffce0"
+          ],
+          "tolerance": 128,
+          "grow": 1
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_event_pkgfall2026tradeevent.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Btn01",
+        "变换",
+        "retouch",
+        [
+          232,
+          171,
+          780,
+          776
+        ],
+        null,
+        "#55372c",
+        {
+          "source_colors": [
+            "#604235"
+          ],
+          "tolerance": 162,
+          "grow": 2
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Btn02",
+        "免费变换",
+        "retouch",
+        [
+          232,
+          171,
+          780,
+          776
+        ],
+        null,
+        "#0a444b",
+        {
+          "source_colors": [
+            "#144748"
+          ],
+          "tolerance": 162,
+          "grow": 2
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Tab01_Active",
+        "普通变换",
+        "retouch",
+        [
+          219,
+          224,
+          781,
+          741
+        ],
+        null,
+        "#55372c",
+        {
+          "source_colors": [
+            "#614333"
+          ],
+          "tolerance": 135,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Tab01_Default",
+        "普通变换",
+        "retouch",
+        [
+          219,
+          224,
+          781,
+          741
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffacc"
+          ],
+          "tolerance": 135,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Tab02_Active",
+        "必定变换",
+        "retouch",
+        [
+          219,
+          224,
+          781,
+          741
+        ],
+        null,
+        "#55372c",
+        {
+          "source_colors": [
+            "#614333"
+          ],
+          "tolerance": 135,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Tab02_Default",
+        "必定变换",
+        "retouch",
+        [
+          219,
+          224,
+          781,
+          741
+        ],
+        null,
+        "#fffbe3",
+        {
+          "source_colors": [
+            "#fffacc"
+          ],
+          "tolerance": 135,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGFall2026TradeEvent_Title",
+        "光环变换活动",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "光环变换活动",
+              "box": [
+                11,
+                38,
+                505,
+                120
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ]
+            }
+          ],
+          "retouches": [
+            {
+              "box": [
+                9,
+                43,
+                502,
+                115
+              ],
+              "colors": [
+                "#ffed99",
+                "#e29853"
+              ],
+              "tolerance": 155,
+              "grow": 2
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shopads_pkgterashuffle.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGTeraShuffle_Title",
+        "希莫娜的 泰拉补给",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "希莫娜的",
+              "box": [
+                36,
+                20,
+                253,
+                89
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true
+            },
+            {
+              "text": "泰拉补给",
+              "box": [
+                10,
+                79,
+                280,
+                161
+              ],
+              "colors": [
+                "#8dfff3",
+                "#063745",
+                "#075546",
+                "#b1ffdf",
+                "#1ec7b8"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [],
+          "keep_polygons": [
+            [
+              [
+                0,
+                39
+              ],
+              [
+                47,
+                15
+              ],
+              [
+                30,
+                89
+              ]
+            ],
+            [
+              [
+                268,
+                66
+              ],
+              [
+                308,
+                88
+              ],
+              [
+                263,
+                150
+              ],
+              [
+                277,
+                108
+              ]
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGTeraShuffle_Title_BlackFriday",
+        "希莫娜的 泰拉补给",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "希莫娜的",
+              "box": [
+                17,
+                15,
+                163,
+                63
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ],
+              "fit": true
+            },
+            {
+              "text": "泰拉补给",
+              "box": [
+                5,
+                53,
+                186,
+                112
+              ],
+              "colors": [
+                "#8dfff3",
+                "#063745",
+                "#075546",
+                "#b1ffdf",
+                "#1ec7b8"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              196,
+              17
+            ]
+          ],
+          "keep_polygons": [
+            [
+              [
+                0,
+                34
+              ],
+              [
+                20,
+                23
+              ],
+              [
+                17,
+                51
+              ]
+            ],
+            [
+              [
+                176,
+                51
+              ],
+              [
+                195,
+                61
+              ],
+              [
+                181,
+                81
+              ]
+            ]
+          ]
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shopads.npk": [
+    "",
+    [
+      [
+        "KMDFUI_PKGWeekly01_Title",
+        "泰拉礼包",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "泰拉礼包",
+              "box": [
+                25,
+                18,
+                200,
+                63
+              ],
+              "colors": [
+                "#8dfff3",
+                "#063745",
+                "#075546",
+                "#b1ffdf",
+                "#1ec7b8"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              225,
+              22
+            ],
+            [
+              0,
+              61,
+              225,
+              80
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGWeekly01_Title",
+        "普通礼包",
+        "retouch",
+        [
+          209,
+          775,
+          791,
+          1000
+        ],
+        null,
+        "#37210c",
+        {
+          "source_colors": [
+            "#362100"
+          ],
+          "tolerance": 213,
+          "grow": 1
+        }
+      ],
+      [
+        "KMDFUI_PKGWeekly01_TitleBlackFriday",
+        "泰拉礼包",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "泰拉礼包",
+              "box": [
+                25,
+                23,
+                200,
+                68
+              ],
+              "colors": [
+                "#8dfff3",
+                "#063745",
+                "#075546",
+                "#b1ffdf",
+                "#1ec7b8"
+              ],
+              "fit": true
+            }
+          ],
+          "keep": [
+            [
+              0,
+              0,
+              225,
+              26
+            ],
+            [
+              0,
+              66,
+              225,
+              85
+            ]
+          ]
+        }
+      ],
+      [
+        "KMDFUI_PKGWeekly01_TitleBlackFriday",
+        "普通礼包",
+        "retouch",
+        [
+          209,
+          779,
+          791,
+          988
+        ],
+        null,
+        "#37210c",
+        {
+          "source_colors": [
+            "#362100"
+          ],
+          "tolerance": 213,
+          "grow": 1
+        }
+      ]
+    ]
+  ],
+  "ui_atlas_contents_shoplukeartifactpkg.npk": [
+    "",
+    [
+      [
+        "KMDFUI_LukeArtifactPKG_Title",
+        "卢克宠物装备",
+        "lettering",
+        null,
+        null,
+        "#ffffff",
+        {
+          "sections": [
+            {
+              "text": "卢克宠物装备",
+              "box": [
+                22,
+                35,
+                508,
+                145
+              ],
+              "colors": [
+                "#ffc75c",
+                "#4d2617",
+                "#83431f",
+                "#fffbd6",
+                "#ffb53e"
+              ]
+            }
+          ],
+          "keep": [
+            [
+              146,
+              139,
+              391,
+              178
+            ]
+          ],
+          "keep_polygons": [
+            [
+              [
+                82,
+                40
+              ],
+              [
+                118,
+                0
+              ],
+              [
+                412,
+                0
+              ],
+              [
+                436,
+                37
+              ],
+              [
+                306,
+                37
+              ],
+              [
+                293,
+                27
+              ],
+              [
+                253,
+                30
+              ],
+              [
+                231,
+                39
+              ]
+            ]
+          ]
+        }
+      ]
+    ]
+  ],
+  "sprite_item_02_stackable_03_cash_package.npk": [
+    "",
+    [
+      [
+        "1265",
+        "瓦尔哈拉",
+        "retouch",
+        [
+          200,
+          375,
+          800,
+          625
+        ],
+        null,
+        "#4a2714",
+        {
+          "source_colors": [
+            "#ffddc6",
+            "#6f5138"
+          ],
+          "tolerance": 107,
+          "grow": 1
         }
       ]
     ]

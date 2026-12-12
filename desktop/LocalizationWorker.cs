@@ -24,7 +24,9 @@ internal static class LocalizationWorker
             DebugDiagnostics.Start(LocalizationJob.AppData);
             if (request.Restore)
             {
-                Send(new Message(Result: new Result(Restored: LocalizationJob.RestoreSession(request.Game, request.Reports))));
+                var restored = LocalizationJob.RestoreSession(request.Game, request.Reports,
+                    value => Send(new Message(Progress: value)));
+                Send(new Message(Result: new Result(Restored: restored)));
                 return;
             }
             var prepared = request.Prepared;
@@ -44,6 +46,15 @@ internal static class LocalizationWorker
 
     internal static async Task<Result> RunAsync(Request request, Action<string> progress = null)
     {
+        // The timed launch path only verifies and renames staged files. Avoid starting
+        // another desktop process here. Preparation, verification and restore stay isolated.
+        if ((request.BeforeGame || request.AfterUpdater) && !request.Restore && !request.PrepareOnly && !request.VerifyOnly)
+        {
+            var applied = await Task.Run(() => LocalizationJob.Run(request.Game, request.Reports,
+                progress ?? (_ => { }), afterUpdater: request.AfterUpdater, beforeGame: request.BeforeGame,
+                preparedBuild: request.Prepared, sessionMode: true)).ConfigureAwait(false);
+            return new Result(applied, request.Prepared);
+        }
         string executable = Application.ExecutablePath;
         var start = new ProcessStartInfo
         {

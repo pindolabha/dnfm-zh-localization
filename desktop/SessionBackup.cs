@@ -2,11 +2,11 @@ using System.Text.Json;
 
 internal static partial class LocalizationJob
 {
-    internal enum RestoreResult { None, Restored, AlreadyOriginal, Changed }
+    internal enum RestoreResult { None, Restored, AlreadyOriginal, Changed, NeedsPreparation }
     internal sealed record ResourceTimes(DateTime CreationUtc, DateTime LastWriteUtc);
     private sealed record SessionRecord(string[] Build, string GroupOriginal, string IndexOriginal,
         string GroupPatched, string IndexPatched, string EquipmentOriginal = null, string EquipmentPatched = null,
-        UiResource[] Ui = null, Dictionary<string, ResourceTimes> OriginalTimes = null);
+        UiResource[] Ui = null, Dictionary<string, ResourceTimes> OriginalTimes = null, string[] BuildChangeStamps = null);
 
     internal static bool HasSession(string game, string reports) =>
         File.Exists(Path.Combine(SessionDirectory(game, reports), "active.json"));
@@ -31,12 +31,12 @@ internal static partial class LocalizationJob
     }
 
     private static void SaveOriginals(string backup, SessionRecord record, byte[] group, byte[] index,
-        List<UiPatch> ui, bool fastLaunch = false)
+        List<UiPatch> ui, bool parallel = false)
     {
         Directory.CreateDirectory(backup);
         Save(WindowsLocalizationPack.GroupName, record.GroupOriginal, group);
         Save(WindowsLocalizationPack.IndexName, record.IndexOriginal, index);
-        if (fastLaunch)
+        if (parallel)
             Parallel.ForEach(ui, new ParallelOptions { MaxDegreeOfParallelism = 6 }, SaveUi);
         else
             foreach (var patch in ui) SaveUi(patch);
@@ -65,7 +65,7 @@ internal static partial class LocalizationJob
         }
     }
 
-    internal static RestoreResult RestoreSession(string game, string reports)
+    internal static RestoreResult RestoreSession(string game, string reports, Action<string> progress = null)
     {
         game = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game));
         string session = SessionDirectory(game, reports);
@@ -89,7 +89,14 @@ internal static partial class LocalizationJob
                 RequireRegular(directory.FullName, FileAttributes.Directory);
             string group = Path.Combine(scripts, WindowsLocalizationPack.GroupName);
             string index = Path.Combine(scripts, WindowsLocalizationPack.IndexName);
-            if (!build.Select(FileDigest).SequenceEqual(record.Build)) return Finish(RestoreResult.Changed);
+            // Only reuse hashes tied to unchanged NTFS change times. Older records and
+            // volumes without change times always fall back to the full build hashes.
+            var buildStamps = build.Select(OriginalChangeStamp).ToArray();
+            var buildMetadata = build.Select(BuildStamp).ToArray();
+            bool knownBuild = record.BuildChangeStamps != null && !buildStamps.Contains(null) &&
+                buildStamps.SequenceEqual(record.BuildChangeStamps);
+            if (!knownBuild && !build.AsParallel().AsOrdered().Select(FileDigest).ToArray().SequenceEqual(record.Build))
+                return Finish(RestoreResult.Changed);
             var files = new List<(string Path, string Original, string Patched)>
             {
                 (group, record.GroupOriginal, record.GroupPatched),
@@ -100,6 +107,10 @@ internal static partial class LocalizationJob
             foreach (var resource in record.Ui ?? [])
                 files.Add((UiPath(game, resource.Name), resource.Original, resource.Patched));
 
+            if (TryRestorePrepared(game, record, files, CheckIdleBuild))
+                return Finish(RestoreResult.Restored);
+
+            // Old sessions, missing temporary copies and external changes use the independent backup.
             string backup = BackupDirectory(session, record);
             var restore = new List<Payload>();
             var originals = new List<(string Path, string Hash)>();
@@ -136,6 +147,14 @@ internal static partial class LocalizationJob
                 EnsureIdle();
             }, EnsureIdle);
             return Finish(changed ? RestoreResult.Changed : RestoreResult.Restored);
+
+            void CheckIdleBuild()
+            {
+                EnsureIdle();
+                if (!build.Select(OriginalChangeStamp).SequenceEqual(buildStamps) ||
+                    !build.Select(BuildStamp).SequenceEqual(buildMetadata))
+                    throw new IOException("游戏版本在还原期间发生变化。");
+            }
         }
         finally { mutex.ReleaseMutex(); }
 
@@ -145,8 +164,13 @@ internal static partial class LocalizationJob
             File.Delete(active);
             if (result is RestoreResult.Restored or RestoreResult.AlreadyOriginal)
             {
+                progress?.Invoke("原版已还原，正在补齐下次登录的两份临时副本…");
                 try { RearmPreparedLaunch(game); }
-                catch (Exception ex) { DebugDiagnostics.Log($"SESSION restaging failed: {ex}"); }
+                catch (Exception ex)
+                {
+                    DebugDiagnostics.Log($"SESSION restaging failed: {ex}");
+                    return RestoreResult.NeedsPreparation;
+                }
             }
             DebugDiagnostics.Log($"SESSION restore {result}");
             return result;

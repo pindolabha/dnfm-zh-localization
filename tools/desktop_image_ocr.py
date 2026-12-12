@@ -1,6 +1,7 @@
 """Incremental, offline OCR for the desktop image builder."""
 
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
@@ -21,6 +22,42 @@ RECENT_SECONDS = 14 * 86400
 BATCH_SIZE = 160
 RETRY_JOBS = 48
 OCR_WORKERS = min(4, os.cpu_count() or 1)
+
+
+class _ParsedAtlas:
+    """Local, read-only stand-in for UnityPy's repeatedly parsed atlas pointer."""
+    def __init__(self, atlas):
+        self.atlas = atlas
+
+    def deref_parse_as_object(self):
+        return self.atlas
+
+
+def sprite_pixels(sprite, atlases):
+    pointer = sprite.m_SpriteAtlas
+    # Unity also stores tag-only links. Follow UnityPy's first matching local
+    # SpriteAtlas in that case, once per serialized file and tag.
+    if pointer:
+        key = (id(sprite.assets_file), pointer.m_FileID, pointer.m_PathID)
+        if key not in atlases:
+            atlases[key] = _ParsedAtlas(pointer.deref_parse_as_object())
+    elif sprite.m_AtlasTags:
+        tag = sprite.m_AtlasTags[0]
+        key = (id(sprite.assets_file), tag)
+        if key not in atlases:
+            atlases[key] = next((_ParsedAtlas(obj.parse_as_object()) for obj in sprite.assets_file.objects.values()
+                                 if obj.type.name == "SpriteAtlas" and obj.peek_name() == tag), None)
+    else:
+        return sprite.image.convert("RGBA")
+    if atlases[key] is not None:
+        # This freshly decoded sprite belongs to the reader thread only. Keep
+        # UnityPy's packing, mesh masks and rotation handling unchanged.
+        sprite.m_SpriteAtlas = atlases[key]
+        try:
+            return sprite.image.convert("RGBA")
+        finally:
+            sprite.m_SpriteAtlas = pointer
+    return sprite.image.convert("RGBA")
 
 
 def load_glossary(path, translation_memory):
@@ -46,21 +83,30 @@ def load_glossary(path, translation_memory):
 
 def scan_batch(root, names, assigned, glossary, font, timeout):
     deadline = time.monotonic() + timeout
-    outcomes = {name: {"sprites": {}, "review": [], "errors": 0} for name in names}
-    with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary:
+    outcomes = {}
+    with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary, ThreadPoolExecutor(max_workers=OCR_WORKERS) as workers:
         directory = Path(temporary)
         jobs, pending = [], []
+
+        def prepare_image(image, row, prefix):
+            variants = []
+            queue_image(image, row, variants, directory, id_prefix=prefix)
+            return variants
+
         for name in names:
-            outcome = outcomes[name]
+            outcome = outcomes[name] = {"sprites": {}, "review": [], "errors": 0}
+            queued = []
             try:
+                atlases = {}
                 objects = sprite_objects(UnityPy.load(str(root / name)))
                 for sprite, obj in objects.items():
                     try:
                         definition = obj.read()
-                        # The physical atlas also exposes its local sprites; patch the owning bundle.
+                        # Unity objects share the bundle reader. Decode on this thread;
+                        # each task receives independent pixels for resizing and PNG encoding.
                         if definition.m_SpriteAtlas.m_FileID:
                             continue
-                        image = definition.image.convert("RGBA")
+                        image = sprite_pixels(definition, atlases)
                         w, h = image.size
                         if w < 28 or h < 14 or w > 2048 or h > 1200 or w < h * .8:
                             continue
@@ -68,30 +114,30 @@ def scan_batch(root, names, assigned, glossary, font, timeout):
                         if assigned(name, sprite, fingerprint):
                             continue
                         row = {"size": [w, h], "reviewPriority": bool(ART_NAME.search(sprite))}
-                        queue_image(image, row, jobs, directory)
-                        pending.append((name, sprite, fingerprint, obj, row))
+                        prefix = f"{len(outcomes)}-{len(queued)}-"
+                        future = workers.submit(prepare_image, image, row, prefix)
+                        queued.append((future, sprite, fingerprint, image, row))
                     except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError):
                         outcome["errors"] += 1
             except (ValueError, RuntimeError, OSError, AttributeError, IndexError, NotImplementedError):
                 outcome["errors"] += 1
+            for future, sprite, fingerprint, image, row in queued:
+                try:
+                    jobs.extend(future.result())
+                    pending.append((name, sprite, fingerprint, image, row))
+                except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError):
+                    outcome["errors"] += 1
             if len(jobs) >= BATCH_SIZE:
                 break
-        used = list(outcomes)[:list(outcomes).index(name) + 1]
         if jobs:
-            remaining = deadline - time.monotonic()
-            if remaining < 3:
-                raise TimeoutExpired("local image batch", timeout=timeout)
-            recognize(jobs, directory, timeout=remaining, workers=OCR_WORKERS)
+            recognize(jobs, directory, timeout=max(1, deadline - time.monotonic()), workers=OCR_WORKERS)
+
         additional = []
-        for _, _, _, obj, row in sorted(pending, key=lambda item: not item[4]["reviewPriority"]):
+        for _, _, _, image, row in sorted(pending, key=lambda item: not item[4]["reviewPriority"]):
             w, h = row["size"]
             if len(additional) >= RETRY_JOBS or deadline - time.monotonic() <= 4:
                 break
             if w < 240 or h < 90 or any(normalize(hit["text"]) in glossary for hit in row.get("hits", [])):
-                continue
-            try:
-                image = obj.read().image.convert("RGBA")
-            except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError):
                 continue
             retry = {"size": row["size"], "primary": row}
             for box in ((0, 11 * h // 20, w, 9 * h // 10), (0, 0, w, 3 * h // 5), (0, 2 * h // 5, w, h)):
@@ -108,7 +154,7 @@ def scan_batch(root, names, assigned, glossary, font, timeout):
                     if primary is not None and retry.get("ocrSucceeded"):
                         for key in ("hits", "regions"):
                             primary.setdefault(key, []).extend(retry.get(key, []))
-        for name, sprite, fingerprint, obj, row in pending:
+        for name, sprite, fingerprint, original, row in pending:
             outcome = outcomes[name]
             if not row.get("ocrSucceeded") or row.get("ocrErrors"):
                 outcome["errors"] += 1
@@ -118,7 +164,6 @@ def scan_batch(root, names, assigned, glossary, font, timeout):
                     outcome["review"].append({"sprite": sprite, "reason": "no-korean-detected", "regions": []})
                 continue
             try:
-                original = obj.read().image.convert("RGBA")
                 current = original
                 rules = []
                 proposals = plan_regions(row, original, glossary)
@@ -141,10 +186,11 @@ def scan_batch(root, names, assigned, glossary, font, timeout):
                           if normalize(hit["text"]) not in applied]
             if unresolved:
                 outcome["review"].append({"sprite": sprite, "reason": "unresolved-korean", "regions": unresolved})
-    return {name: outcomes[name] for name in used}
+    return outcomes
 
 
-def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glossary_path, memory_path, extra_terms=None):
+def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glossary_path, memory_path,
+                    extra_terms=None, rendering=None):
     """Return per-atlas rules and an OCR status suitable for the build manifest."""
     try:
         old = read_json(cache_path)
@@ -161,12 +207,17 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     latest = max((stamp[1] for stamp in stamps.values()), default=0)
     records = {}
     pending = []
+    priority = set()
     for name, stamp in stamps.items():
         previous = old.get(name, {})
+        recent = latest - stamp[1] <= RECENT_SECONDS * 10**9
         if previous.get("stamp") == stamp and previous.get("outcome") is not None:
             records[name] = previous
-        elif old or known_atlases.get(name) or PAGE_TYPES.search(name) or latest - stamp[1] <= RECENT_SECONDS * 10**9:
+        elif old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
             pending.append(name)
+            changed = old and previous.get("stamp") != stamp
+            if rendering is None or changed or previous.get("priority") or (not old and (known_atlases.get(name) or recent)):
+                priority.add(name)
         else:
             records[name] = {"stamp": stamp, "outcome": {}}
     pending.sort(key=lambda name: (not (known_atlases.get(name) or PAGE_TYPES.search(name)), -stamps[name][1], name))
@@ -175,23 +226,47 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     if pending:
         glossary = load_glossary(glossary_path, memory_path)
         glossary.update(extra_terms or {})
-        while pending and deadline - time.monotonic() > 10:
-            try:
-                scanned = scan_batch(root, pending, assigned, glossary, font,
-                                     min(27, deadline - time.monotonic()))
-            except CalledProcessError as error:
-                failure = (error.stderr or b"").decode("utf-8", "replace").strip() or str(error)
-                break
-            except TimeoutExpired:
-                break  # Keep this batch pending for the next changed input set.
-            except (SubprocessError, OSError, ValueError) as error:
-                failure = str(error)
-                break
+
+        def scan_queue(queue, *, backfill=False):
+            found = {}
+            while queue and deadline - time.monotonic() > 10:
+                if backfill and not rendering():
+                    break
+                try:
+                    scanned = scan_batch(root, queue, assigned, glossary, font, deadline - time.monotonic())
+                except CalledProcessError as error:
+                    return found, (error.stderr or b"").decode("utf-8", "replace").strip() or str(error)
+                except TimeoutExpired:
+                    break
+                except (SubprocessError, OSError, ValueError) as error:
+                    return found, str(error)
+                found.update(scanned)
+                queue = queue[len(scanned):]
+            return found, ""
+
+        # A large atlas can contain thousands of variants. Give the largest
+        # its own lane so it cannot block all the smaller event atlases.
+        current = [name for name in pending if name in priority]
+        backlog = [name for name in pending if name not in priority]
+        if len(current) > 2 and (os.cpu_count() or 1) >= 8:
+            largest = max(current, key=lambda name: stamps[name][0])
+            current.remove(largest)
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                large = worker.submit(scan_queue, [largest])
+                batches = [scan_queue(current), large.result()]
+        else:
+            batches = [scan_queue(current)]
+        # Previously unseen historic pages can use spare rendering time. Never
+        # mark deferred work as scanned, or delay a changed atlas behind it.
+        if backlog and not any(error for _, error in batches):
+            batches.append(scan_queue(backlog, backfill=True))
+        for scanned, error in batches:
+            failure = failure or error
             for name, outcome in scanned.items():
                 records[name] = {"stamp": stamps[name], "outcome": outcome}
-            del pending[:len(scanned)]
+        pending = [name for name in pending if name not in records]
     for name in pending:
-        records[name] = {"stamp": stamps[name], "outcome": None}
+        records[name] = {"stamp": stamps[name], "outcome": None, "priority": name in priority}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=cache_path.parent, suffix=".json", delete=False) as temporary:
         staged = Path(temporary.name)

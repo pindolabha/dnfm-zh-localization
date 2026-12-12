@@ -133,11 +133,11 @@ def sprites(root, names, prior, current, scan_directory, snapshot, extended=Fals
     return rows, jobs
 
 
-def queue_image(image, row, jobs, directory, *, extended=True, region=None):
+def queue_image(image, row, jobs, directory, *, extended=True, region=None, id_prefix=""):
     if region is not None:
         image = image.crop(region)
     for variant, prepared in image_variants(image, extended):
-        job_id = f"{len(jobs):06d}"
+        job_id = f"{id_prefix}{len(jobs):06d}"
         path = directory / (job_id + ".png")
         pad = 14 if variant in {"bright-ink", "strong-ink", "alpha-ink", "warm-ink", "warm-bright"} else 0
         ImageOps.expand(prepared, border=pad, fill="white").save(path, compress_level=1)

@@ -1,8 +1,10 @@
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
@@ -13,6 +15,71 @@ import image_ocr
 
 
 class DesktopImageOcrTest(unittest.TestCase):
+    def test_tag_lookup_is_cached_only_within_the_serialized_file(self):
+        class Sprite:
+            m_SpriteAtlas = None
+            m_AtlasTags = ["buttons"]
+
+            @property
+            def image(self):
+                return self.m_SpriteAtlas.deref_parse_as_object()
+
+        reads = []
+        cache = {}
+        files = []
+        for color, pixel in (("red", (255, 0, 0, 255)), ("blue", (0, 0, 255, 255))):
+            def parse():
+                reads.append(color)
+                return Image.new("RGBA", (1, 1), color)
+            obj = SimpleNamespace(type=SimpleNamespace(name="SpriteAtlas"),
+                                  peek_name=lambda: "buttons", parse_as_object=parse)
+            sprite = Sprite()
+            sprite.assets_file = SimpleNamespace(objects={1: obj})
+            files.append(sprite.assets_file)
+            for _ in range(3):
+                self.assertEqual(desktop_image_ocr.sprite_pixels(sprite, cache).getpixel((0, 0)), pixel)
+                self.assertIsNone(sprite.m_SpriteAtlas)
+        self.assertEqual(reads, ["red", "blue"])
+
+    def test_parallel_scan_retries_only_failed_lane_and_changed_inputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            names = [f"ui_atlas_{i}.npk" for i in range(5)]
+            for size, name in enumerate(names, 1):
+                (root / name).write_bytes(b"x" * size)
+            glossary = root / "terms.json"
+            glossary.write_text("{}", encoding="utf8")
+            cache = root / "state.json"
+            def scan():
+                return desktop_image_ocr.scan_new_images(
+                    root, names, {}, lambda *_: False, None, cache, glossary, None, rendering=lambda: False)
+            def batch(_, queue, *args):
+                if queue == [names[-1]]:
+                    raise desktop_image_ocr.TimeoutExpired("ocr", 1)
+                return {name: {"sprites": {}, "review": [], "errors": 0} for name in queue}
+            with patch.object(os, "cpu_count", return_value=12), patch.object(desktop_image_ocr, "scan_batch", side_effect=batch) as worker:
+                self.assertEqual(scan()[1]["pending"], 1)
+                self.assertEqual(worker.call_count, 2)
+                worker.reset_mock()
+                (root / names[0]).write_bytes(b"updated")
+                self.assertEqual(scan()[1]["pending"], 0)
+                self.assertCountEqual(worker.call_args.args[1], [names[0], names[-1]])
+
+    def test_parallel_variants_keep_each_sprites_pixels_and_job_ids(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            def prepare(prefix, color):
+                jobs = []
+                image_ocr.queue_image(Image.new("RGBA", (80, 80), color), {}, jobs,
+                                      folder, extended=False, id_prefix=prefix)
+                return jobs[0]
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                jobs = list(workers.map(prepare, ("a-", "b-"), ("red", "blue")))
+            self.assertNotEqual(jobs[0]["id"], jobs[1]["id"])
+            for job, pixel in zip(jobs, ((255, 0, 0), (0, 0, 255))):
+                with Image.open(job["path"]) as image:
+                    self.assertEqual(image.getpixel((0, 0)), pixel)
+
     def test_scans_new_and_changed_atlases_without_rescanning_unchanged_ones(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

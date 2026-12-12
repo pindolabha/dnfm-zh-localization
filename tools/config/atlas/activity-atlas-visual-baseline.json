@@ -439,8 +439,8 @@
     },
     "ui_atlas_common.npk": {
       "KMDFUI_Common_itemMark_C1": {
-        "rendered": "d04f173ae3528a0a41b9d7ec7443670798728cea689a9a321eaed0c99301f842",
-        "source": "c6d2d50714436382b7e78d233557e635c703545597169bcafab6f5ab2b5f15ec"
+        "rendered": "29c143613c8b7acf2bdb5848d9a3277fdd0142ba1c4b539e7825eca2738309f2",
+        "source": "e230ef95be0fdc06e4db1491eb545d84ddb24b8975af0725488356ae8a8e2781"
       },
       "M5UI_Common_CompleteStamp": {
         "rendered": "0e5e7c3b9d44896cdc04204c533e9af3e313604fd80dc98f32bb45460cb7b981",
@@ -449,6 +449,14 @@
       "UI_CompleteStamp": {
         "rendered": "3ffd0006b1c52b95fbd19dc236579d801172a55eb1551cc747dffd7988fd3e49",
         "source": "64de0af94272c7ba91f9efb26bd046dc22aff76f56000c6a4f8deb4157705182"
+      },
+      "KDMFUI_Common_TextBestClear": {
+        "rendered": "864ef3ad282536175375e4b1402b4a00ef95720e755a99a24cdecd748484ada0",
+        "source": "8d814361f6714beb6ae920347741429cb0c00cc3aaba51690c80947b5bae9b59"
+      },
+      "KMDFUI_Common_itemMark_C3": {
+        "rendered": "4a0e5d4fa6c57150993e234aed7155349b34d8afee354cc68c971dd09c99ad9c",
+        "source": "acae5e69476a141077c6e50ccb1c663f5a04f1feaa74cbce36c381ef8d42e2f8"
       }
     },
     "ui_atlas_hud_townhudm5.npk": {
@@ -505,6 +513,214 @@
       "CMDFUI_ArmoryPopUpUI_Change_Text": {
         "rendered": "f1716e656f0b6b4583248f7cc2734e0e58ea89a50a3f84c634b02a845b4c0671",
         "source": "ccfee42fa8a5763fa595551e1e7e92164d3603bc7540169ec5a0500f993b7632"
+      }
+    },
+    "ui_atlas_scene_moonlightpubwindow.npk": {
+      "KMDFUI_EliteDungeon_7_Title": {
+        "rendered": "3d6ea2b4f243c861854f1c33d3b62753ba3097525133bb62045591ac1dddb3e3",
+        "source": "0026842b08c6635afd3511474325381874ae9b843c8eb4aa8f2543d4c088b3f0"
+      },
+      "KMDFUI_EliteDungeon_8_Title": {
+        "rendered": "7783b4b358097589b30c63d0d3eab54db45f0849d0a8170ab3dab62aecd251aa",
+        "source": "5fc24746c4433a86f5198140120021ad542379d8c300be557bc2f7de13d4c2b1"
+      },
+      "KMDFUI_EliteDungeon_9_Title": {
+        "rendered": "daafed8de6bd884a7807d7fb895e09de27b48cb8626fdefa90b7e2d41e7ef7b3",
+        "source": "c842fde4b498fdf66af8fad07dfcceb07a5dffbcd022173266dd7a8588307ecc"
+      }
+    },
+    "ui_atlas_contents_magicallockwindow.npk": {
+      "M6UI_MagicalLock_ItemText": {
+        "rendered": "14ae063aba974809ccad35a2ffb2d82c065d001efd04b02bd28fd92786053f87",
+        "source": "4b4e6ef1b179602b00739f421a69cbadbb4c27413198238c5e39350910f8d8fd"
+      },
+      "M6UI_MagicalLock_ItemText2": {
+        "rendered": "cae289e5fdc525b11ba5426d12eb758111a70771a9c28bee7e55fefa69d2e28a",
+        "source": "2310209c69796a0f03fc73137245dca232d19fbd9bba85997f3a47985740ee79"
+      },
+      "M6UI_MagicalLock_MainBtn01": {
+        "rendered": "8a302df6541a5bdc8272df72fce3379fca25bd60f2b2d8ceba37ee73eef22634",
+        "source": "9c91b866b26c37bec23f494b37a05b2a1a28a7bb4065fd16b1a2536480cc2930"
+      },
+      "M6UI_MagicalLock_MainBtn02": {
+        "rendered": "ed031141b84658fa7c65ca8661fe71b5d2783e89516f732c162835cbadba3a44",
+        "source": "1a401b459b69f8db620fbe4866cd66ba522475a025a771251c6b638ababb00a5"
+      },
+      "M6UI_MagicalLock_MainBtn03": {
+        "rendered": "05a139ea4f0390d86e33763479d8f0dea7d5f8e9dfcba82b744b9988f81676b0",
+        "source": "2084ef0ea53a914b223e8a6163fe1971b6a906799608acf18dda9e18df212118"
+      },
+      "M6UI_MagicalLock_MainBtn04": {
+        "rendered": "f5658127b9027508f84309faa421a1189429736007e6706b02e41fe8f800a782",
+        "source": "2cfd5600e57ac443b41f90e3ddae6f88e9a63c58fd18d519ee898d5f4e101d10"
+      },
+      "M6UI_MagicalLock_Title": {
+        "rendered": "7438fbf7abff9e65c02fa535f1e7af0fc64eab5950c8d6ba90c6722f5acee643",
+        "source": "b33e73d0a9cc254baeb2340b76e8f2e80e4466005567be5bc1d7c436a4c06551"
+      },
+      "M6UI_MagicalLock_crystalTitle": {
+        "rendered": "f8c7def410e06ad31be55a395f054536fe03b6ad7d95f58935db1a491f093949",
+        "source": "e50ed573c22007d874003d7c514c91ed1506aa50f0cc80f68031ce921b7095a5"
+      }
+    },
+    "ui_atlas_contents_shop_passarad.npk": {
+      "KMDFUI_Shop_PassArad_BtnGo": {
+        "rendered": "2039780575223e0ee0c6a3af4631ab1bbf656ceb8a904063be182f6ec04feacf",
+        "source": "324f82f8650c9da968af482abf8f2a329057c796ae7796dc6b8a75ce8bc30748"
+      },
+      "KMDFUI_Shop_PassArad_Pass01": {
+        "rendered": "752ecb3b899317799f9cb925e316c5c299e34e8c785d23a6c5fbe2b31b90531a",
+        "source": "d923fd021d1992400e7555e6f5a99a9afa95222f3bae18c5f8af50c10ce901c1"
+      },
+      "KMDFUI_Shop_PassArad_Pass02": {
+        "rendered": "2483d26dd0a500c31ef06f13181850ea0abb7f363765d11636786987d02ec984",
+        "source": "236b57c83215e388d099259624abd9cef859f3f9e5ad9961da96f594bf903d83"
+      },
+      "KMDFUI_Shop_PassArad_Title": {
+        "rendered": "624797474ee14d4769de7daaf3193f0ae483ba7a78206629b48e9af1caf9dbef",
+        "source": "d68623d066d8052a33ee68253d977ed311de81436cb093cf5c0792963b193eee"
+      }
+    },
+    "ui_atlas_contents_shop_passavatar.npk": {
+      "KMDFUI_Shop_PassAvatar_BtnGo": {
+        "rendered": "2d0e064f6854a92bb1298fbb6256a7bf83198351f50a80723749da7870cd4acb",
+        "source": "4db7bf594071a2db6b96758c24e7ee44705e0d77229ee38809430b817029e2a3"
+      },
+      "KMDFUI_Shop_PassAvatar_BtnPreview": {
+        "rendered": "2cdfdc5e3f6b4ba7926445ac175ae0a8f6a1e9913c64bc0c455c7ac3dd2f1287",
+        "source": "7759e7aca69f42af863a6beb76c6ab467918362c32c2fab1c1a0c496de7f398f"
+      },
+      "KMDFUI_Shop_PassAvatar_Noti": {
+        "rendered": "92fbeee2f27ea6a44b9023f947b5aaede119862695674b7f1bbbcc3386e111f5",
+        "source": "42d8f7758de207e4785ba3ed4e669bc281feee36286c0c0a88ebb9ee1e32720e"
+      },
+      "KMDFUI_Shop_PassAvatar_Title": {
+        "rendered": "a7f8c7bc6ae136d77ec01f0cf802f43f85535d7cee569eda410ae67218ad6aa4",
+        "source": "b248e2ee0e0a56d5429a08c0312cb5ea41bf723c53aa818cfd4d823860ba1a3a"
+      }
+    },
+    "ui_atlas_contents_shop_pass.npk": {
+      "KMDFUI_ShopPass_BannerBG01": {
+        "rendered": "dd2d0db556a367f3f93b3b9e8ebcaffa7f3e464b282a2e30c5810986b13ad724",
+        "source": "5c7a9decc3bf92f60f179078b260831c760ce57bee268a2552a60968935c870d"
+      },
+      "KMDFUI_ShopPass_BannerBG01_Selected": {
+        "rendered": "5e13eb7bbfa46133f2ad8b0eeb816d9eab1896b2136c7a9535b37d78c811e820",
+        "source": "047becdc0483bf6b616461d16a0c79cfc4db383778b73d5d75385a41b2503200"
+      },
+      "KMDFUI_ShopPass_BannerBG02": {
+        "rendered": "cc1b3404d96f0cfc34dc5782378410f43575636cbdfef41e2613b2ed9ebb9bbb",
+        "source": "8c74298f13dff26ac99443dca39779253f138ce85f6ec99f7582756015a948b0"
+      },
+      "KMDFUI_ShopPass_BannerBG02_Selected": {
+        "rendered": "6a90283ab04e9d7022741edd4a1dcb2abad491b989437c8cccca09b8a03dd3df",
+        "source": "2ee57c66c156184898dbf1dfc670142a892b7d718e0d904e42f567710f9a62ca"
+      }
+    },
+    "ui_atlas_contents_packageterasupply_s6.npk": {
+      "GLBUI_TeraSupplyPKG_Slot01": {
+        "rendered": "5bcced8dc413dced13d0199091fe647a238a6b53dcbf5fb8e2136b94a01a36c5",
+        "source": "b9156c8d13da783ed26106ab02f238236fdca7cb6d9ef4b85105fee162d1450a"
+      },
+      "GLBUI_TeraSupplyPKG_Slot02": {
+        "rendered": "1702b1184bcf319bb4c618a5854dfb5e339dd0b4a7e0ede4e4c87b18bd1a3932",
+        "source": "f5114b84276f6bd26e89942d06935cf01567a5e42406e1c68fdbb81dbe89c0b1"
+      },
+      "GLBUI_TeraSupplyPKG_Title": {
+        "rendered": "7664d038ac193fb9d976682df349f599004c7b49ef3f5edf512b160461549237",
+        "source": "b05729edf9f0682aca37aed87f00071c87027b8eb73b371ac5c893be83b3cd48"
+      },
+      "GLBUI_TeraSupplyPKG_text01": {
+        "rendered": "782bdb3864edcc55b6de58f73718e18d47e935e4beba589eb1ba1c9812f97acb",
+        "source": "033b061fa782b2082d9c286502a4cee21a3dbffe1c12cdb0f3e4c3c62e40861a"
+      },
+      "GLBUI_TeraSupplyPKG_text02": {
+        "rendered": "c1daee7227e91c46103ebf491b9c11ea7bc70cdb4d071f22fdd95e5337d1edf9",
+        "source": "1532f98c32b483d31903f8c2013b57787c387bbb8ab0996c5f58df438189fea9"
+      }
+    },
+    "ui_atlas_contents_shopavatarpkg_pkgfall2026.npk": {
+      "KMDFUI_PKGFall2026_Title": {
+        "rendered": "691381af7864b168f1e860cb4d6690167a5ecca05e184042b8001432d192f1a5",
+        "source": "f9892cfc955cc1340a47861c253e629a21147360b80e6c62765ae6b362f4964e"
+      },
+      "KMDFUI_PKGFall2026_TitleSub": {
+        "rendered": "b1f1aded32e9d180bf4980e1f90b14183ab40e664e1150b0cc5d98c7d9b4b4f7",
+        "source": "7b4d2a11cbbf71da0f53a37299232b3c8b4a1b29dfbcbf3838c337d287d2fd17"
+      }
+    },
+    "ui_atlas_contents_shopads_pkgfall2026.npk": {
+      "KMDFUI_PKGFall2026_Title": {
+        "rendered": "d32a8e4d4cbbe14f44e6edd0b2945b6801f20ee6f14ac6a357e50faaaac7a820",
+        "source": "165a5f5ffcffebef41b930f89a5c19d76e1edd3270243c2aaa8c1250c9c0492b"
+      }
+    },
+    "ui_atlas_contents_event_pkgfall2026previewevent.npk": {
+      "KMDFUI_PKGFall2026PreviewEvent_BG": {
+        "rendered": "5f3aa4ba00f3513af660a877bfea0c8471dd4af5b94bdba9befbdee439c3936c",
+        "source": "7e69ebebc3c7dd1c8d8a0eb91effb2fa25153cdbbbd7ae3fc90ef04cc57e39af"
+      }
+    },
+    "ui_atlas_contents_event_pkgfall2026tradeevent.npk": {
+      "KMDFUI_PKGFall2026TradeEvent_Btn01": {
+        "rendered": "738200eff95cac6205ca017f2839cb703fdfc42bcf2dd070df33b66021761ee1",
+        "source": "6bbeb81118b0e316f8783a9be2afa27810316bdb0e7416879278e046b9f0bc90"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Btn02": {
+        "rendered": "99cc18c29b7ad14a064f0fa5c511a13f7abf16eb410297c39d923259e6d6e3f3",
+        "source": "20e2e218e61109690a4bd0deeb1ed59ff3e5e1baccbba538205ced1894d87e0e"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Tab01_Active": {
+        "rendered": "88b6e09adee7562e0876ace37f96b3236a3896ccfae148e3f7eb63f698dc659e",
+        "source": "f1e3ffcce5716dfc442b7bad48cceb0b4c56f6d6f8c91ec051602003469c1893"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Tab01_Default": {
+        "rendered": "33c231a72db2eb291aa5c8991ab010fdf92518125cc1030d30c0e0eb0c031286",
+        "source": "26b3f2454e5becf9fa58376aaba9e05cf4f9721fa2c2fefc848e532977929f22"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Tab02_Active": {
+        "rendered": "23e4fc022ed7c707efa616d0b96988b2bab6e8b9a8ff95fe8f45fb307016747e",
+        "source": "128d9a3909b32673532334de4b7c281a914b6519169962b821d3b10a0558161f"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Tab02_Default": {
+        "rendered": "8619306a1e88490b51ecce235d598505dfb9b3b77c02fe19f44545049af9dbb2",
+        "source": "3516abf8a04ae3c42e5ac58c7325092bdcdb500d77169393baea39c740957a2c"
+      },
+      "KMDFUI_PKGFall2026TradeEvent_Title": {
+        "rendered": "60d77430c2fa096b86565c57b7fec6f02b9099d102885b73b1f78e71a3bbac7b",
+        "source": "92cc1e9ef97710a7a04357d8d4a5062e71c117332808ca07272a80b617dcd157"
+      }
+    },
+    "ui_atlas_contents_shopads_pkgterashuffle.npk": {
+      "KMDFUI_PKGTeraShuffle_Title": {
+        "rendered": "79be3dc02a9ede4c9e92e80a1516c9f56f32339dcec3ac94a00332d5f02ae914",
+        "source": "505f7a6cb6be7361e0c51b41ccf16587678943ae302ed4d477b863aa51a9606d"
+      },
+      "KMDFUI_PKGTeraShuffle_Title_BlackFriday": {
+        "rendered": "e6fa393c086745389987ab4824aaeac93d423853a8879bfc6f64a06cba193791",
+        "source": "55b7aa43bbe6e7e82435d0f0cb75883ce2b9139d38ba11cc7e9391393c0a1a05"
+      }
+    },
+    "ui_atlas_contents_shopads.npk": {
+      "KMDFUI_PKGWeekly01_Title": {
+        "rendered": "6663cca39d478606910eceef0d0deb942b67ffa45c962cdc67455172a02197f0",
+        "source": "5bc9a98994d113cffa1fbfbdf9c9d290d5823b62c4b54d9ca64140b69e1b19bf"
+      },
+      "KMDFUI_PKGWeekly01_TitleBlackFriday": {
+        "rendered": "bd102f379e3c7b55884e3eaaab55bd8e16c3434eaa761d7b1d63476882c4575d",
+        "source": "fa1de80f2173fa964545718dfa1052c3e49946c0bda71056d434af9ae4c9a231"
+      }
+    },
+    "ui_atlas_contents_shoplukeartifactpkg.npk": {
+      "KMDFUI_LukeArtifactPKG_Title": {
+        "rendered": "24bb87c83aedacc440d9e57f78a218a3b5c02a4387ba1444d7277f0cbcf5e74b",
+        "source": "157a9d9283330b42551edf8749cdb6b99ee4033ce48993e4f41977e62c92fdee"
+      }
+    },
+    "sprite_item_02_stackable_03_cash_package.npk": {
+      "1265": {
+        "rendered": "f0dd87cfd332be7631737a70b90c4245f03325500585efd148595b39281cff83",
+        "source": "e81868edf524f80a1fed9cce22b872f8ba15d179fc21f0c9df687a3ea8366f5c"
       }
     }
   }

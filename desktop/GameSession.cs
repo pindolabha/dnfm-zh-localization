@@ -10,9 +10,20 @@ internal static class GameSession
 
     internal static bool IsRunning(string name)
     {
+        using var process = FindRunningProcess(name);
+        return process != null;
+    }
+
+    internal static Process FindRunningProcess(string name)
+    {
         var processes = FindProcesses(name);
-        try { return processes.Any(process => !HasExited(process)); }
-        finally { foreach (var process in processes) process.Dispose(); }
+        Process found = null;
+        try { return found = processes.FirstOrDefault(process => !HasExited(process)); }
+        finally
+        {
+            foreach (var process in processes)
+                if (process != found) process.Dispose();
+        }
     }
 
     internal static (bool Running, bool HasWindow) ObserveUpdater()
