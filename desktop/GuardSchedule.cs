@@ -5,6 +5,7 @@ internal sealed class GuardSchedule
     private bool sawUpdater;
     private bool sawUpdaterWindow;
     private bool appliedBeforeGame;
+    private bool canLaunch;
 
     internal bool IsSettled(string snapshot) => !sawUpdater && settled == snapshot;
 
@@ -12,7 +13,10 @@ internal sealed class GuardSchedule
     {
         if (updating)
         {
+            // An early updater must not pick up an old plan from disk while
+            // this run is waiting for its first complete preparation.
             UpdaterStarted();
+            if (!canLaunch) return Action.WaitForUpdater;
             if (updaterWindow)
             {
                 sawUpdaterWindow = true;
@@ -27,18 +31,24 @@ internal sealed class GuardSchedule
         }
         if (sawUpdater) return Action.RefreshAfterUpdater;
         if (snapshot == settled) return Action.None;
+        Reset();
         return playing ? Action.WaitForGame : Action.Refresh;
     }
 
-    internal void UpdaterStarted() => sawUpdater = true;
+    internal void UpdaterStarted()
+    {
+        if (canLaunch) sawUpdater = true;
+        else Reset();
+    }
 
     internal void AppliedBeforeGame() => appliedBeforeGame = true;
 
-    internal void Settle(string snapshot)
+    internal void Settle(string snapshot, bool prepared)
     {
         settled = snapshot;
+        canLaunch = prepared;
         sawUpdater = sawUpdaterWindow = appliedBeforeGame = false;
     }
 
-    internal void Reset() => Settle(null);
+    internal void Reset() => Settle(null, prepared: false);
 }

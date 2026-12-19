@@ -6,7 +6,7 @@ internal enum StatusTone { Normal, Success, Warning }
 
 internal readonly record struct AssistantState(
     bool Ready, bool Finding, string Directory, bool Applying, bool Restoring, bool Guarding,
-    bool Prepared, bool ImagesPending, string Message, StatusTone Tone)
+    bool Prepared, string Message, StatusTone Tone)
 {
     public bool CanBrowse => Ready && !Finding && !Applying && !Guarding;
     public bool ChooseFirst => Directory == null && CanBrowse;
@@ -18,7 +18,7 @@ internal readonly record struct AssistantState(
         Restoring ? "正在还原原版" :
         Applying ? "正在准备汉化" :
         Directory == null ? "尚未选择游戏" :
-        Guarding && Prepared ? ImagesPending ? "文字已就绪" : "汉化已就绪" :
+        Guarding && Prepared ? "汉化已就绪" :
         Guarding ? Tone == StatusTone.Success ? "守护已开启" : "等待汉化" : "汉化未开启";
 }
 

@@ -64,9 +64,6 @@ internal sealed class MainForm : Form
     private DateTime retryAfter;
     private DateTime sessionLaunchDeadline;
     private bool sessionSawGame;
-    private bool imagesPending;
-    private DateTime retryImagesAfter;
-    private CancellationTokenSource imagePass;
     private LocalizationJob.PreparedBuild preparedBuild;
     private const string ReadyMessage = "汉化完成。现在可以正常启动游戏。";
     private readonly string Reports;
@@ -294,14 +291,14 @@ internal sealed class MainForm : Form
             {
                 string snapshot = GameSession.ObserveResources(game);
                 var check = await LocalizationWorker.RunAsync(new(game, Reports, VerifyOnly: true));
-                preparedBuild = check.Prepared;
                 var current = check.Outcome;
                 if (current?.AlreadyApplied == true && !GameSession.IsRunning("NGM64") &&
                     snapshot == GameSession.ObserveResources(game))
                 {
                     StartGuard();
+                    preparedBuild = check.Prepared;
                     prepared = true;
-                    guard.Settle(snapshot);
+                    guard.Settle(snapshot, prepared: true);
                     SetStatus("汉化已开启，守护在后台运行。", StatusTone.Success);
                     return;
                 }
@@ -349,8 +346,7 @@ internal sealed class MainForm : Form
 
     private void StartGuard()
     {
-        imagePass?.Cancel();
-        imagesPending = false;
+        preparedBuild = null;
         enabled = true;
         prepared = false;
         guard.Reset();
@@ -369,7 +365,6 @@ internal sealed class MainForm : Form
         if (applying) return;
         if (LocalizationJob.HasSession(game, Reports))
         {
-            imagePass?.Cancel();
             using var running = GameSession.FindRunningProcess("DNFM");
             if (running != null)
             {
@@ -401,14 +396,7 @@ internal sealed class MainForm : Form
         bool updating = updater.Running;
         guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
         var observed = updating ? null : GameSession.ObserveResources(game);
-        if (!updating && guard.IsSettled(observed))
-        {
-            if (imagesPending && imagePass == null && DateTime.UtcNow >= retryImagesAfter &&
-                !GameSession.IsRunning("DNFM"))
-                _ = ContinueImagesAsync(game, observed);
-            return;
-        }
-        imagePass?.Cancel();
+        if (!updating && guard.IsSettled(observed)) return;
         bool playing = GameSession.IsRunning("DNFM");
         var decision = guard.Observe(updating, playing, observed, updater.HasWindow);
         DebugDiagnostics.Decision(decision, updating, playing);
@@ -423,6 +411,7 @@ internal sealed class MainForm : Form
                 return;
             case GuardSchedule.Action.WaitForGame:
                 prepared = false;
+                preparedBuild = null;
                 retryAfter = DateTime.MinValue;
                 UpdateButtons();
                 SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", StatusTone.Warning);
@@ -430,6 +419,12 @@ internal sealed class MainForm : Form
         }
         bool afterUpdater = decision == GuardSchedule.Action.RefreshAfterUpdater;
         bool beforeGame = decision == GuardSchedule.Action.RefreshBeforeGame;
+        bool preparing = !beforeGame && !afterUpdater;
+        if (preparing)
+        {
+            prepared = false;
+            preparedBuild = null;
+        }
         if (DateTime.UtcNow < retryAfter) return;
         applying = true;
         DebugDiagnostics.Log($"REFRESH start afterUpdater={afterUpdater} beforeGame={beforeGame} game={playing}");
@@ -437,12 +432,20 @@ internal sealed class MainForm : Form
         SetStatus("正在检查汉化资源…");
         try
         {
-            IProgress<string> progress = new Progress<string>(message => SetStatus(message));
+            IProgress<string> progress = new Progress<string>(message =>
+            {
+                if (applying && !IsDisposed && enabled && game == gamePath) SetStatus(message);
+            });
             var result = await LocalizationWorker.RunAsync(new(game, Reports, AfterUpdater: afterUpdater,
-                BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: !beforeGame && !afterUpdater), progress.Report);
-            preparedBuild = result.Prepared;
+                BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: preparing), progress.Report);
             var outcome = result.Outcome;
             string snapshot = GameSession.ObserveResources(game);
+            if (preparing && (snapshot != observed || GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM")))
+            {
+                guard.Reset();
+                SetStatus("环境已变化，请关闭游戏和更新器，助手会重新检查汉化资源。", StatusTone.Warning);
+                return;
+            }
             if (outcome == null)
             {
                 if (afterUpdater)
@@ -463,15 +466,11 @@ internal sealed class MainForm : Form
                 }
                 return;
             }
-            prepared = outcome.Summary.ChangedRows > 0;
-            if (!beforeGame && !afterUpdater)
-            {
-                imagesPending = outcome.ImagesPending;
-                retryImagesAfter = DateTime.UtcNow.AddSeconds(5);
-            }
+            prepared = outcome.Summary is { ChangedRows: > 0, FallbackRows: 0 };
+            preparedBuild = prepared ? result.Prepared : null;
             DebugDiagnostics.Log($"REFRESH complete alreadyApplied={outcome.AlreadyApplied} translated={outcome.Summary.ChangedRows}");
             if (beforeGame) guard.AppliedBeforeGame();
-            else guard.Settle(snapshot);
+            else guard.Settle(snapshot, prepared);
             bool gameSeen = playing || GameSession.IsRunning("DNFM");
             if (LocalizationJob.HasSession(game, Reports))
             {
@@ -487,17 +486,10 @@ internal sealed class MainForm : Form
                 SetStatus("正在等待官方更新完成，不会修改游戏文件。");
                 return;
             }
-            string readyMessage = !beforeGame && !afterUpdater
-                ? outcome.AlreadyApplied
-                    ? "检测到上次留下的汉化。请正常启动一次，让更新器恢复原版以建立备份。"
-                    : "请从官方启动器进入游戏，助手会在后台运行。"
+            string readyMessage = preparing
+                ? "请从官方启动器进入游戏，助手会在后台运行。"
                 : gameSeen ? "已写回汉化。本局已加载的文字不会立即切换。" : ReadyMessage;
-            bool missingFont = prepared && outcome.Summary.FallbackRows > 0;
-            if (prepared && outcome.ImagesPending)
-                readyMessage = "可以启动游戏。剩余图片会在游戏退出后继续处理。";
-            if (missingFont)
-                readyMessage = $"中文字体未匹配，{outcome.Summary.FallbackRows} 条城镇文字保留韩文。其他汉化可正常使用。";
-            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared && !missingFont ? StatusTone.Success : StatusTone.Warning);
+            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared ? StatusTone.Success : StatusTone.Warning);
             if (prepared && !Visible)
                 tray.ShowBalloonTip(3000, "DNFM 汉化助手", readyMessage, ToolTipIcon.Info);
         }
@@ -530,11 +522,11 @@ internal sealed class MainForm : Form
             {
                 guard.Reset();
                 retryAfter = DateTime.UtcNow.AddSeconds(10);
-                SetStatus("图片暂未处理完，已保存进度，将自动重试。", StatusTone.Warning);
+                SetStatus("图片处理尚未完成，助手会自动重试。请先不要启动游戏。", StatusTone.Warning);
             }
             else if (ex is InvalidDataException)
             {
-                guard.Settle(GameSession.ObserveResources(game));
+                guard.Settle(GameSession.ObserveResources(game), prepared: false);
                 SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], StatusTone.Warning);
             }
             else if (ex is IOException)
@@ -544,7 +536,7 @@ internal sealed class MainForm : Form
             }
             else
             {
-                guard.Settle(GameSession.ObserveResources(game));
+                guard.Settle(GameSession.ObserveResources(game), prepared: false);
                 SetStatus("当前版本无法应用汉化，等待游戏更新。", StatusTone.Warning);
             }
         }
@@ -556,49 +548,10 @@ internal sealed class MainForm : Form
         if (prepared) ReleaseIdleMemory();
     }
 
-    private async Task ContinueImagesAsync(string game, string snapshot)
-    {
-        using var pass = new CancellationTokenSource();
-        imagePass = pass;
-        SetStatus("正在后台识别新图片，可随时启动游戏。", StatusTone.Success);
-        try
-        {
-            IProgress<string> progress = new Progress<string>(message =>
-            {
-                if (imagePass == pass && !pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
-                    SetStatus("可启动游戏。" + message, StatusTone.Success);
-            });
-            bool complete = await Task.Run(() => LocalizationJob.FinishImageCache(game, Reports, pass.Token, progress.Report));
-            if (pass.IsCancellationRequested || IsDisposed || !enabled || game != gamePath) return;
-            if (!complete)
-            {
-                SetStatus("图片识别进度已保存，稍后自动继续。可以启动游戏。", StatusTone.Success);
-                return;
-            }
-            if (guard.IsSettled(snapshot) && !LocalizationJob.HasSession(game, Reports) &&
-                !GameSession.IsRunning("NGM64") && !GameSession.IsRunning("DNFM"))
-            {
-                guard.Reset(); // Replay the verified cache through the normal preparation checks.
-                SetStatus("图片已处理，正在更新汉化缓存。", StatusTone.Success);
-            }
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception error)
-        {
-            DebugDiagnostics.Log($"IMAGE idle pass deferred: {error}");
-            if (!pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
-                SetStatus("部分图片暂时无法处理，助手会自动重试。可以启动游戏。", StatusTone.Warning);
-        }
-        finally
-        {
-            imagePass = null;
-            retryImagesAfter = DateTime.UtcNow.AddMinutes(1);
-        }
-    }
-
     private async Task RestoreAfterSessionAsync(string game)
     {
         if (DateTime.UtcNow < retryAfter) return;
+        prepared = false;
         restoring = true;
         applying = true;
         UpdateButtons();
@@ -610,7 +563,6 @@ internal sealed class MainForm : Form
             var result = worker.Restored;
             sessionSawGame = false;
             sessionLaunchDeadline = DateTime.MinValue;
-            guard.Settle(GameSession.ObserveResources(game));
             if (result == LocalizationJob.RestoreResult.Changed)
             {
                 enabled = prepared = false;
@@ -621,11 +573,12 @@ internal sealed class MainForm : Form
             }
             else
             {
-                prepared = preparedBuild != null && result != LocalizationJob.RestoreResult.NeedsPreparation;
+                prepared = preparedBuild != null && result is LocalizationJob.RestoreResult.Restored or LocalizationJob.RestoreResult.AlreadyOriginal;
                 retryAfter = DateTime.MinValue;
                 SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
-                    "原版已还原，正在重新准备下次启动的汉化资源。", StatusTone.Success);
-                if (!prepared) guard.Reset();
+                    "原版已还原，正在重新准备下次启动的汉化资源。", prepared ? StatusTone.Success : StatusTone.Normal);
+                if (prepared) guard.Settle(GameSession.ObserveResources(game), prepared: true);
+                else guard.Reset();
             }
         }
         catch (Exception ex)
@@ -665,7 +618,7 @@ internal sealed class MainForm : Form
             return;
         }
         enabled = prepared = false;
-        imagePass?.Cancel();
+        preparedBuild = null;
         guardTimer.Stop();
         DebugDiagnostics.Log("GUARD stopped");
         SetStatus("已停止后台守护。");
@@ -685,7 +638,6 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
-            imagePass?.Cancel();
             guardTimer.Dispose();
             tray.Dispose();
             trayMenu.Dispose();
@@ -711,8 +663,7 @@ internal sealed class MainForm : Form
     private void RefreshView()
     {
         if (IsDisposed || Disposing) return;
-        view.ShowState(new(ready, finding, gamePath, applying, restoring, enabled, prepared,
-            imagesPending, statusMessage, statusTone));
+        view.ShowState(new(ready, finding, gamePath, applying, restoring, enabled, prepared, statusMessage, statusTone));
         ArrangeView();
     }
 

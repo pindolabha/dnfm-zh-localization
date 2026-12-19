@@ -11,7 +11,12 @@ internal static partial class LocalizationJob
         LaunchFile[] Files, Summary Summary, string Report, string PreparedKey = null, bool SiblingStaging = false,
         string Release = null);
     private static readonly string CurrentRelease = typeof(LocalizationJob).Module.ModuleVersionId.ToString("N");
-    private const string PendingImagesSuffix = "-images-pending";
+
+    // Older text-only batches appended "-images-pending" to the digest.
+    // They can still restore an active session, but must never start another.
+    private static bool IsCompleteLaunchPlan(LaunchPlan plan) =>
+        plan is { SiblingStaging: true, PreparedKey.Length: 64, Summary: { ChangedRows: > 0, FallbackRows: 0 } } &&
+        plan.Release == CurrentRelease && plan.PreparedKey.All(char.IsAsciiHexDigit);
 
     private static string LaunchRoot(string game) => Path.Combine(game, "DNFM_Data", ".dnfm-prepared");
 
@@ -76,11 +81,10 @@ internal static partial class LocalizationJob
         return plan;
     }
 
-    private static LaunchPlan TryReusePreparedLaunch(string game, string reports, string key, string[] buildStamps, bool allowPartial)
+    private static LaunchPlan TryReusePreparedLaunch(string game, string reports, string key, string[] buildStamps)
     {
         var plan = ReadLaunchPlan(game);
-        if (plan?.SiblingStaging != true || plan.Release != CurrentRelease ||
-            (plan.PreparedKey != key && (!allowPartial || plan.PreparedKey != key + PendingImagesSuffix)) ||
+        if (!IsCompleteLaunchPlan(plan) || plan.PreparedKey != key ||
             !buildStamps.SequenceEqual(plan.Build.Stamps)) return null;
         string session = SessionDirectory(game, reports);
         var reportRoot = Path.GetDirectoryName(Path.GetDirectoryName(plan.Report));
@@ -118,7 +122,7 @@ internal static partial class LocalizationJob
     private static bool IsPreparedBatchInstalled(string game, string reports)
     {
         var plan = ReadLaunchPlan(game);
-        if (plan?.PreparedKey == null || !HasSession(game, reports)) return false;
+        if (!IsCompleteLaunchPlan(plan) || !HasSession(game, reports)) return false;
         try
         {
             return plan.Files.AsParallel().WithDegreeOfParallelism(6).All(file =>
@@ -194,7 +198,7 @@ internal static partial class LocalizationJob
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         var plan = ReadLaunchPlan(game);
-        if (plan?.SiblingStaging != true || plan.Release != CurrentRelease) return null;
+        if (!IsCompleteLaunchPlan(plan)) return null;
         string directory = Path.Combine(LaunchRoot(game), plan.Id);
         RequireRegular(directory, FileAttributes.Directory);
         string[] buildFiles = [Path.Combine(game, "DNFM.exe"), Path.Combine(game, "GameAssembly.dll"),
@@ -259,7 +263,7 @@ internal static partial class LocalizationJob
         WriteAtomic(Path.Combine(Path.GetDirectoryName(plan.Report)!, "applied.json"),
             JsonSerializer.SerializeToUtf8Bytes(plan.Summary, Json));
         DebugDiagnostics.Log($"LAUNCH {files.Length} files: validation={validatedAt}ms total={elapsed.ElapsedMilliseconds}ms");
-        return new Outcome(plan.Summary, plan.Report, ImagesPending: plan.PreparedKey?.EndsWith(PendingImagesSuffix, StringComparison.Ordinal) == true);
+        return new Outcome(plan.Summary, plan.Report);
 
         void Replace((LaunchFile File, string Live, string Ready) file)
         {

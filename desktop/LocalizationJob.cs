@@ -21,7 +21,7 @@ internal static partial class LocalizationJob
 
     internal sealed record Summary(int ChangedRows, int ChangedTables, int UnmatchedRows,
         int ChangedSourceRows, int PreservedRows, int FallbackRows);
-    internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false, bool ImagesPending = false);
+    internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false);
     internal sealed record PreparedBuild(string Root, string[] Stamps, string[] Hashes);
     private sealed record CachedPack(string GroupHash, string IndexHash, Summary Summary);
     private const string ScriptFormatRevision = "script-pack-v3";
@@ -69,16 +69,22 @@ internal static partial class LocalizationJob
             string metadata = Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat");
             string[] buildFiles = [exe, assembly, metadata];
             string[] buildStamps = buildFiles.Select(BuildStamp).ToArray();
-            bool imagesPending = false;
             ImageInputs imageInputs = null;
             if (sessionMode && !verifyOnly)
             {
-                try { imageInputs = GetImageInputs(game); }
+                try
+                {
+                    imageInputs = GetImageInputs(game);
+                    // The distributed desktop client always has UI bundles.
+                    // A missing or unreadable folder must not look like an empty queue.
+                    if (imageInputs == null && openMemory == null && Embedded("model.bin"))
+                        throw new IOException("未找到游戏界面资源，请检查游戏是否已更新完成。");
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException ||
                     LocalizationWorker.IsMemoryPressure(ex))
                 {
                     DebugDiagnostics.Log($"IMAGE inputs unavailable: {ex}");
-                    imagesPending = true;
+                    throw new ImagePreparationException("无法检查图片资源。", ex);
                 }
             }
             string memoryHash;
@@ -97,14 +103,12 @@ internal static partial class LocalizationJob
             string preparedKey = Digest(Encoding.UTF8.GetBytes(generatorId + (imageInputs?.Key ?? "-") +
                 ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog") + ResourceHash("ResourceLabels") +
                 ResourceHash("ExpandedHudFont") + fontStamp));
-            bool allowPartial = imageInputs != null && !File.Exists(Path.Combine(reports, gameId, "images",
-                imageInputs.Key, "activity-atlases.json"));
-            if (prepareOnly && sessionMode && !imagesPending &&
-                TryReusePreparedLaunch(game, reports, preparedKey, buildStamps, allowPartial) is { } ready)
+            if (prepareOnly && sessionMode &&
+                TryReusePreparedLaunch(game, reports, preparedKey, buildStamps) is { } ready)
             {
                 progress("正在复用已验证的汉化资源…");
                 onBuildVerified?.Invoke(ready.Build);
-                return new Outcome(ready.Summary, ready.Report, ImagesPending: ready.PreparedKey != preparedKey);
+                return new Outcome(ready.Summary, ready.Report);
             }
             bool samePreparedRoot = preparedBuild != null &&
                 string.Equals(game, preparedBuild.Root, StringComparison.OrdinalIgnoreCase);
@@ -148,8 +152,10 @@ internal static partial class LocalizationJob
             if (File.Exists(currentReport) && File.Exists(currentReceipt) &&
                 JsonSerializer.Deserialize<Summary>(File.ReadAllText(currentReceipt), Json) is { ChangedRows: > 0 } previous)
             {
-                if (!verifyOnly || !sessionMode || IsPreparedBatchInstalled(game, reports))
+                if (!sessionMode || IsPreparedBatchInstalled(game, reports))
                     return new Outcome(previous, currentReport, AlreadyApplied: true);
+                if (!verifyOnly)
+                    throw new InvalidDataException("检测到旧版汉化，请先用官方启动器修复游戏，再重新开启汉化。");
                 return null;
             }
             if (verifyOnly) return null;
@@ -174,7 +180,7 @@ internal static partial class LocalizationJob
                 FinishUi();
                 if (prepareOnly) PrepareOriginals(cached.Info, cached.Group, cached.Index, Path.Combine(cache, "pending-translations.json"));
                 else Install(cached.Group, cached.Index, cached.Info);
-                return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"), ImagesPending: imagesPending);
+                return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"));
             }
 
             if (usePreparedOnly)
@@ -211,7 +217,7 @@ internal static partial class LocalizationJob
                 if (prepareOnly) PrepareOriginals(info, pack.Group, pack.Index, report);
                 else Install(pack.Group, pack.Index, info);
             }
-            return new Outcome(summary, report, ImagesPending: imagesPending);
+            return new Outcome(summary, report);
 
             void FinishUi()
             {
@@ -220,19 +226,11 @@ internal static partial class LocalizationJob
                 if (imageInputs != null)
                 {
                     progress("文字已保存，正在分批处理界面和图片…");
-                    try
-                    {
-                        var context = imageInputs with { PendingText = Path.Combine(cache, "pending-translations.json") };
-                        images = GetImagePatches(game, Path.Combine(reports, gameId), context, progress, out imagesPending);
-                    }
-                    catch (Exception ex) when (ex is ImagePreparationException || LocalizationWorker.IsMemoryPressure(ex))
-                    {
-                        DebugDiagnostics.Log($"IMAGE deferred: {ex}");
-                        imagesPending = true;
-                    }
+                    var context = imageInputs with { PendingText = Path.Combine(cache, "pending-translations.json") };
+                    images = GetImagePatches(game, Path.Combine(reports, gameId), context, progress);
                 }
+                CheckCanWrite();
                 ui = ReadUiPatches(game, images, fontPatch);
-                if (imagesPending) preparedKey += PendingImagesSuffix;
                 if ((File.Exists(fontPath) ? BuildStamp(fontPath) : "-") != fontStamp)
                     throw new IOException("游戏字体资源在准备期间发生变化，请重试。");
             }
@@ -243,6 +241,9 @@ internal static partial class LocalizationJob
             void PrepareOriginals(CachedPack info, byte[] patchedGroup, byte[] patchedIndex, string report)
             {
                 if (!sessionMode) return;
+                if (info.Summary.FallbackRows > 0)
+                    throw new InvalidDataException("游戏字体未匹配，汉化尚未就绪。请检查游戏是否已更新完成。");
+                ValidateBuild();
                 var files = new[]
                 {
                     new Payload(group, groupHash, patchedGroup, info.GroupHash),

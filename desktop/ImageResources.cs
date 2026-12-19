@@ -5,9 +5,17 @@ using System.Text.Json;
 
 internal static partial class LocalizationJob
 {
-    private sealed record ImageManifest(Dictionary<string, ImageEntry> Patches, string[] Skipped, OcrStatus Ocr);
-    private sealed record OcrStatus(int Sprites, int Review, int Errors, int Pending, string Failure, int ModelLabels);
-    private sealed record ImageEntry(string OriginalSha256, string PatchedSha256);
+    internal sealed record ImageManifest(Dictionary<string, ImageEntry> Patches, string[] Skipped, OcrStatus Ocr, BatchStatus Batches)
+    {
+        // Review items have been processed. Missing counters, unfinished scans
+        // and worker failures cannot be treated as zero outstanding work.
+        internal bool IsComplete(int count) =>
+            Patches != null && Skipped != null && Ocr is { Pending: 0 } &&
+            string.IsNullOrEmpty(Ocr.Failure) && Batches?.Completed == count;
+    }
+    internal sealed record OcrStatus(int Sprites, int Review, int Errors, int? Pending, string Failure, int ModelLabels);
+    internal sealed record BatchStatus(int? Completed);
+    internal sealed record ImageEntry(string OriginalSha256, string PatchedSha256);
     private sealed record ExtraImageRules(byte[] Rules, byte[] Pixels, string[] Names);
     private static readonly Dictionary<string, (string Change, string Digest)> ImageDigests =
         new(StringComparer.OrdinalIgnoreCase);
@@ -40,7 +48,6 @@ internal static partial class LocalizationJob
     private static ImageInputs GetImageInputs(string game)
     {
         string workerHash = ResourceHash("BundledImageBuilder");
-        if (workerHash == "-") return null;
         using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
         using var catalog = JsonDocument.Parse(catalogStream);
         var extra = ReadExtraImageRules();
@@ -51,6 +58,7 @@ internal static partial class LocalizationJob
             .Where(IsAtlas).Concat(extra?.Names ?? []).ToHashSet(StringComparer.Ordinal);
         var inputs = ImageInputStamps(game, explicitNames);
         if (inputs.Count == 0) return null;
+        if (workerHash == "-") throw new IOException("缺少图片处理程序，请使用完整的桌面发布版。");
         string font = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "msyhbd.ttc");
         if (!File.Exists(font)) font = null;
         string fontHash = font == null ? ResourceHash("ExpandedHudFont") : FileDigest(font);
@@ -89,20 +97,7 @@ internal static partial class LocalizationJob
         return new(key, scanVersion, font, extra, terms, explicitNames, inputs, model);
     }
 
-    // An idle pass works only in the private cache. It cannot install or stage
-    // any game files. Starting the updater interrupts this pass, not the guard.
-    internal static bool FinishImageCache(string game, string reports, CancellationToken cancellation,
-        Action<string> progress = null)
-    {
-        cancellation.ThrowIfCancellationRequested();
-        string gameId = Digest(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game)).ToUpperInvariant()));
-        var image = GetImageInputs(game);
-        _ = GetImagePatches(game, Path.Combine(reports, gameId), image, progress ?? (_ => { }), out bool pending, cancellation);
-        return !pending;
-    }
-
-    // Every restart must either advance the validated journal or fall back
-    // to its completed subset. A slow machine can need many restarts.
+    // Preserve checkpoints across retries. Only a complete pass may be staged.
     internal static void RunRecoverableImageBuild(Action<bool> run, Func<int> completed,
         Action<Exception> failed, CancellationToken cancellation)
     {
@@ -143,10 +138,8 @@ internal static partial class LocalizationJob
     }
 
     private static List<UiPatch> GetImagePatches(string game, string reports, ImageInputs image,
-        Action<string> progress, out bool pending, CancellationToken cancellation = default)
+        Action<string> progress, CancellationToken cancellation = default)
     {
-        pending = false;
-        if (image == null) return [];
         try
         {
             using var mutex = new Mutex(false, $@"Local\DNFM-Images-{image.Key}");
@@ -156,7 +149,7 @@ internal static partial class LocalizationJob
             if (!acquired) throw new IOException("仍在保存上一批图片进度。");
             try
             {
-                return LoadImageCache(game, reports, image, progress, out pending, cancellation);
+                return LoadImageCache(game, reports, image, progress, cancellation);
             }
             finally { mutex.ReleaseMutex(); }
         }
@@ -168,9 +161,8 @@ internal static partial class LocalizationJob
     }
 
     private static List<UiPatch> LoadImageCache(string game, string reports, ImageInputs image, Action<string> progress,
-        out bool pending, CancellationToken cancellation)
+        CancellationToken cancellation)
     {
-        pending = false;
         cancellation.ThrowIfCancellationRequested();
         string cacheRoot = Path.Combine(reports, "images");
         var inputs = image.Files;
@@ -205,44 +197,26 @@ internal static partial class LocalizationJob
                 if (File.Exists(ocrCache)) RequireRegular(ocrCache, 0);
                 var checkpoint = Path.ChangeExtension(ocrCache, ".progress.jsonl");
                 if (File.Exists(checkpoint)) RequireRegular(checkpoint, 0);
-                string manifestName = "activity-atlases.json";
-                try
+                RunRecoverableImageBuild(serial =>
                 {
-                    RunRecoverableImageBuild(serial =>
-                    {
-                        if (serial) progress("已保留处理进度，正在逐批重试…");
-                        RunImageBuilder(worker, game, output, image, ocrCache, progress, cancellation, serial);
-                    }, () => CompletedInputs(output, inputs.Count), error =>
-                    {
-                        DebugDiagnostics.Log($"IMAGE interrupted: {error.Message}");
-                        try
-                        {
-                            string reason = error.Message;
-                            WriteAtomic(Path.Combine(output, "last-failure.txt"),
-                                Encoding.UTF8.GetBytes(reason.Length > 8192 ? reason[^8192..] : reason));
-                        }
-                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                    }, cancellation);
-                }
-                catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception ||
-                    LocalizationWorker.IsMemoryPressure(error))
+                    if (serial) progress("已保留处理进度，正在逐批重试…");
+                    RunImageBuilder(worker, game, output, image, ocrCache, progress, cancellation, serial);
+                }, () => CompletedInputs(output, inputs.Count), error =>
                 {
-                    if (!File.Exists(Path.Combine(output, "partial-atlases.json"))) throw;
-                    manifestName = "partial-atlases.json";
-                    progress("已保留完成的界面和图片，剩余部分将在空闲时继续。");
-                }
+                    DebugDiagnostics.Log($"IMAGE interrupted: {error.Message}");
+                    try
+                    {
+                        string reason = error.Message;
+                        WriteAtomic(Path.Combine(output, "last-failure.txt"),
+                            Encoding.UTF8.GetBytes(reason.Length > 8192 ? reason[^8192..] : reason));
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }, cancellation);
                 cancellation.ThrowIfCancellationRequested();
-                ready = ReadImageCache(output, game, inputs, manifestName) ??
-                    throw new InvalidDataException("图片构建结果校验失败。");
+                ready = ReadImageCache(output, game, inputs) ??
+                    throw new InvalidDataException("图片批次尚未完成或校验未通过。");
                 if (!inputs.SequenceEqual(ImageInputStamps(game, image.ExplicitNames)))
                     throw new IOException("原版图集在生成期间发生变化。");
-                var manifest = JsonSerializer.Deserialize<ImageManifest>(
-                    ReadRegularFile(Path.Combine(output, manifestName)), Json);
-                if (manifestName != "activity-atlases.json" || manifest.Ocr is { Pending: > 0 })
-                {
-                    pending = true;
-                    return ready;
-                }
                 if (Directory.Exists(cache))
                 {
                     RequireRegular(cache, FileAttributes.Directory);
@@ -327,16 +301,19 @@ internal static partial class LocalizationJob
         return inputs;
     }
 
-    private static List<UiPatch> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs,
-        string manifestName = "activity-atlases.json")
+    private static List<UiPatch> ReadImageCache(string directory, string game, SortedDictionary<string, string> inputs)
     {
         try
         {
-            string path = Path.Combine(directory, manifestName);
+            string path = Path.Combine(directory, "activity-atlases.json");
             if (!File.Exists(path)) return null;
             RequireRegular(directory, FileAttributes.Directory);
             var manifest = JsonSerializer.Deserialize<ImageManifest>(ReadRegularFile(path), Json);
-            if (manifest?.Patches == null || manifest.Skipped == null) return null;
+            if (manifest?.IsComplete(inputs.Count) != true)
+            {
+                DebugDiagnostics.Log($"IMAGE incomplete: pending={manifest?.Ocr?.Pending} completed={manifest?.Batches?.Completed}/{inputs.Count} failure={manifest?.Ocr?.Failure}");
+                return null;
+            }
             var result = manifest.Patches.AsParallel().AsOrdered().WithDegreeOfParallelism(6)
                 .Select(pair => ReadPatch(pair.Key, pair.Value)).ToList();
             if (result.Contains(null)) return null;
@@ -435,7 +412,7 @@ internal static partial class LocalizationJob
             start.ArgumentList.Add("--title-sources");
             start.ArgumentList.Add(titles);
         }
-        if (cancellation.CanBeCanceled) start.ArgumentList.Add("--finish-ocr");
+        start.ArgumentList.Add("--finish-ocr");
         if (ocrCache != null)
         {
             start.ArgumentList.Add("--ocr-cache");

@@ -183,7 +183,7 @@ internal static partial class LocalizationJob
                 {
                     // Older versions still have valid restoration records. Their
                     // prepared translations must not be reused by a new release.
-                    if (ReadLaunchPlan(game) is { } previous && previous.Release != CurrentRelease)
+                    if (ReadLaunchPlan(game) is { } previous && !IsCompleteLaunchPlan(previous))
                         return RestoreResult.NeedsPreparation;
                     RearmPreparedLaunch(game);
                 }

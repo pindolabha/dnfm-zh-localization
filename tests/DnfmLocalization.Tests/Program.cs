@@ -112,7 +112,7 @@ try
             "Incremental memory lookup lost a table across a buffer boundary");
     }
     var firstView = new AssistantState(Ready: true, Finding: false, Directory: null, Applying: false,
-        Restoring: false, Guarding: false, Prepared: false, ImagesPending: false, Message: "", Tone: StatusTone.Normal);
+        Restoring: false, Guarding: false, Prepared: false, Message: "", Tone: StatusTone.Normal);
     Require(firstView.ChooseFirst && firstView.CanAct && firstView.CanBrowse, "First launch must offer folder selection");
     Require(!(firstView with { Finding = true }).CanAct && !(firstView with { Ready = false }).CanAct,
         "Searching and incomplete builds must disable the main command");
@@ -120,13 +120,36 @@ try
     Require(idleView.Command == "开启汉化" && idleView.CanAct && idleView.CanBrowse, "Detected game is not actionable");
     var activeView = idleView with { Guarding = true, Prepared = true, Tone = StatusTone.Success };
     Require(activeView.Command == "停止守护" && activeView.CanAct && !activeView.CanBrowse, "Guard command mismatch");
-    Require(activeView.Heading == "汉化已就绪" && (activeView with { ImagesPending = true }).Heading == "文字已就绪",
-        "Pending image work must stay distinct from complete localization");
+    Require(activeView.Heading == "汉化已就绪" && (activeView with { Applying = true }).Heading == "正在准备汉化" &&
+        (activeView with { Prepared = false, Tone = StatusTone.Warning }).Heading == "等待汉化",
+        "Only a completed, idle preparation can display the ready heading");
     var restoreView = activeView with { Applying = true, Restoring = true };
     Require(restoreView.Busy && !restoreView.CanAct && !restoreView.CanBrowse && restoreView.Heading == "正在还原原版",
         "Restoring resources must take priority over the previous ready state");
 
     var guard = new GuardSchedule();
+    static bool CompleteReport(string json) =>
+        JsonSerializer.Deserialize<LocalizationJob.ImageManifest>(json, LocalizationJob.Json).IsComplete(3);
+    const string completeReport = """{"patches":{},"skipped":[],"ocr":{"pending":0,"review":5},"batches":{"completed":3}}""";
+    Require(CompleteReport(completeReport), "Reviewed or untranslated text is not unprocessed work");
+    foreach (string invalid in new[] {
+        completeReport.Replace("\"pending\":0", "\"pending\":1"),
+        completeReport.Replace("\"pending\":0", "\"failure\":\"interrupted\",\"pending\":0"),
+        completeReport.Replace("\"pending\":0,", ""),
+        completeReport.Replace("\"completed\":3", "\"completed\":2"),
+        completeReport.Replace("\"completed\":3", "\"completed\":4"),
+        completeReport.Replace("\"batches\"", "\"other\""), """{"patches":{},"skipped":[],"ocr":{"pending":1}}""" })
+        Require(!CompleteReport(invalid), "A partial or failed image manifest passed validation");
+    Require(guard.Observe(true, false, null, updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(false, true, "early") == GuardSchedule.Action.WaitForGame &&
+        guard.Observe(false, false, "early") == GuardSchedule.Action.Refresh,
+        "Starting early must not install a stale batch while image preparation is incomplete");
+    guard.Settle("failed", prepared: false);
+    Require(guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(false, false, "failed") == GuardSchedule.Action.Refresh,
+        "A settled error must not enable application after the updater exits");
+    Console.WriteLine("Passed: complete images required for ready status and launch, including retries and cache checks.");
     Require(LocalizationJob.ImageProgress("18/100/75", true).Contains("18/100，") &&
         LocalizationJob.ImageProgress("18/100/75", true).Contains("75 张"), "Image cursor was lost");
     Require(LocalizationJob.ImageProgress("7/11", false).Contains("封包 7/11"), "Wrong render phase");
@@ -245,7 +268,7 @@ try
         Require(runs == 1, "Cancelling idle work must suppress all retries");
     }
     Console.WriteLine("Passed: repeated exits with progress, no-progress fallback and cancellation.");
-    guard.Settle("applied");
+    guard.Settle("applied", prepared: true);
     Require(guard.IsSettled("applied") && !guard.IsSettled("changed") &&
         guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
         guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
@@ -258,11 +281,11 @@ try
         guard.Observe(false, true, "updated") == GuardSchedule.Action.WaitForGame &&
         guard.Observe(false, false, "updated") == GuardSchedule.Action.Refresh,
         "A rejected launch after an update must prepare automatically once idle");
-    guard.Settle("applied");
+    guard.Settle("applied", prepared: true);
     Require(guard.Observe(false, true, "unexpected") == GuardSchedule.Action.WaitForGame &&
         guard.Observe(false, false, "unexpected") == GuardSchedule.Action.Refresh,
         "Without a completed updater session, refresh must wait for the game to exit");
-    guard.Reset();
+    guard.Settle("prepared", prepared: true);
     Require(guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
         guard.Observe(true, false, null, updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
         guard.Observe(true, false, null) == GuardSchedule.Action.RefreshBeforeGame &&
@@ -353,31 +376,48 @@ try
         string gameKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(deferred.Game.ToUpperInvariant())));
         string reportRoot = Path.Combine(deferred.Reports, gameKey);
         Directory.CreateDirectory(reportRoot);
-        // Deliberately make the image cache unavailable. The ordinary text
-        // installation, its restoration and repeated launch must still work.
+        // A failed image cache may retain the script work but cannot publish a plan.
         File.WriteAllText(Path.Combine(reportRoot, "images"), "unavailable");
-        var partial = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, _ => Mask,
-            () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true);
-        Require(partial.ImagesPending && partial.Summary.ChangedRows == 1 && Fingerprint(deferred.Group) == before,
-            "Image cache failure prevented independent script preparation");
-        var again = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { },
+        Expect<LocalizationJob.ImagePreparationException>(() => LocalizationJob.Run(deferred.Game, deferred.Reports,
+            _ => { }, _ => Mask, () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true));
+        Expect<LocalizationJob.ImagePreparationException>(() => LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { },
             _ => throw new Exception("Image failure invalidated text cache"),
-            () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true);
-        Require(again.ImagesPending, "Deferred work was marked complete after a restart");
+            () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true));
         var started = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, afterUpdater: true, sessionMode: true);
-        Require(started?.Summary.ChangedRows == 1 && File.ReadAllBytes(deferred.Group).SequenceEqual(updatedGroup),
-            "Image failure disabled the prepared text");
         string plan = Path.Combine(deferred.Game, "DNFM_Data", ".dnfm-prepared", "plan.json");
-        var old = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(plan)).AsObject();
-        Require(old.Remove("release"), "Missing release marker");
-        File.WriteAllText(plan, old.ToJsonString());
-        Require(LocalizationJob.RestoreSession(deferred.Game, deferred.Reports) == LocalizationJob.RestoreResult.NeedsPreparation &&
-            Fingerprint(deferred.Group) == before && Fingerprint(deferred.Index) == indexBefore &&
-            !LocalizationJob.HasSession(deferred.Game, deferred.Reports), "Legacy session failed to restore cleanly");
-        Require(LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, afterUpdater: true,
-            sessionMode: true) == null, "A superseded release was reapplied");
-        Console.WriteLine("Passed: text works with image cache unavailable. Legacy session restored and invalidated.");
+        Require(started == null && !File.Exists(plan) && !LocalizationJob.HasSession(deferred.Game, deferred.Reports) &&
+            Fingerprint(deferred.Group) == before && Fingerprint(deferred.Index) == indexBefore,
+            "Image failure created or applied a text-only batch");
+        Console.WriteLine("Passed: a blocked image cache retains text progress and prevents a text-only launch.");
     }
+
+    var legacy = CreateFixture(root, "legacy");
+    void PrepareLegacy() => LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, _ => Mask,
+        () => File.OpenRead(legacy.Memory), prepareOnly: true, sessionMode: true);
+    string legacyPlan = Path.Combine(legacy.Game, "DNFM_Data", ".dnfm-prepared", "plan.json");
+    PrepareLegacy();
+    var partial = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(legacyPlan)).AsObject();
+    partial["preparedKey"] = partial["preparedKey"].GetValue<string>() + "-images-pending";
+    File.WriteAllText(legacyPlan, partial.ToJsonString());
+    Require(LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, afterUpdater: true, sessionMode: true) == null &&
+        LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, beforeGame: true, sessionMode: true) == null &&
+        !LocalizationJob.HasSession(legacy.Game, legacy.Reports) && Fingerprint(legacy.Group) == before,
+        "An old text-only plan was applied during launch");
+    PrepareLegacy();
+    Require(!File.ReadAllText(legacyPlan).Contains("-images-pending"), "Partial batch was reused after restart");
+    Require(LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, afterUpdater: true, sessionMode: true) != null,
+        "Fresh complete preparation could not replace the deferred batch");
+    var old = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(legacyPlan)).AsObject();
+    Require(old.Remove("release"), "Missing release marker");
+    File.WriteAllText(legacyPlan, old.ToJsonString());
+    Require(LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, _ => Mask, () => File.OpenRead(legacy.Memory),
+        verifyOnly: true, sessionMode: true) == null, "A legacy install was marked ready");
+    Require(LocalizationJob.RestoreSession(legacy.Game, legacy.Reports) == LocalizationJob.RestoreResult.NeedsPreparation &&
+        Fingerprint(legacy.Group) == before && Fingerprint(legacy.Index) == indexBefore &&
+        !LocalizationJob.HasSession(legacy.Game, legacy.Reports), "Legacy session failed to restore cleanly");
+    Require(LocalizationJob.Run(legacy.Game, legacy.Reports, _ => { }, afterUpdater: true,
+        sessionMode: true) == null, "A superseded release was reapplied");
+    Console.WriteLine("Passed: partial launch plans rejected. Legacy session restored and invalidated.");
 
     var session = CreateFixture(root, "session");
     LocalizationJob.PreparedBuild sessionBuild = null;
@@ -629,7 +669,7 @@ try
             string original = Fingerprint(live);
             var complete = LocalizationJob.Run(scenes.Game, scenes.Reports, _ => { }, _ => Mask,
                 () => File.OpenRead(scenes.Memory), prepareOnly: true, sessionMode: true);
-            Require(!complete.ImagesPending && Fingerprint(live) == original, "A scene-only batch must finish in one pass");
+            Require(complete?.Summary.ChangedRows > 0 && Fingerprint(live) == original, "A scene-only batch must finish in one pass");
             LocalizationJob.Run(scenes.Game, scenes.Reports, _ => { }, afterUpdater: true, sessionMode: true);
             Require(Fingerprint(live) != original &&
                 LocalizationJob.RestoreSession(scenes.Game, scenes.Reports) == LocalizationJob.RestoreResult.Restored &&
