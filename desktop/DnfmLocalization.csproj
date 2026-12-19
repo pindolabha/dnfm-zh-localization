@@ -4,10 +4,12 @@
     <ApplicationIcon>DnfmLocalization.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <TranslationMemoryFile Condition="'$(TranslationMemoryFile)' == ''">$(MSBuildProjectDirectory)/../local/translation-memory.json</TranslationMemoryFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="DnfmLocalization.ico" LogicalName="AssistantIcon" />
     <Compile Include="../tools/ScriptBlockReader.cs;../tools/StrTable.cs;../tools/WindowsLocalizationPack.cs" Link="Core/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../tools/config/windows-localization-files.json" LogicalName="InstallCatalog" />
     <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />

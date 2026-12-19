@@ -38,28 +38,21 @@ internal static class Program
 
 internal sealed class MainForm : Form
 {
-    private static readonly Color Ink = Color.FromArgb(29, 43, 51);
-    private static readonly Color Muted = Color.FromArgb(72, 91, 100);
-    private static readonly Color Accent = Color.FromArgb(0, 105, 95);
-    private static readonly Color Warning = Color.FromArgb(153, 62, 26);
-    private static readonly Color Canvas = Color.FromArgb(243, 247, 249);
     private static readonly string Preferences = Path.Combine(LocalizationJob.AppData, "desktop-preferences.json");
     private const int LaunchPollMilliseconds = 400;
     private const int UpdaterPollMilliseconds = 100;
     private const int InGamePollMilliseconds = 2000;
 
-    private readonly Button apply = MakeButton("开启汉化", true);
-    private readonly Label mode = MakeLabel("未开启", 9, FontStyle.Bold);
+    private readonly AssistantView view;
+    private string statusMessage = "正在检查常用安装位置…";
+    private StatusTone statusTone;
+    private int lastDpi, lastPercent;
+    private bool restoring;
     private readonly System.Windows.Forms.Timer guardTimer = new() { Interval = LaunchPollMilliseconds };
     private readonly GuardSchedule guard = new();
-    private readonly Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+    private readonly Icon appIcon = new(typeof(MainForm).Assembly.GetManifestResourceStream("AssistantIcon"));
     private readonly NotifyIcon tray = new() { Text = "DNFM 汉化助手" };
     private readonly ContextMenuStrip trayMenu = new();
-    private readonly Button chooseDirectory = MakeButton("选择目录…", false);
-    private readonly Label directoryState = MakeLabel("正在查找…", 11, FontStyle.Bold);
-    private readonly Label status = MakeLabel("正在检查常用安装位置…", 10);
-    private readonly ToolTip directoryTip = new();
-    private readonly ProgressBar progress = new() { Dock = DockStyle.Bottom, Height = 4, Style = ProgressBarStyle.Marquee, Visible = false };
     private readonly bool ready = LocalizationJob.HasBundledMemory;
     private string gamePath;
     private bool finding;
@@ -81,78 +74,36 @@ internal sealed class MainForm : Form
     internal MainForm(string reports = null)
     {
         Reports = reports ?? Path.Combine(LocalizationJob.AppData, "reports");
-        Icon = appIcon ?? SystemIcons.Application;
+        Icon = appIcon;
         tray.Icon = Icon;
         Text = "DNFM 汉化助手";
 #if DEBUG
         Text += " [Debug]";
 #endif
         StartPosition = FormStartPosition.CenterScreen;
-        Font = new Font("Microsoft YaHei UI", 10F);
-        AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(488, 312);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
+        AutoScaleMode = AutoScaleMode.None;
         MaximizeBox = false;
-        BackColor = Canvas;
-        ForeColor = Ink;
-
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 18, 24, 16), ColumnCount = 1, RowCount = 4 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 68));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(layout);
-
-        var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        var eyebrow = MakeLabel("DNFM  /  韩服 Windows", 9, FontStyle.Bold);
-        eyebrow.Location = new Point(0, 2);
-        eyebrow.ForeColor = Accent;
-        var title = MakeLabel("游戏文字汉化", 23, FontStyle.Bold);
-        title.Location = new Point(-3, 23);
-        mode.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        mode.Location = new Point(345, 2);
-        header.Controls.AddRange([eyebrow, title, mode]);
-        layout.Controls.Add(header, 0, 0);
-
-        var card = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 0, 6),
-            Padding = new Padding(14, 9, 12, 9), ColumnCount = 2, RowCount = 2 };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
-        var directoryLabel = MakeLabel("游戏目录", 9);
-        directoryLabel.ForeColor = Muted;
-        directoryLabel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
-        directoryState.AutoSize = false;
-        directoryState.Dock = DockStyle.Fill;
-        directoryState.AutoEllipsis = true;
-        directoryState.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
-        chooseDirectory.Anchor = AnchorStyles.Right;
-        card.Controls.Add(directoryLabel, 0, 0);
-        card.Controls.Add(directoryState, 0, 1);
-        card.Controls.Add(chooseDirectory, 1, 0);
-        card.SetRowSpan(chooseDirectory, 2);
-        layout.Controls.Add(card, 0, 1);
-
-        apply.Dock = DockStyle.Fill;
-        apply.Margin = new Padding(0, 12, 0, 8);
-        layout.Controls.Add(apply, 0, 2);
-        var footer = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        status.Dock = DockStyle.Fill;
-        status.TextAlign = ContentAlignment.MiddleLeft;
-        footer.Controls.Add(status);
-        footer.Controls.Add(progress);
-        layout.Controls.Add(footer, 0, 3);
+        Font = new Font("Microsoft YaHei UI", 10.5f);
+        view = new AssistantView(appIcon);
+        AutoScroll = true;
+        Controls.Add(view);
+        trayMenu.ShowImageMargin = false;
+        trayMenu.Font = Font;
+        ApplyAppearance();
+        Layout += (_, _) => ArrangeView();
+        Resize += (_, _) => view.SyncAnimation();
+        DpiChanged += (_, _) => BeginInvoke(ApplyAppearance);
+        view.Guide.Click += (_, _) => ShowGuide(false);
 
         finding = ready;
         UpdateButtons();
-        if (!ready) SetStatus("此版本不可用，请使用正式发布版。", Warning);
+        if (!ready) SetStatus("此版本缺少内置译文，请使用完整的桌面版。", StatusTone.Warning);
         Shown += async (_, _) => { if (ready && gamePath == null) await FindGameAsync(); };
-        chooseDirectory.Click += (_, _) => ChooseGameDirectory();
-        apply.Click += async (_, _) =>
+        view.Browse.Click += (_, _) => ChooseGameDirectory();
+        view.Primary.Click += async (_, _) =>
         {
-            if (enabled) StopGuard();
+            if (gamePath == null) ChooseGameDirectory();
+            else if (enabled) StopGuard();
             else await EnableAsync();
         };
         guardTimer.Tick += async (_, _) => await CheckGuardAsync();
@@ -160,13 +111,14 @@ internal sealed class MainForm : Form
         trayMenu.Items.Add("打开窗口", null, (_, _) => ShowWindow());
         trayMenu.Items.Add("使用说明", null, (_, _) => ShowGuide(false));
         trayMenu.Items.Add("第三方许可", null, (_, _) => ShowGuide(true));
+        trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("退出程序", null, (_, _) =>
         {
             if (applying) { ShowWindow(); return; }
             if (gamePath != null && LocalizationJob.HasSession(gamePath, Reports))
             {
                 ShowWindow();
-                SetStatus("游戏退出并恢复原版后，可从托盘退出助手。", Muted);
+                SetStatus("游戏退出并恢复原版后，可从托盘退出助手。");
                 return;
             }
             quitting = true;
@@ -190,11 +142,14 @@ internal sealed class MainForm : Form
 
     private void ShowGuide(bool notices)
     {
+        var work = Screen.FromControl(this).WorkingArea;
         using var dialog = new Form
         {
             Text = notices ? "第三方许可" : "汉化助手使用说明",
             Icon = Icon, StartPosition = FormStartPosition.CenterScreen,
-            Size = new Size(700, 540), MinimumSize = new Size(410, 300), Font = Font
+            Size = new Size(Math.Min(LogicalToDeviceUnits(670), work.Width), Math.Min(LogicalToDeviceUnits(510), work.Height)),
+            MinimumSize = LogicalToDeviceUnits(new Size(360, 240)), Font = Font,
+            Padding = new Padding(LogicalToDeviceUnits(22)), BackColor = view.Theme.Surface, ForeColor = view.Theme.Ink
         };
         string content;
         try { content = LocalizationJob.HelpText(notices); }
@@ -204,34 +159,76 @@ internal sealed class MainForm : Form
         }
         dialog.Controls.Add(new RichTextBox
         {
-            Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.White,
+            Dock = DockStyle.Fill, ReadOnly = true, BackColor = view.Theme.Surface, ForeColor = view.Theme.Ink,
             DetectUrls = false, Text = content, BorderStyle = BorderStyle.None
         });
-        dialog.ShowDialog();
+        dialog.KeyPreview = true;
+        dialog.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) dialog.Close(); };
+        dialog.HandleCreated += (_, _) => view.Theme.MatchCaption(dialog);
+        dialog.ShowDialog(this);
     }
 
-    private static Label MakeLabel(string text, float size, FontStyle style = FontStyle.Regular) => new()
+    private void ApplyAppearance()
     {
-        Text = text, Font = new Font("Microsoft YaHei UI", size, style), ForeColor = Ink, AutoSize = true, UseMnemonic = false
-    };
-
-    private static Button MakeButton(string text, bool primary)
-    {
-        var button = new Button
+        if (view == null || IsDisposed || Disposing) return;
+        int dpi = DeviceDpi;
+        int percent = Math.Clamp(AssistantTheme.Setting("Accessibility", "TextScaleFactor", 100), 100, 225);
+        bool metricsChanged = dpi != lastDpi || percent != lastPercent;
+        var theme = AssistantTheme.Current();
+        const uint GetClientAreaAnimation = 0x1042;
+        bool motion = !SystemParametersInfo(GetClientAreaAnimation, 0, out bool effects, 0) || effects;
+        SuspendLayout();
+        BackColor = theme.Canvas;
+        ForeColor = theme.Ink;
+        theme.StyleMenu(trayMenu);
+        view.SetAppearance(theme, dpi, percent, motion);
+        if (IsHandleCreated) theme.MatchCaption(this);
+        if (metricsChanged)
         {
-            Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
-            Margin = Padding.Empty, Padding = new Padding(10, 6, 10, 6), Cursor = Cursors.Hand,
-            Font = new Font("Microsoft YaHei UI", primary ? 12 : 10, primary ? FontStyle.Bold : FontStyle.Regular)
-        };
-        button.FlatAppearance.BorderSize = primary ? 0 : 1;
-        button.FlatAppearance.BorderColor = Color.FromArgb(209, 221, 227);
-        button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(0, 86, 78) : Canvas;
-        void Style() { button.BackColor = primary ? button.Enabled ? Accent : Color.FromArgb(221, 230, 234) : Color.White;
-            button.ForeColor = primary && button.Enabled ? Color.White : Ink; }
-        button.EnabledChanged += (_, _) => Style();
-        Style();
-        return button;
+            lastDpi = dpi;
+            lastPercent = percent;
+            var work = (IsHandleCreated ? Screen.FromControl(this) : Screen.FromPoint(Cursor.Position)).WorkingArea;
+            int w = Math.Min(work.Width - LogicalToDeviceUnits(32), view.IdealWidth);
+            int h = Math.Min(work.Height - LogicalToDeviceUnits(64), view.Measure(w));
+            MinimumSize = Size.Empty;
+            ClientSize = new Size(w, h);
+            MinimumSize = SizeFromClientSize(new Size(Math.Min(w, view.CompactWidth), h));
+        }
+        ResumeLayout(true);
+        ArrangeView();
     }
+
+    private void ArrangeView()
+    {
+        if (view == null || IsDisposed || Disposing || WindowState == FormWindowState.Minimized) return;
+        int available = ClientSize.Width;
+        int w = Math.Min(available, view.MaximumWidth);
+        int h = view.Measure(w);
+        if (h > ClientSize.Height && !VerticalScroll.Visible)
+        {
+            available -= SystemInformation.VerticalScrollBarWidth;
+            w = Math.Min(available, view.MaximumWidth);
+            h = view.Measure(w);
+        }
+        view.SetBounds(Math.Max(0, (available - w) / 2), AutoScrollPosition.Y + Math.Max(0, (ClientSize.Height - h) / 2), w, h);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        view?.Theme.MatchCaption(this);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        const int SettingsChanged = 0x1A, ThemeChanged = 0x031A;
+        if ((m.Msg is SettingsChanged or ThemeChanged) && IsHandleCreated && view != null)
+            BeginInvoke(ApplyAppearance);
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static extern bool SystemParametersInfo(uint action, uint param, out bool result, uint flags);
 
     private async Task FindGameAsync()
     {
@@ -240,13 +237,13 @@ internal sealed class MainForm : Form
             var result = await Task.Run(() => GameDirectory.Detect(LoadGamePath()));
             if (IsDisposed) return;
             gamePath = result.Path;
-            SetStatus(result.Multiple ? "找到多个安装，请手动选择一个。" : gamePath == null ?
-                "没有自动找到游戏，请选择安装目录。" : "点击「开启汉化」后即可使用。", result.Multiple ? Warning : Muted);
+            SetStatus(result.Multiple ? "找到了多个游戏目录，请选择要汉化的版本。" : gamePath == null ?
+                "未找到游戏，请选择包含 DNFM.exe 的文件夹。" : "开启后自动翻译韩服游戏中的文字和图片。", result.Multiple ? StatusTone.Warning : StatusTone.Normal);
         }
         catch (Exception ex)
         {
             Trace.TraceWarning("Directory detection failed: {0}", ex);
-            if (!IsDisposed) SetStatus("无法自动找到游戏，请手动选择目录。", Warning);
+            if (!IsDisposed) SetStatus("无法自动找到游戏，请手动选择目录。", StatusTone.Warning);
         }
         finally
         {
@@ -256,6 +253,8 @@ internal sealed class MainForm : Form
         if (!IsDisposed && gamePath != null && LocalizationJob.HasSession(gamePath, Reports))
         {
             StartGuard();
+            UpdateButtons();
+            SetStatus("已接管上次游戏，退出后会自动还原原版。", StatusTone.Success);
             sessionLaunchDeadline = DateTime.UtcNow;
             await CheckGuardAsync();
         }
@@ -267,13 +266,13 @@ internal sealed class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (GameDirectory.Verify(dialog.SelectedPath) is not { } verified)
         {
-            SetStatus("未找到游戏，请重新选择安装目录。", Warning);
+            SetStatus("未找到游戏，请重新选择安装目录。", StatusTone.Warning);
             return;
         }
         gamePath = verified;
         SaveGamePath();
         UpdateButtons();
-        SetStatus("目录已确认，关闭游戏和更新器后即可汉化。", Muted);
+        SetStatus("目录已确认，关闭游戏和更新器后即可汉化。");
     }
 
     private async Task EnableAsync()
@@ -282,13 +281,13 @@ internal sealed class MainForm : Form
         {
             gamePath = null;
             UpdateButtons();
-            SetStatus("游戏目录不可用，请重新选择。", Warning);
+            SetStatus("游戏目录不可用，请重新选择。", StatusTone.Warning);
             return;
         }
         DebugDiagnostics.Log($"ENABLE game={game}");
         applying = true;
         UpdateButtons();
-        SetStatus("正在检查汉化资源…", Muted);
+        SetStatus("正在检查汉化资源…");
         try
         {
             if (!GameSession.IsRunning("NGM64") && GameSession.IsRunning("DNFM"))
@@ -303,7 +302,7 @@ internal sealed class MainForm : Form
                     StartGuard();
                     prepared = true;
                     guard.Settle(snapshot);
-                    SetStatus("汉化已开启，守护在后台运行。", Accent);
+                    SetStatus("汉化已开启，守护在后台运行。", StatusTone.Success);
                     return;
                 }
                 if (!GameSession.IsRunning("NGM64") && GameSession.IsRunning("DNFM"))
@@ -311,10 +310,10 @@ internal sealed class MainForm : Form
                     ShowWindow();
                     if (MessageBox.Show(this, "需要先关闭游戏才能准备或应用汉化资源。确认后会尝试正常关闭；如果游戏没有退出，将强制关闭。未保存的进度可能丢失。\n\n现在关闭游戏吗？", "确认关闭游戏", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     {
-                        SetStatus("未开启汉化。可以退出游戏后再试。", Muted);
+                        SetStatus("未开启汉化。可以退出游戏后再试。");
                         return;
                     }
-                    SetStatus("正在关闭游戏…", Muted);
+                    SetStatus("正在关闭游戏…");
                     await Task.Run(() => GameSession.CloseSelectedGameAsync(game));
                 }
             }
@@ -324,7 +323,7 @@ internal sealed class MainForm : Form
         {
             DebugDiagnostics.Log($"ENABLE failed: {ex}");
             Trace.TraceWarning("Game close failed: {0}", ex);
-            SetStatus(ex.Message, Warning);
+            SetStatus(ex.Message, StatusTone.Warning);
         }
         catch (Exception ex) when (LocalizationWorker.IsMemoryPressure(ex))
         {
@@ -332,13 +331,13 @@ internal sealed class MainForm : Form
             // alone and let the guard prepare when the directory is idle.
             StartGuard();
             retryAfter = DateTime.UtcNow.AddSeconds(10);
-            SetStatus("系统暂时无法分配内存，助手会在空闲时自动重试。", Warning);
+            SetStatus("系统暂时无法分配内存，助手会在空闲时自动重试。", StatusTone.Warning);
         }
         catch (Exception ex)
         {
             DebugDiagnostics.Log($"ENABLE failed: {ex}");
             Trace.TraceError("Enable failed: {0}", ex);
-            SetStatus("未开启汉化。请手动关闭游戏后重试。", Warning);
+            SetStatus("未开启汉化。请手动关闭游戏后重试。", StatusTone.Warning);
         }
         finally
         {
@@ -420,13 +419,13 @@ internal sealed class MainForm : Form
                 prepared = false;
                 retryAfter = DateTime.MinValue;
                 UpdateButtons();
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。", Muted);
+                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
                 return;
             case GuardSchedule.Action.WaitForGame:
                 prepared = false;
                 retryAfter = DateTime.MinValue;
                 UpdateButtons();
-                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
+                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", StatusTone.Warning);
                 return;
         }
         bool afterUpdater = decision == GuardSchedule.Action.RefreshAfterUpdater;
@@ -435,10 +434,10 @@ internal sealed class MainForm : Form
         applying = true;
         DebugDiagnostics.Log($"REFRESH start afterUpdater={afterUpdater} beforeGame={beforeGame} game={playing}");
         UpdateButtons();
-        SetStatus("正在检查汉化资源…", Muted);
+        SetStatus("正在检查汉化资源…");
         try
         {
-            IProgress<string> progress = new Progress<string>(message => SetStatus(message, Muted));
+            IProgress<string> progress = new Progress<string>(message => SetStatus(message));
             var result = await LocalizationWorker.RunAsync(new(game, Reports, AfterUpdater: afterUpdater,
                 BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: !beforeGame && !afterUpdater), progress.Report);
             preparedBuild = result.Prepared;
@@ -455,12 +454,12 @@ internal sealed class MainForm : Form
                     prepared = false;
                     preparedBuild = null;
                     retryAfter = DateTime.UtcNow.AddSeconds(1);
-                    SetStatus("预备资源已失效。游戏和更新器退出后会自动重新准备。", Warning);
+                    SetStatus("预备资源已失效。游戏和更新器退出后会自动重新准备。", StatusTone.Warning);
                 }
                 else
                 {
                     retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                    SetStatus("等待可应用的预备资源。", Muted);
+                    SetStatus("等待可应用的预备资源。");
                 }
                 return;
             }
@@ -485,20 +484,20 @@ internal sealed class MainForm : Form
             {
                 guard.UpdaterStarted();
                 prepared = false;
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。", Muted);
+                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
                 return;
             }
             string readyMessage = !beforeGame && !afterUpdater
                 ? outcome.AlreadyApplied
                     ? "检测到上次留下的汉化。请正常启动一次，让更新器恢复原版以建立备份。"
-                    : "汉化已准备，原版未改动。请从官方启动器正常启动游戏。"
+                    : "请从官方启动器进入游戏，助手会在后台运行。"
                 : gameSeen ? "已写回汉化。本局已加载的文字不会立即切换。" : ReadyMessage;
             bool missingFont = prepared && outcome.Summary.FallbackRows > 0;
             if (prepared && outcome.ImagesPending)
-                readyMessage = "可启动游戏。还有图集待识别，启动后暂停，退出后自动继续。";
+                readyMessage = "可以启动游戏。剩余图片会在游戏退出后继续处理。";
             if (missingFont)
                 readyMessage = $"中文字体未匹配，{outcome.Summary.FallbackRows} 条城镇文字保留韩文。其他汉化可正常使用。";
-            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared && !missingFont ? Accent : Warning);
+            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared && !missingFont ? StatusTone.Success : StatusTone.Warning);
             if (prepared && !Visible)
                 tray.ShowBalloonTip(3000, "DNFM 汉化助手", readyMessage, ToolTipIcon.Info);
         }
@@ -510,43 +509,43 @@ internal sealed class MainForm : Form
             if (beforeGame)
             {
                 retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                SetStatus("游戏资源暂不可替换，等待下一次检查。", Warning);
+                SetStatus("游戏资源暂不可替换，等待下一次检查。", StatusTone.Warning);
             }
             else if (GameSession.IsRunning("NGM64"))
             {
                 guard.UpdaterStarted();
                 retryAfter = DateTime.MinValue;
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。", Muted);
+                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
             }
             else if (!afterUpdater && GameSession.IsRunning("DNFM"))
             {
-                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
+                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", StatusTone.Warning);
             }
             else if (LocalizationWorker.IsMemoryPressure(ex))
             {
                 retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
-                SetStatus("系统暂时无法分配内存，将自动重试并复用已保存的进度。", Warning);
+                SetStatus("系统暂时无法分配内存，将自动重试并复用已保存的进度。", StatusTone.Warning);
             }
             else if (ex is LocalizationJob.ImagePreparationException)
             {
                 guard.Reset();
                 retryAfter = DateTime.UtcNow.AddSeconds(10);
-                SetStatus("图片暂未处理完，已保存进度，将自动重试。", Warning);
+                SetStatus("图片暂未处理完，已保存进度，将自动重试。", StatusTone.Warning);
             }
             else if (ex is InvalidDataException)
             {
                 guard.Settle(GameSession.ObserveResources(game));
-                SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], Warning);
+                SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], StatusTone.Warning);
             }
             else if (ex is IOException)
             {
                 retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
-                SetStatus("暂时无法写入汉化文件，将自动重试。", Warning);
+                SetStatus("暂时无法写入汉化文件，将自动重试。", StatusTone.Warning);
             }
             else
             {
                 guard.Settle(GameSession.ObserveResources(game));
-                SetStatus("当前版本无法应用汉化，等待游戏更新。", Warning);
+                SetStatus("当前版本无法应用汉化，等待游戏更新。", StatusTone.Warning);
             }
         }
         finally
@@ -561,26 +560,26 @@ internal sealed class MainForm : Form
     {
         using var pass = new CancellationTokenSource();
         imagePass = pass;
-        SetStatus("正在后台识别新图片，可随时启动游戏。", Accent);
+        SetStatus("正在后台识别新图片，可随时启动游戏。", StatusTone.Success);
         try
         {
             IProgress<string> progress = new Progress<string>(message =>
             {
                 if (imagePass == pass && !pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
-                    SetStatus("可启动游戏。" + message, Accent);
+                    SetStatus("可启动游戏。" + message, StatusTone.Success);
             });
             bool complete = await Task.Run(() => LocalizationJob.FinishImageCache(game, Reports, pass.Token, progress.Report));
             if (pass.IsCancellationRequested || IsDisposed || !enabled || game != gamePath) return;
             if (!complete)
             {
-                SetStatus("图片识别进度已保存，稍后自动继续。可以启动游戏。", Accent);
+                SetStatus("图片识别进度已保存，稍后自动继续。可以启动游戏。", StatusTone.Success);
                 return;
             }
             if (guard.IsSettled(snapshot) && !LocalizationJob.HasSession(game, Reports) &&
                 !GameSession.IsRunning("NGM64") && !GameSession.IsRunning("DNFM"))
             {
                 guard.Reset(); // Replay the verified cache through the normal preparation checks.
-                SetStatus("图片已处理，正在更新汉化缓存。", Accent);
+                SetStatus("图片已处理，正在更新汉化缓存。", StatusTone.Success);
             }
         }
         catch (OperationCanceledException) { }
@@ -588,7 +587,7 @@ internal sealed class MainForm : Form
         {
             DebugDiagnostics.Log($"IMAGE idle pass deferred: {error}");
             if (!pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
-                SetStatus("部分图片暂时无法处理，助手会自动重试。可以启动游戏。", Warning);
+                SetStatus("部分图片暂时无法处理，助手会自动重试。可以启动游戏。", StatusTone.Warning);
         }
         finally
         {
@@ -600,12 +599,13 @@ internal sealed class MainForm : Form
     private async Task RestoreAfterSessionAsync(string game)
     {
         if (DateTime.UtcNow < retryAfter) return;
+        restoring = true;
         applying = true;
         UpdateButtons();
-        SetStatus("正在还原游戏原版资源…", Muted);
+        SetStatus("正在还原游戏原版资源…");
         try
         {
-            IProgress<string> progress = new Progress<string>(message => SetStatus(message, Muted));
+            IProgress<string> progress = new Progress<string>(message => SetStatus(message));
             var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true), progress.Report);
             var result = worker.Restored;
             sessionSawGame = false;
@@ -617,14 +617,14 @@ internal sealed class MainForm : Form
                 preparedBuild = null;
                 guardTimer.Stop();
                 ShowWindow();
-                SetStatus("游戏文件已变化，未覆盖；请重新开启汉化。", Warning);
+                SetStatus("游戏文件已变化，未覆盖；请重新开启汉化。", StatusTone.Warning);
             }
             else
             {
                 prepared = preparedBuild != null && result != LocalizationJob.RestoreResult.NeedsPreparation;
                 retryAfter = DateTime.MinValue;
                 SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
-                    "原版已还原，正在重新准备下次启动的汉化资源。", Accent);
+                    "原版已还原，正在重新准备下次启动的汉化资源。", StatusTone.Success);
                 if (!prepared) guard.Reset();
             }
         }
@@ -632,10 +632,11 @@ internal sealed class MainForm : Form
         {
             DebugDiagnostics.Log($"SESSION restore failed: {ex}");
             retryAfter = DateTime.UtcNow.AddSeconds(3);
-            SetStatus("暂未还原原版脚本，将自动重试。", Warning);
+            SetStatus("暂未还原原版脚本，将自动重试。", StatusTone.Warning);
         }
         finally
         {
+            restoring = false;
             applying = false;
             UpdateButtons();
         }
@@ -660,14 +661,14 @@ internal sealed class MainForm : Form
     {
         if (LocalizationJob.HasSession(gamePath, Reports))
         {
-            SetStatus("请等游戏退出并恢复原版后再停止守护。", Warning);
+            SetStatus("请等游戏退出并恢复原版后再停止守护。", StatusTone.Warning);
             return;
         }
         enabled = prepared = false;
         imagePass?.Cancel();
         guardTimer.Stop();
         DebugDiagnostics.Log("GUARD stopped");
-        SetStatus("已停止后台守护。", Muted);
+        SetStatus("已停止后台守护。");
         UpdateButtons();
     }
 
@@ -688,7 +689,6 @@ internal sealed class MainForm : Form
             guardTimer.Dispose();
             tray.Dispose();
             trayMenu.Dispose();
-            directoryTip.Dispose();
         }
         base.Dispose(disposing);
         if (disposing) appIcon?.Dispose();
@@ -696,25 +696,24 @@ internal sealed class MainForm : Form
 
     private void UpdateButtons()
     {
-        bool hasGame = gamePath != null;
-        directoryState.Text = finding ? "正在查找…" : hasGame ? gamePath : "未选择目录";
-        directoryTip.SetToolTip(directoryState, hasGame ? gamePath : "");
-        directoryState.ForeColor = hasGame ? Accent : Ink;
-        chooseDirectory.Text = hasGame ? "更换目录…" : "选择目录…";
-        chooseDirectory.Enabled = ready && !finding && !applying && !enabled;
-        apply.Text = enabled ? "停止守护" : "开启汉化";
-        apply.Enabled = ready && !finding && !applying && hasGame;
-        mode.Text = prepared ? "已开启汉化" : enabled ? "等待就绪" : "未开启";
-        mode.ForeColor = prepared ? Accent : Muted;
+        RefreshView();
         tray.Visible = enabled || hiddenInTray;
         tray.Text = prepared ? "DNFM 汉化助手 · 已开启" : "DNFM 汉化助手";
-        progress.Visible = finding || applying;
     }
 
-    private void SetStatus(string message, Color color)
+    private void SetStatus(string message, StatusTone tone = StatusTone.Normal)
     {
-        status.Text = message;
-        status.ForeColor = color;
+        statusMessage = message;
+        statusTone = tone;
+        RefreshView();
+    }
+
+    private void RefreshView()
+    {
+        if (IsDisposed || Disposing) return;
+        view.ShowState(new(ready, finding, gamePath, applying, restoring, enabled, prepared,
+            imagesPending, statusMessage, statusTone));
+        ArrangeView();
     }
 
     private sealed record Paths(string GameRoot);

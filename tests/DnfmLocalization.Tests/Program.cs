@@ -111,6 +111,21 @@ try
         Require(WindowsLocalizationPack.BuildFromMemory(originalGroup, originalIndex, Mask, split, null).ChangedRows == 2,
             "Incremental memory lookup lost a table across a buffer boundary");
     }
+    var firstView = new AssistantState(Ready: true, Finding: false, Directory: null, Applying: false,
+        Restoring: false, Guarding: false, Prepared: false, ImagesPending: false, Message: "", Tone: StatusTone.Normal);
+    Require(firstView.ChooseFirst && firstView.CanAct && firstView.CanBrowse, "First launch must offer folder selection");
+    Require(!(firstView with { Finding = true }).CanAct && !(firstView with { Ready = false }).CanAct,
+        "Searching and incomplete builds must disable the main command");
+    var idleView = firstView with { Directory = root };
+    Require(idleView.Command == "开启汉化" && idleView.CanAct && idleView.CanBrowse, "Detected game is not actionable");
+    var activeView = idleView with { Guarding = true, Prepared = true, Tone = StatusTone.Success };
+    Require(activeView.Command == "停止守护" && activeView.CanAct && !activeView.CanBrowse, "Guard command mismatch");
+    Require(activeView.Heading == "汉化已就绪" && (activeView with { ImagesPending = true }).Heading == "文字已就绪",
+        "Pending image work must stay distinct from complete localization");
+    var restoreView = activeView with { Applying = true, Restoring = true };
+    Require(restoreView.Busy && !restoreView.CanAct && !restoreView.CanBrowse && restoreView.Heading == "正在还原原版",
+        "Restoring resources must take priority over the previous ready state");
+
     var guard = new GuardSchedule();
     Require(LocalizationJob.ImageProgress("18/100/75", true).Contains("18/100，") &&
         LocalizationJob.ImageProgress("18/100/75", true).Contains("75 张"), "Image cursor was lost");
