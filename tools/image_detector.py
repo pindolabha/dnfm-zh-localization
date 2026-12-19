@@ -2,14 +2,12 @@
 from functools import lru_cache
 import hashlib
 import os
-from pathlib import Path
-import sys
 from threading import Lock
 
 from PIL import Image
 
 from image_localization import same_region
-from korean_lines import expanded
+from korean_lines import expanded, ocr_model_root
 
 MODEL = "ch_PP-OCRv5_det_mobile.onnx"
 SHA = "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae"
@@ -68,7 +66,7 @@ class Detector:
 
 @lru_cache(maxsize=1)
 def local_detector():
-    root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1] / "output/models"))
+    root = ocr_model_root()
     if not (root/MODEL).is_file():
         return None
     return Detector(root/MODEL)

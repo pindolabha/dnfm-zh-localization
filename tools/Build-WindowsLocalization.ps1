@@ -4,7 +4,7 @@ param(
     [string] $GameRoot,
     [Parameter(Mandatory, ParameterSetName = 'Import')] [string] $ArchivePath,
     [Parameter(ParameterSetName = 'Rebuild')]
-    [string] $TranslationMemory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'local\translation-memory.json'),
+    [string] $TranslationMemory,
     [Parameter(ParameterSetName = 'Import')] [switch] $SaveTranslationMemory,
     [string] $HudOriginalTextPath = (Join-Path $PSScriptRoot 'config/text/town-hud-original-text.json'),
     [string] $OriginalScriptRoot,
@@ -15,9 +15,10 @@ $ErrorActionPreference = 'Stop'
 $game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $fromShifeng = $PSCmdlet.ParameterSetName -eq 'Import'
 $archive = if ($fromShifeng) { (Resolve-Path -LiteralPath $ArchivePath).Path } else { '' }
+$workspace = (& (Join-Path $PSScriptRoot 'Resolve-Storage.ps1')).Workspace
+$memoryOutput = Join-Path $workspace 'local\translation-memory.json'
+if (!$TranslationMemory) { $TranslationMemory = $memoryOutput }
 $memory = if ($fromShifeng) { '' } else { (Resolve-Path -LiteralPath $TranslationMemory).Path }
-$project = Split-Path -Parent $PSScriptRoot
-$memoryOutput = Join-Path $project 'local\translation-memory.json'
 if ($SaveTranslationMemory -and (Test-Path -LiteralPath $memoryOutput)) {
     throw "Translation memory already exists: $memoryOutput"
 }
@@ -63,7 +64,7 @@ if ($fromShifeng) {
 }
 if (-not $OutputArchive) {
     $version = $originalHashes[$index].Substring(0, 12) + "-" + $originalHashes[$group].Substring(0, 12)
-    $OutputArchive = Join-Path $project "output\windows-localization-$version.zip"
+    $OutputArchive = Join-Path $workspace "output\windows-localization-$version.zip"
 }
 
 $output = [IO.Path]::GetFullPath($OutputArchive, (Get-Location).ProviderPath)

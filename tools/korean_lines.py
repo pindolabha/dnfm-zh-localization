@@ -1,6 +1,7 @@
 """Offline second pass for complete, single-line Korean UI labels."""
 from functools import lru_cache
 import hashlib
+import json
 import math
 from pathlib import Path
 import re
@@ -116,10 +117,24 @@ class Reader:
         return primary, score, choices
 
 
+def ocr_model_root():
+    # The packaged worker always uses the verified files bundled with it.
+    if hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    project = Path(__file__).resolve().parents[1]
+    settings = project / "settings.json"
+    if settings.is_file():
+        root = json.loads(settings.read_text(encoding="utf-8-sig")).get("storageRoot")
+        if root is not None:
+            if not isinstance(root, str) or not Path(root).is_absolute():
+                raise ValueError("storageRoot must be an absolute path")
+            return Path(root) / "workspace/output/models"
+    return project / "output/models"
+
+
 @lru_cache(maxsize=1)
 def local_reader():
-    root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1] / "output/models"))
-    path = root / MODEL_NAME
+    path = ocr_model_root() / MODEL_NAME
     if not path.is_file():
         return None
     try:

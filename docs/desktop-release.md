@@ -24,10 +24,36 @@
 
 城镇界面、窗口、弹窗和活动子界面共用场景译文索引。固定译文优先。自动复用时，原文规范化后须唯一对应一个译文，且格式标记和占位符须一致。更新后可检查 `activity-atlases.json` 中的 `sceneText.reviewItems`，按场景名定位仍待复核的文字。
 
+## 在仓库外保存安装文件和构建资料
+
+维护者可在仓库根目录的 `settings.json` 设置 `storageRoot`。该文件由 Git 忽略。安装版无需此设置。已有 `gameRoot` 时保留原值，只添加 `storageRoot`。下面的绝对路径可换成其他独立目录。
+
+```json
+{
+  "storageRoot": "D:/DNFM-Localization"
+}
+```
+
+| 相对 `storageRoot` 的路径 | 内容 |
+| --- | --- |
+| `app/` | 已完整解压的桌面助手。快捷方式指向这里的 `DnfmLocalization.exe`。 |
+| `workspace/local/` | 本地译文库、样本和资源基线。 |
+| `workspace/output/` | 组合包、OCR 模型和维护工具的构建结果。 |
+| `workspace/backups/` | 维护用原版和回滚资料。助手运行时的会话备份仍在本机应用数据目录。 |
+| `releases/` | 对外发布的 Windows x64 完整 ZIP。 |
+
+迁移已有环境时先正常退出游戏和助手，再把原来的 `local`、`backups` 以及构建用的 `output` 内容移到对应目录。将已经安装的助手和待分发的 ZIP 分别放到 `app` 和 `releases`，更新桌面快捷方式。发布脚本只读取已安装的模型，逐文件核对固定摘要后复用。找不到匹配版本时会使用构建缓存，缺失的文件由构建机下载。无需手动复制一套翻译模型到源码目录。
+
+不设置 `storageRoot` 或填 `null` 时，`local` 和 `output` 仍相对仓库根目录。用 `./tools/Resolve-Storage.ps1` 可查看当前路径。显式传入的文件路径按当前工作目录解析。
+
+## 构建和发布
+
 1. 准备当前版本的原始资源备份和本地译文库。
 2. 按《汉化技术手册》运行 tools/Update-LocalizationPack.ps1 构建组合包，核对图集审核结果。
-3. 在主项目根目录用 PowerShell 7 运行 `./tools/Publish-Desktop.ps1 -OutputDirectory ./output/release-candidate -MakeArchive`。请使用新的空输出目录。脚本核对组合包、模型和共享资源清单，在 `output` 生成按 EXE 摘要命名的完整 ZIP，并逐个解压读取校验。省略 `-MakeArchive` 可只构建程序与模型。
-4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，分发通过检查的完整 ZIP。
+3. 在主项目根目录用 PowerShell 7 运行 `./tools/Publish-Desktop.ps1 -MakeArchive`。脚本核对组合包与模型，按 EXE 摘要给 ZIP 命名，逐个回读校验后移到 `releases/`。未设置 `storageRoot` 时默认写到 `output/`。指定 `-ArchiveDirectory` 可另选 ZIP 目录。每次构建结束会清理本次临时目录。
+4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，向 GitHub Releases 上传通过检查的完整 ZIP。将版本标签指向构建该包的源码提交，核对上传后的大小和 SHA-256。保留安装包内的使用说明和许可证。
+
+如果还需要未压缩的构建结果，显式传入 `-OutputDirectory` 并选择新的空目录。未配置 `storageRoot` 且显式设置了 `-OutputDirectory` 时，ZIP 默认保存在该目录的上一级。省略 `-MakeArchive` 可只构建程序与模型。
 
 修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家无需安装 Python、韩语语言包或独立显卡。内置检测器不可用时尝试系统 OCR。缺少外置模型时仍能识别和查词。数字或版面无法校验的图片可能保留原文。
 

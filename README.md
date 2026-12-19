@@ -4,7 +4,7 @@
 
 ## 下载与使用
 
-1. 在 [GitHub Releases](https://github.com/pindolabha/dnfm-zh-localization/releases) 选择 Windows x64 完整压缩包。把压缩包解压到新文件夹。
+1. 打开 [最新版下载页](https://github.com/pindolabha/dnfm-zh-localization/releases/latest)，在 **Assets** 中下载 `DNFM-zh-Windows-x64-*.zip`，完整解压到新文件夹。`Source code` 是开发用的源码。
 2. 双击 **DnfmLocalization.exe**，确认游戏目录，点 **开启汉化**。
 3. 看到「汉化已准备」或「文字已就绪，可以启动游戏」后，从官方启动器正常进游戏。游玩期间让助手留在后台。退出游戏后，等待助手完成原版资源还原。
 
@@ -25,6 +25,8 @@
 想恢复中文默认组名时，在汉化开启的状态下，点游戏右上角的主菜单，再点右侧五角星「快捷菜单」→「初始化」→「保存」。这会重置整套快捷菜单布局。如果想保留自定义排列，继续使用原来的布局即可。
 
 ## 维护
+
+Git 仓库保存源码、构建脚本、规则、文档和测试。完整 Windows ZIP 通过 [GitHub Releases](https://github.com/pindolabha/dnfm-zh-localization/releases) 分发。开发时可在 `settings.json` 设置 `storageRoot`，将安装目录、构建资料和发布包放在仓库外。
 
 - [发布流程](docs/desktop-release.md)
 - [汉化技术手册](docs/technical-workflow.md)

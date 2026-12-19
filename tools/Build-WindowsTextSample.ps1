@@ -4,11 +4,16 @@ param(
 
     [switch] $CharacterSelect,
 
-    [string] $OutputArchive = (Join-Path (Split-Path -Parent $PSScriptRoot) $(if ($CharacterSelect) { 'output/windows-character-select-offline.zip' } else { 'output/windows-inventory-equipment-offline.zip' }))
+    [string] $OutputArchive
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if (!$OutputArchive) {
+    $workspace = (& (Join-Path $PSScriptRoot 'Resolve-Storage.ps1')).Workspace
+    $name = if ($CharacterSelect) { 'windows-character-select-offline.zip' } else { 'windows-inventory-equipment-offline.zip' }
+    $OutputArchive = Join-Path $workspace 'output' $name
+}
 
 $game = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $assembly = Join-Path $game 'GameAssembly.dll'

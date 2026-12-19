@@ -17,12 +17,29 @@ import desktop_image_ocr as ocr
 from desktop_batches import memory_error
 from image_detector import local_detector
 from image_localization import render
-from korean_lines import local_reader
+from korean_lines import local_reader, ocr_model_root
 from offline_translation import OfflineTranslator, eligible, lookup_label, safe_translation
 from smart_image_ocr import _angled_tag, _join, recognize_batch, ui_phrases
 
 
 class SmartImageTest(unittest.TestCase):
+    def test_model_location_respects_developer_settings_only_outside_bundle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            settings = root / "settings.json"
+            with patch("korean_lines.__file__", str(root / "tools/korean_lines.py")):
+                self.assertEqual(ocr_model_root(), root / "output/models")
+                settings.write_text('{"storageRoot": null}', encoding="utf-8")
+                self.assertEqual(ocr_model_root(), root / "output/models")
+                storage = root / "本地 资料"
+                settings.write_text(json.dumps({"storageRoot": str(storage)}), encoding="utf-8-sig")
+                self.assertEqual(ocr_model_root(), storage / "workspace/output/models")
+                settings.write_text('{"storageRoot": "relative"}', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    ocr_model_root()
+                with patch.object(sys, "_MEIPASS", str(root / "bundle"), create=True):
+                    self.assertEqual(ocr_model_root(), root / "bundle")
+
     def test_short_equipment_titles_cannot_drop_result(self):
         glossary = ocr.ImageTerms({}, {})
         self.assertEqual(lookup_label("계승성공", glossary, ui_phrases()), "继承成功")

@@ -6,6 +6,8 @@
 
 在仓库根目录运行示例。Windows 打包和检查入口使用 PowerShell 7，Unity 资源工具使用 Node.js。PowerShell 入口会检查运行中的 `DNFM.exe`、Windows 安装记录和常见安装目录。找不到或检测到多个候选时，将 [settings.example.json](../settings.example.json) 复制为仓库根目录的 `settings.json`，把 `gameRoot` 改为包含 `DNFM.exe` 和 `DNFM_Data` 的绝对路径。临时指定路径时传 `-GameRoot`。
 
+如需将本地资料移出仓库，请按[桌面发布流程](desktop-release.md)配置 `storageRoot`。以下示例按默认目录编写。配置后，PowerShell 构建入口会自动查找 `workspace/local` 和 `workspace/output`。手工指定参数或直接执行脚本时，请把示例中的相对路径换成实际路径。
+
 | 位置 | 用途 |
 | --- | --- |
 | 游戏安装目录 | 读取待处理版本的官方原版文件 |

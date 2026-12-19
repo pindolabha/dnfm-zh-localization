@@ -3,11 +3,15 @@ param(
     [string] $Action = 'Status',
     [switch] $VersionedPack,
     [string] $GameRoot,
-    [string] $ArchivePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'output\windows-localization-ui-labels.zip')
+    [string] $ArchivePath
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if (!$ArchivePath) {
+    $workspace = (& (Join-Path $PSScriptRoot 'Resolve-Storage.ps1')).Workspace
+    $ArchivePath = Join-Path $workspace 'output\windows-localization-ui-labels.zip'
+}
 
 function Get-Sha256([string] $Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash

@@ -24,11 +24,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $project = Split-Path -Parent $PSScriptRoot
+$workspace = (& (Join-Path $PSScriptRoot 'Resolve-Storage.ps1')).Workspace
 $config = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json -AsHashtable
 if ($config.format -ne 'dnfm-windows-localization-build-v1') { throw 'Unsupported localization build configuration.' }
 foreach ($key in @('shifengArchive','translationMemory','atlasRules','atlasSourceBaseline','atlasVisualBaseline','prefabBaseline','dnfStringRules','installCatalog','outputPack')) {
     if ([string]::IsNullOrWhiteSpace($config[$key])) { throw "Missing build configuration value: $key" }
-    $config[$key] = [IO.Path]::GetFullPath($config[$key], $project)
+    $base = if ($config[$key] -match '^(local|output)[\\/]') { $workspace } else { $project }
+    $config[$key] = [IO.Path]::GetFullPath($config[$key], $base)
 }
 if (-not $GameRoot) { $GameRoot = $config.gameRoot }
 $GameRoot = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
@@ -43,7 +45,7 @@ if ($ReviewOnly -and $Apply) { throw 'Choose review only or apply.' }
 if ($Apply -and $catalogPath -ne (Join-Path $PSScriptRoot 'config/windows-localization-files.json')) {
     throw 'Apply requires the shared install catalog.'
 }
-$pipeline = Join-Path $project ('output\pipeline-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+$pipeline = Join-Path $workspace ('output\pipeline-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
 Write-Host "Build artifacts: $pipeline"
 $buildRoot = Join-Path $pipeline 'build-root'
 $atlasOut = Join-Path $pipeline 'atlas'
@@ -227,22 +229,23 @@ if ($ReviewOnly) {
     return
 }
 
-$publishLock = [IO.File]::Open((Join-Path $project 'output\publish.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$publishLock = [IO.File]::Open((Join-Path $workspace 'output\publish.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 try {
     if ((Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash -ne $catalogHash) {
         throw 'The install catalog changed during the build. Rebuild from the current catalog.'
     }
     $catalogBefore = Join-Path $pipeline 'previous-catalog.json'
     $packBefore = Join-Path $pipeline 'previous-pack.zip'
-    [IO.File]::Replace($stagedCatalog, $catalogPath, $catalogBefore)
+    $publishFile = Join-Path $PSScriptRoot 'Publish-BuildFile.ps1'
+    & $publishFile -Source $stagedCatalog -Destination $catalogPath -Replace -Backup $catalogBefore
     try {
         if ([IO.File]::Exists($packPath)) {
-            [IO.File]::Replace($merged, $packPath, $packBefore)
+            & $publishFile -Source $merged -Destination $packPath -Replace -Backup $packBefore
         } else {
-            [IO.File]::Move($merged, $packPath)
+            & $publishFile -Source $merged -Destination $packPath
         }
     } catch {
-        [IO.File]::Replace($catalogBefore, $catalogPath, [System.Management.Automation.Language.NullString]::Value)
+        & $publishFile -Source $catalogBefore -Destination $catalogPath -Replace
         throw
     }
 } finally {

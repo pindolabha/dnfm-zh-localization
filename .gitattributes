@@ -1,0 +1,3 @@
+# Keep packaged rules and user instructions byte-stable on Windows checkouts.
+tools/config/**/*.json text eol=lf
+docs/windows-quickstart.txt text eol=lf
