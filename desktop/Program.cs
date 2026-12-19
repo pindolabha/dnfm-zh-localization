@@ -7,6 +7,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--export-build-inputs", var destination])
+        {
+            try { LocalizationJob.ExportBuildInputs(destination); }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
         if (args is [LocalizationWorker.Switch])
         {
             LocalizationWorker.Serve();
@@ -146,7 +156,10 @@ internal sealed class MainForm : Form
             else await EnableAsync();
         };
         guardTimer.Tick += async (_, _) => await CheckGuardAsync();
+        HelpRequested += (_, e) => { e.Handled = true; ShowGuide(false); };
         trayMenu.Items.Add("打开窗口", null, (_, _) => ShowWindow());
+        trayMenu.Items.Add("使用说明", null, (_, _) => ShowGuide(false));
+        trayMenu.Items.Add("第三方许可", null, (_, _) => ShowGuide(true));
         trayMenu.Items.Add("退出程序", null, (_, _) =>
         {
             if (applying) { ShowWindow(); return; }
@@ -173,6 +186,28 @@ internal sealed class MainForm : Form
             }
             else if (e.CloseReason == CloseReason.UserClosing && applying) e.Cancel = true;
         };
+    }
+
+    private void ShowGuide(bool notices)
+    {
+        using var dialog = new Form
+        {
+            Text = notices ? "第三方许可" : "汉化助手使用说明",
+            Icon = Icon, StartPosition = FormStartPosition.CenterScreen,
+            Size = new Size(700, 540), MinimumSize = new Size(410, 300), Font = Font
+        };
+        string content;
+        try { content = LocalizationJob.HelpText(notices); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            content = "此版本没有可读取的内置说明。请使用完整的桌面发布版。";
+        }
+        dialog.Controls.Add(new RichTextBox
+        {
+            Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.White,
+            DetectUrls = false, Text = content, BorderStyle = BorderStyle.None
+        });
+        dialog.ShowDialog();
     }
 
     private static Label MakeLabel(string text, float size, FontStyle style = FontStyle.Regular) => new()

@@ -59,7 +59,13 @@ internal static partial class LocalizationJob
         if (terms != null) revision += Digest(terms);
         string model = Path.Combine(AppContext.BaseDirectory, "translation-model");
         string[] components = ["model.bin", "sentencepiece.bpe.model", "shared_vocabulary.json", "config.json"];
-        if (components.All(name => File.Exists(Path.Combine(model, name))))
+        if (Embedded("model.bin"))
+        {
+            model = null; // Expanded only for an actual image build, never for a cache hit.
+            foreach (var file in ModelFiles.Concat(OcrFiles))
+                revision += file + ResourceHash("Desktop." + file);
+        }
+        else if (components.All(name => File.Exists(Path.Combine(model, name))))
         {
             RequireRegular(model, FileAttributes.Directory);
             foreach (string component in components)
@@ -182,6 +188,14 @@ internal static partial class LocalizationJob
                 string worker = Path.Combine(staging, "DnfmImageBuilder.exe");
                 using (var source = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder"))
                 using (var target = File.Create(worker)) source.CopyTo(target);
+                if (Embedded("model.bin"))
+                {
+                    ExpandFiles(Path.Combine(staging, "ocr-models"), OcrFiles, cancellation);
+                    image = image with
+                    {
+                        TranslationModel = ExpandFiles(Path.Combine(staging, "translation-model"), ModelFiles, cancellation)
+                    };
+                }
                 // The executable and inputs are ephemeral. Verified output batches
                 // must survive a child crash or the next launch of the assistant.
                 string output = Path.Combine(cacheRoot, ".partial-" + image.Key);

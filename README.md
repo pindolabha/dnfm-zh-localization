@@ -4,11 +4,11 @@
 
 ## 下载与使用
 
-1. 打开 [最新版下载页](https://github.com/pindolabha/dnfm-zh-localization/releases/latest)，在 **Assets** 中下载 `DNFM-zh-Windows-x64-*.zip`，完整解压到新文件夹。`Source code` 是开发用的源码。
+1. [直接下载 DnfmLocalization.exe](https://github.com/pindolabha/dnfm-zh-localization/releases/latest/download/DnfmLocalization.exe)，保存到游戏目录之外。也可以在[最新版发布页](https://github.com/pindolabha/dnfm-zh-localization/releases/latest)的 **Assets** 中选择这个文件。
 2. 双击 **DnfmLocalization.exe**，确认游戏目录，点 **开启汉化**。
 3. 看到「汉化已准备」或「文字已就绪，可以启动游戏」后，从官方启动器正常进游戏。游玩期间让助手留在后台。退出游戏后，等待助手完成原版资源还原。
 
-保留 EXE 旁边的 `translation-model` 和随附的 `image-rules` 文件夹。新图片由本地模型找字和识别，优先使用核对过的译文，词库没收录的清晰整句由离线模型翻译。单独拷贝 EXE 会失去新句翻译功能。无需配置 API 密钥或安装 Python 和韩语语言包。升级助手时，请正常退出游戏，等助手还原原版后再从托盘退出旧助手。
+只需要这一个 EXE。程序已内置运行库、中文字体、图片识别和离线翻译模型，无需安装 Python、下载额外模型或配置 API 密钥。新图片优先采用核对过的译文，清晰的新句由本机模型翻译。主窗口按 F1 查看使用说明，系统托盘菜单可以查看第三方许可。升级时先退出游戏，等助手还原原版后再从托盘退出旧助手。请将新 EXE 保存在干净的目录，以免旧版自定义规则继续生效。
 
 ### 初次准备较慢或游戏更新后需要重新准备
 
@@ -26,7 +26,7 @@
 
 ## 维护
 
-Git 仓库保存源码、构建脚本、规则、文档和测试。完整 Windows ZIP 通过 [GitHub Releases](https://github.com/pindolabha/dnfm-zh-localization/releases) 分发。开发时可在 `settings.json` 设置 `storageRoot`，将安装目录、构建资料和发布包放在仓库外。
+Git 仓库保存源码、构建脚本、规则、文档和测试。正式发布只上传 `DnfmLocalization.exe`。开发者可在 `settings.json` 中设置 `storageRoot`，将构建资料移出仓库。已有单文件版时，可用 `-SeedExecutable` 从中恢复发布所需的数据。
 
 - [发布流程](docs/desktop-release.md)
 - [汉化技术手册](docs/technical-workflow.md)

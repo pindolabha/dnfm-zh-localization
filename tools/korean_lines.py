@@ -120,6 +120,9 @@ class Reader:
 def ocr_model_root():
     # The packaged worker always uses the verified files bundled with it.
     if hasattr(sys, "_MEIPASS"):
+        # The desktop EXE stages the pinned models once per image build.
+        if getattr(sys, "frozen", False):
+            return Path(sys.executable).resolve().parent / "ocr-models"
         return Path(sys._MEIPASS)
     project = Path(__file__).resolve().parents[1]
     settings = project / "settings.json"

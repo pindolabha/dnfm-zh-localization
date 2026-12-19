@@ -39,6 +39,9 @@ class SmartImageTest(unittest.TestCase):
                     ocr_model_root()
                 with patch.object(sys, "_MEIPASS", str(root / "bundle"), create=True):
                     self.assertEqual(ocr_model_root(), root / "bundle")
+                    with patch.object(sys, "frozen", True, create=True), patch.object(
+                            sys, "executable", str(root / "worker/DnfmImageBuilder.exe")):
+                        self.assertEqual(ocr_model_root(), root / "worker/ocr-models")
 
     def test_short_equipment_titles_cannot_drop_result(self):
         glossary = ocr.ImageTerms({}, {})

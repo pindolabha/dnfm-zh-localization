@@ -25,7 +25,7 @@ pwsh -File ./tools/Inspect-AndroidIndex.ps1 -ArchivePath ./local/2227.zip
 
 - `2227.zip` 来自安卓共享存储的 `Download/trzip/2227.zip`，由腾讯模拟器的数据盘只读导出。
 - 原 ZIP 有 310 个文件。已用归档内 `com.nexon.mdnf/md5.json` 复核 309 条校验项。`f398` 与 `ef37` 的安装后副本与 ZIP 内文件逐字节一致。
-- [桌面发布流程](desktop-release.md) 说明如何设置独立工作目录，并从已验证资源生成带模型的 Windows 完整 ZIP。
+- [桌面发布流程](desktop-release.md) 说明如何用源码和现有助手 EXE 恢复打包输入，生成新的单文件版。仅重建桌面程序时无需下载本页的安卓研究样本。
 - [资源格式与失败实验](format-notes.md) 保存两端资源映射及已排除的方向。
 - [单点实验记录](experiments/) 保存背包按钮和任务样本的原文、替换目标及校验值。
 

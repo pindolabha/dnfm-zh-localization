@@ -4,8 +4,7 @@ param(
     [string] $TranslationMemory,
     [string] $OutputDirectory,
     [string] $FallbackFont,
-    [switch] $MakeArchive,
-    [string] $ArchiveDirectory
+    [string] $SeedExecutable
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,31 +12,38 @@ $repo = Split-Path -Parent $PSScriptRoot
 $storage = & (Join-Path $PSScriptRoot 'Resolve-Storage.ps1')
 $workspace = $storage.Workspace
 $outputRoot = Join-Path $workspace 'output'
-if (!$PackPath) { $PackPath = Join-Path $outputRoot 'windows-localization-ui-labels.zip' }
-if (!$TranslationMemory) { $TranslationMemory = Join-Path $workspace 'local/translation-memory.json' }
-if ($ArchiveDirectory -and !$MakeArchive) { throw '-ArchiveDirectory requires -MakeArchive.' }
-$imageBuild = Join-Path $outputRoot ('desktop-image-worker-' + [guid]::NewGuid().ToString('N'))
-$temporaryApp = $MakeArchive -and !$OutputDirectory
-if ($temporaryApp) { $OutputDirectory = Join-Path $imageBuild 'portable' }
-elseif (!$OutputDirectory) { $OutputDirectory = Join-Path $outputRoot 'release' }
-$PackPath = (Resolve-Path -LiteralPath $PackPath).Path
-$TranslationMemory = (Resolve-Path -LiteralPath $TranslationMemory).Path
+if (!$OutputDirectory) { $OutputDirectory = $storage.Releases ?? (Join-Path $outputRoot 'release') }
 $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if ($storage.App -and ($OutputDirectory.TrimEnd('\', '/') -eq $storage.App -or
     $OutputDirectory.StartsWith($storage.App + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase))) {
     throw 'Choose a build directory outside the installed application.'
 }
-if ($MakeArchive) {
-    if (!$ArchiveDirectory) { $ArchiveDirectory = $storage.Releases }
-    if (!$ArchiveDirectory) {
-        $ArchiveDirectory = if ($temporaryApp) { $outputRoot } else { Split-Path -Parent $OutputDirectory }
+$final = Join-Path $OutputDirectory 'DnfmLocalization.exe'
+if (Test-Path -LiteralPath $final) { throw 'Choose a fresh destination. Existing builds are never overwritten.' }
+
+function Export-DnfmBuildInputs([string] $Program, [string] $Destination) {
+    $programPath = (Resolve-Path -LiteralPath $Program).ProviderPath
+    if ((Test-Path -LiteralPath $Destination) -or [IO.Path]::GetExtension($programPath) -ine '.exe') {
+        throw 'Invalid source EXE or export directory.'
     }
-    $ArchiveDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ArchiveDirectory)
+    $process = Start-Process -FilePath $programPath -ArgumentList @('--export-build-inputs', ('"' + $Destination + '"')) -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath (Join-Path $Destination 'translation-memory.json'))) {
+        throw 'The desktop executable did not export its embedded build inputs.'
+    }
 }
-if ($MakeArchive -and (Test-Path -LiteralPath $OutputDirectory) -and
-    (Get-ChildItem -LiteralPath $OutputDirectory -Force | Select-Object -First 1)) {
-    throw 'Choose a fresh output directory for the portable package.'
+
+function Compress-DnfmResource([string] $Source, [string] $Destination) {
+    $inputFile = [IO.File]::OpenRead($Source)
+    try {
+        $outputFile = [IO.File]::Open($Destination, 'CreateNew', 'Write', 'None')
+        try {
+            $encoder = [IO.Compression.BrotliStream]::new($outputFile, [IO.Compression.CompressionLevel]::Optimal)
+            try { $inputFile.CopyTo($encoder, 1MB) } finally { $encoder.Dispose() }
+        } finally { $outputFile.Dispose() }
+    } finally { $inputFile.Dispose() }
 }
+
+$imageBuild = Join-Path $outputRoot ('desktop-image-worker-' + [guid]::NewGuid().ToString('N'))
 $bundlePath = Join-Path $imageBuild 'ui-pack.zip'
 $rules = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-labels.json'
 $pixels = Join-Path $PSScriptRoot 'config/atlas/activity-atlas-pixels.json'
@@ -47,10 +53,8 @@ $lineTerms = Join-Path $PSScriptRoot 'config/text/image-line-terms.json'
 $eventText = Join-Path $PSScriptRoot 'config/scene/event-window-text.json'
 $ocrWorker = Join-Path $PSScriptRoot 'Read-KoreanImageText.ps1'
 $modelName = 'korean_PP-OCRv5_rec_mobile.onnx'
-$model = Join-Path $outputRoot "models/$modelName"
 $modelHash = 'cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b'
 $detectorName = 'ch_PP-OCRv5_det_mobile.onnx'
-$detector = Join-Path $outputRoot "models/$detectorName"
 $detectorHash = '4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae'
 $modelManifest = Join-Path $PSScriptRoot 'config/text/image-model.json'
 $titleMemory = Join-Path $PSScriptRoot 'config/text/reviewed-ui.json'
@@ -59,7 +63,23 @@ $snapshot = Join-Path $PSScriptRoot 'config/atlas/image-snapshot.json'
 $null = [IO.Directory]::CreateDirectory($outputRoot)
 $null = New-Item -ItemType Directory -Path $imageBuild
 try {
-    $null = [IO.Directory]::CreateDirectory($OutputDirectory)
+    $modelRoot = Join-Path $outputRoot 'models'
+    if ($SeedExecutable) {
+        $seed = Join-Path $imageBuild 'seed'
+        Export-DnfmBuildInputs $SeedExecutable $seed
+        if (!$PackPath) { $PackPath = Join-Path $seed 'windows-localization-ui-labels.zip' }
+        if (!$TranslationMemory) { $TranslationMemory = Join-Path $seed 'translation-memory.json' }
+        $modelRoot = Join-Path $seed 'models'
+    }
+    if (!$PackPath) { $PackPath = Join-Path $outputRoot 'windows-localization-ui-labels.zip' }
+    if (!$TranslationMemory) { $TranslationMemory = Join-Path $workspace 'local/translation-memory.json' }
+    $PackPath = (Resolve-Path -LiteralPath $PackPath).ProviderPath
+    $TranslationMemory = (Resolve-Path -LiteralPath $TranslationMemory).ProviderPath
+    $model = Join-Path $modelRoot $modelName
+    $detector = Join-Path $modelRoot $detectorName
+    $data = Join-Path $imageBuild 'data'
+    $publishDir = Join-Path $imageBuild 'published'
+    $null = [IO.Directory]::CreateDirectory($data)
     $expandedFont = Join-Path $imageBuild 'ExpandedHud.ttf'
     if (!$FallbackFont) {
         $candidate = Join-Path ([Environment]::GetFolderPath('Fonts')) 'Noto Sans SC Medium (TrueType).otf'
@@ -92,17 +112,15 @@ try {
         [IO.File]::Copy($download, $detector)
     }
     if ((Get-FileHash -LiteralPath $detector).Hash -ne $detectorHash) { throw 'Detector hash mismatch' }
-    # Keep the large CPU translator next to the desktop program. Embedding it
-    # in the one-file worker unpacks a second copy for every scan and retry.
     $mt = Get-Content -LiteralPath $modelManifest -Raw | ConvertFrom-Json -AsHashtable
-    $mtSource = Join-Path $outputRoot 'models/translation-model'
-    $mtDestination = Join-Path $OutputDirectory 'translation-model'
+    $mtSource = Join-Path $modelRoot 'translation-model'
+    $mtDestination = Join-Path $imageBuild 'translation-model'
     $null = [IO.Directory]::CreateDirectory($mtDestination)
     foreach ($entry in $mt.files.GetEnumerator()) {
         $name = $entry.Key
         # Treat the installed model as read-only. A different revision must
         # never cause the publisher to update the running application.
-        if ($storage.App) {
+        if (!$SeedExecutable -and $storage.App) {
             $installed = Join-Path $storage.App 'translation-model' $name
             if ((Test-Path -LiteralPath $installed -PathType Leaf) -and
                 (Get-FileHash -LiteralPath $installed).Hash -eq $entry.Value) {
@@ -122,8 +140,19 @@ try {
         [IO.File]::Copy($cached, (Join-Path $mtDestination $name), $true)
     }
     uv run --python 3.12 --with 'onnxruntime==1.23.2' --with 'opencv-python-headless==4.11.0.86' `
-        python (Join-Path $PSScriptRoot 'Build-ImageNotices.py') $OutputDirectory
+        python (Join-Path $PSScriptRoot 'Build-ImageNotices.py') $imageBuild
     if ($LASTEXITCODE -ne 0) { throw 'Image notices build failed.' }
+    $inputs = [ordered]@{
+        'translation-memory.json' = $TranslationMemory
+        'IMAGE-NOTICES.txt' = Join-Path $imageBuild 'IMAGE-NOTICES.txt'
+        '使用说明.txt' = Join-Path $repo 'docs/windows-quickstart.txt'
+    }
+    $inputs[$modelName] = $model
+    $inputs[$detectorName] = $detector
+    foreach ($name in $mt.files.Keys) { $inputs[$name] = Join-Path $mtDestination $name }
+    foreach ($entry in $inputs.GetEnumerator()) {
+        Compress-DnfmResource $entry.Value (Join-Path $data ($entry.Key + '.br'))
+    }
     $optionalData = @()
     if (Test-Path -LiteralPath $snapshot) { $optionalData += @('--add-data', "${snapshot}:config/atlas") }
     $lookup = Join-Path $imageBuild 'image-terms.sqlite'
@@ -134,7 +163,7 @@ try {
         --with 'opencv-python-headless==4.11.0.86' --with 'ctranslate2==4.8.3' --with 'sentencepiece==0.2.1' pyinstaller `
         --noconfirm --onefile --name DnfmImageBuilder --collect-data UnityPy --collect-data archspec --collect-all etcpak --collect-all fmod_toolkit `
         --distpath $imageBuild --workpath (Join-Path $imageBuild 'obj') --specpath $imageBuild `
-        --add-data "${model}:." --add-data "${detector}:." --collect-binaries onnxruntime --collect-binaries ctranslate2 `
+        --collect-binaries onnxruntime --collect-binaries ctranslate2 `
         --add-data "${modelManifest}:config/text" --add-data "${titleMemory}:config/text" @optionalData `
         --add-data "${lookup}:config/text" `
         --add-data "${lineTerms}:config/text" `
@@ -170,61 +199,37 @@ try {
 
     $publish = @(
         'publish', (Join-Path $repo 'desktop/DnfmLocalization.csproj'), '-c', 'Release', '-r', 'win-x64',
-        '--self-contained', 'true', '-o', $OutputDirectory,
+        '--self-contained', 'true', '-o', $publishDir,
         '--artifacts-path', (Join-Path $imageBuild 'dotnet'),
         '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
         '-p:EnableCompressionInSingleFile=false', '-p:DebugType=None', '-p:DebugSymbols=false',
         '-p:NuGetAudit=false', '--ignore-failed-sources',
-        "-p:TranslationMemoryFile=$TranslationMemory", "-p:UiPackFile=$bundlePath", "-p:ImageBuilderFile=$imageBuilder"
+        "-p:DesktopData=$data", "-p:TranslationMemoryFile=$TranslationMemory", "-p:UiPackFile=$bundlePath", "-p:ImageBuilderFile=$imageBuilder"
     )
     if (Test-Path -LiteralPath $expandedFont) { $publish += "-p:ExpandedHudFontFile=$expandedFont" }
     dotnet @publish
     if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }
-    if (!$temporaryApp) { Get-Item -LiteralPath (Join-Path $OutputDirectory 'DnfmLocalization.exe') }
-    if ($MakeArchive) {
-        # Distribute exactly the reviewed inputs from this build, never a
-        # previous installation's overrides, logs or local translations.
-        $extras = Join-Path $OutputDirectory 'image-rules'
-        $null = New-Item -ItemType Directory -Path $extras
-        [IO.File]::Copy($rules, (Join-Path $extras 'activity-atlas-labels.json'))
-        [IO.File]::Copy($pixels, (Join-Path $extras 'activity-atlas-pixels.json'))
-        [IO.File]::Copy((Join-Path $repo 'docs/windows-quickstart.txt'), (Join-Path $OutputDirectory '使用说明.txt'))
-        $files = @('DnfmLocalization.exe', 'IMAGE-NOTICES.txt', '使用说明.txt',
-                   'image-rules/activity-atlas-labels.json', 'image-rules/activity-atlas-pixels.json')
-        $files += @($mt.files.Keys | ForEach-Object { "translation-model/$_" })
-        $expected = @{}
-        foreach ($name in $files) {
-            $expected[$name] = (Get-FileHash -LiteralPath (Join-Path $OutputDirectory $name)).Hash
-        }
-        foreach ($entry in $mt.files.GetEnumerator()) {
-            if ($expected["translation-model/$($entry.Key)"] -ne $entry.Value) {
-                throw "Changed translation model file: $($entry.Key)"
-            }
-        }
-        $version = $expected['DnfmLocalization.exe'].Substring(0, 8)
-        $null = [IO.Directory]::CreateDirectory($ArchiveDirectory)
-        $target = Join-Path $ArchiveDirectory "DNFM-zh-Windows-x64-$version.zip"
-        $stage = Join-Path $imageBuild 'portable.zip'
-        $archive = [IO.Compression.ZipFile]::Open($stage, 'Create')
-        try {
-            foreach ($name in $files) {
-                $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $archive, (Join-Path $OutputDirectory $name), $name, [IO.Compression.CompressionLevel]::Fastest)
-            }
-        } finally { $archive.Dispose() }
-        $archive = [IO.Compression.ZipFile]::OpenRead($stage)
-        try {
-            if ($archive.Entries.Count -ne $files.Count) { throw 'Incomplete desktop ZIP.' }
-            foreach ($name in $files) {
-                $stream = $archive.GetEntry($name).Open()
-                try { $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
-                finally { $stream.Dispose() }
-                if ($digest -ne $expected[$name]) { throw "Desktop ZIP differs from build: $name" }
-            }
-        } finally { $archive.Dispose() }
-        & (Join-Path $PSScriptRoot 'Publish-BuildFile.ps1') -Source $stage -Destination $target
-        Get-Item -LiteralPath $target
+    $candidate = Join-Path $publishDir 'DnfmLocalization.exe'
+    $other = @(Get-ChildItem -LiteralPath $publishDir -Force | Where-Object Name -ne 'DnfmLocalization.exe')
+    if ($other.Count) { throw 'The publisher produced an unexpected sidecar.' }
+    # Run the candidate from a directory that contains nothing but the EXE.
+    $verify = Join-Path $imageBuild 'verify'
+    Export-DnfmBuildInputs $candidate $verify
+    $checks = @{
+        'translation-memory.json' = (Get-FileHash -LiteralPath $TranslationMemory).Hash
+        'windows-localization-ui-labels.zip' = (Get-FileHash -LiteralPath $bundlePath).Hash
+        "models/$modelName" = $modelHash
+        "models/$detectorName" = $detectorHash
     }
+    foreach ($name in $mt.files.Keys) { $checks["models/translation-model/$name"] = $mt.files[$name] }
+    foreach ($entry in $checks.GetEnumerator()) {
+        if ((Get-FileHash -LiteralPath (Join-Path $verify $entry.Key)).Hash -ne $entry.Value) {
+            throw "Single-file verification failed for $($entry.Key)"
+        }
+    }
+    $null = [IO.Directory]::CreateDirectory($OutputDirectory)
+    & (Join-Path $PSScriptRoot 'Publish-BuildFile.ps1') -Source $candidate -Destination $final
+    Get-FileHash -LiteralPath $final
 } finally {
     # Remove only the private staging directory created by this invocation.
     $stageDir = Get-Item -Force -LiteralPath $imageBuild -ErrorAction SilentlyContinue

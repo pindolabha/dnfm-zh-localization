@@ -1,6 +1,6 @@
 # 桌面助手发布
 
-主程序内含脚本译文库、场景和字体资源、图片构建程序、文字检测和韩语识别模型，以及 Windows x64 .NET 运行时。完整发布包还包含与 EXE 同级的 `translation-model` 文件夹。离线翻译模型由 CPU 按需加载，工作进程退出后释放。分发时保留模型目录内的许可证和说明文件。
+正式发布只分发 `DnfmLocalization.exe`。程序内含脚本译文库、界面和字体资源、图片构建程序、图片规则、文字检测和韩语识别模型、离线翻译模型及 Windows x64 .NET 运行库。主窗口按 F1 查看使用说明，托盘菜单可查看模型和组件许可。运行时不下载模型。
 
 点击「开启汉化」后，助手先检查暂存包是否与当前助手版本、游戏和规则相符。需要重建时，先校验字体、生成并保存脚本文字，再分批处理界面和图片。看到「汉化已准备」或「文字已就绪，可以启动游戏」后，可从官方启动器进入游戏。更新窗口关闭后，助手核对当前原版并写入已准备的版本。游戏退出后自动还原，助手继续常驻。
 
@@ -36,13 +36,13 @@
 
 | 相对 `storageRoot` 的路径 | 内容 |
 | --- | --- |
-| `app/` | 已完整解压的桌面助手。快捷方式指向这里的 `DnfmLocalization.exe`。 |
+| `app/` | 安装位置。桌面快捷方式指向这里的 `DnfmLocalization.exe`。 |
 | `workspace/local/` | 本地译文库、样本和资源基线。 |
 | `workspace/output/` | 组合包、OCR 模型和维护工具的构建结果。 |
 | `workspace/backups/` | 维护用原版和回滚资料。助手运行时的会话备份仍在本机应用数据目录。 |
-| `releases/` | 对外发布的 Windows x64 完整 ZIP。 |
+| `releases/` | 新构建通过校验后输出的单个 EXE。 |
 
-迁移已有环境时先正常退出游戏和助手，再把原来的 `local`、`backups` 以及构建用的 `output` 内容移到对应目录。将已经安装的助手和待分发的 ZIP 分别放到 `app` 和 `releases`，更新桌面快捷方式。发布脚本只读取已安装的模型，逐文件核对固定摘要后复用。找不到匹配版本时会使用构建缓存，缺失的文件由构建机下载。无需手动复制一套翻译模型到源码目录。
+首次设置时，将需要保留的本地输入放入 `workspace/` 相应子目录。部署新版时先正常退出游戏，待原版恢复后退出旧助手。将新 EXE 放在干净目录并更新快捷方式。日常使用无需保留开发目录或多份 EXE。游戏运行产生的缓存和原版备份需保留到还原完成。
 
 不设置 `storageRoot` 或填 `null` 时，`local` 和 `output` 仍相对仓库根目录。用 `./tools/Resolve-Storage.ps1` 可查看当前路径。显式传入的文件路径按当前工作目录解析。
 
@@ -50,14 +50,24 @@
 
 1. 准备当前版本的原始资源备份和本地译文库。
 2. 按《汉化技术手册》运行 tools/Update-LocalizationPack.ps1 构建组合包，核对图集审核结果。
-3. 在主项目根目录用 PowerShell 7 运行 `./tools/Publish-Desktop.ps1 -MakeArchive`。脚本核对组合包与模型，按 EXE 摘要给 ZIP 命名，逐个回读校验后移到 `releases/`。未设置 `storageRoot` 时默认写到 `output/`。指定 `-ArchiveDirectory` 可另选 ZIP 目录。每次构建结束会清理本次临时目录。
-4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，向 GitHub Releases 上传通过检查的完整 ZIP。将版本标签指向构建该包的源码提交，核对上传后的大小和 SHA-256。保留安装包内的使用说明和许可证。
+3. 在主项目根目录用 PowerShell 7 运行 `./tools/Publish-Desktop.ps1`。脚本校验输入，构建图片工作程序，把译文库、模型和说明分别压缩后嵌入 EXE。输出目录只有一个文件。脚本在独立目录运行候选程序，逐一比对导出的译文库、21 项界面资源组成的内置包、两个 OCR 模型和六个翻译模型文件，成功后交付 `DnfmLocalization.exe`。每次构建结束清理本次临时目录。
+4. 用离线测试核对准备、写入、回滚和还原。向 GitHub Releases 上传已验证的 EXE，版本标签指向对应的源码提交。对照本地 `Get-FileHash` 核验资产的 SHA-256 和字节数。保持下载文件名固定，便于仓库首页直达最新版。
 
-如果还需要未压缩的构建结果，显式传入 `-OutputDirectory` 并选择新的空目录。未配置 `storageRoot` 且显式设置了 `-OutputDirectory` 时，ZIP 默认保存在该目录的上一级。省略 `-MakeArchive` 可只构建程序与模型。
+## 已有单文件版时重新构建
 
-修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家无需安装 Python、韩语语言包或独立显卡。内置检测器不可用时尝试系统 OCR。缺少外置模型时仍能识别和查词。数字或版面无法校验的图片可能保留原文。
+使用自己信任的单文件版和本仓库源码，可在不保留原始样本、模型缓存和本地译文库的情况下重新构建。下例会执行指定的程序，从中临时还原打包输入，完成后清除临时副本。请使用可信、支持导出的版本。脚本仍需要构建环境及对应依赖。
 
-发布新图片规则时，可以在 EXE 同目录分发 `image-rules/activity-atlas-labels.json` 和 `image-rules/activity-atlas-pixels.json`。这两个文件一起提供。每个列出的图集使用新版完整规则和像素基线，其余图集继续用内置规则。同一套 EXE 下次点「开启汉化」时会读取新文件并重新为匹配的素材生成补丁。
+```powershell
+./tools/Publish-Desktop.ps1 -SeedExecutable 'D:/DNFM-Localization/app/DnfmLocalization.exe' -OutputDirectory 'D:/DNFM-Localization/releases'
+```
+
+脚本拒绝覆盖既有 EXE。可用 `-TranslationMemory` 或 `-PackPath` 优先指定新版本数据。需要编辑旧数据时，使用 `DnfmLocalization.exe --export-build-inputs <尚不存在的目标目录>`。该操作只导出本程序内置的发布输入，不会找回旧测试场景、完整游戏备份或编辑历史。界面包仅包含桌面程序使用的条目。未设置 `storageRoot` 时，发布目录默认为 `output/release/`。
+
+新程序只在构建脚本文字且缓存未命中时，临时展开可随机读取的译文库，关闭文件即清理。在图片缓存未命中时，将模型展开到本次图片任务的工作目录，任务重试复用同一份文件，完成后清理。这样不会在每次启动时将整个大模型加载进内存。
+
+修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家无需安装 Python、韩语语言包或独立显卡。内置检测器不可用时尝试系统 OCR。数字或版面无法校验的图片可能保留原文。
+
+正式版中的图片规则已内置。维护者需要临时测试覆盖项时，可在 EXE 同目录放置 `image-rules/activity-atlas-labels.json` 和 `image-rules/activity-atlas-pixels.json`。这些覆盖文件只在本机生效。复核通过后将变更合入项目的图集规则，再重新生成单文件版。
 
 维护者可用 -TranslationMemory、-PackPath 和 -OutputDirectory 指定本地输入与发布目录。构建需要 PowerShell 7、支持 net8.0-windows 的 .NET SDK 和 uv。发布脚本用固定版本的 Python 依赖打包图片构建程序。构建机可用 -FallbackFont 指定已校验的 Noto Sans SC Medium 字体，或使用同版本系统字体。若未找到补字字体，脚本会警告并使用旧字库，发布前请检查缺字。补字在发布时完成，玩家无需安装字体。可通过 DNFM_TEST_UPDATED_RESOURCES 和 DNFM_TEST_UPDATED_BUNDLES 指向更新后原版 resources.assets 和 bundles 副本，验证应用与还原。
 

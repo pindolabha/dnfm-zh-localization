@@ -18,7 +18,7 @@ Copyright (c) 2019-     The OpenNMT Authors.
     details = ["""Offline image localization components
 
 M2M-100
-See translation-model/LICENSE and translation-model/README.md
+The model license and README appear at the beginning of this page.
 
 SentencePiece and PP-OCRv5 are provided under the Apache License 2.0.
 The complete Apache License is included with the OpenCV notices below.

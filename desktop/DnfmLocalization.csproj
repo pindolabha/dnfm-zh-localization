@@ -14,7 +14,11 @@
     <EmbeddedResource Include="../tools/config/text/resource-labels.json" LogicalName="ResourceLabels" />
     <EmbeddedResource Include="../tools/config/text/reviewed-ui.json" LogicalName="ReviewedUi" />
     <EmbeddedResource Include="$(ExpandedHudFontFile)" LogicalName="ExpandedHudFont" Condition="'$(ExpandedHudFontFile)' != ''" />
-    <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="Exists('$(TranslationMemoryFile)')" />
+    <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="'$(DesktopData)' == '' and Exists('$(TranslationMemoryFile)')" />
+    <EmbeddedResource Include="$(DesktopData)/*.br" Condition="'$(DesktopData)' != ''">
+      <LogicalName>Desktop.%(Filename)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
     <EmbeddedResource Include="$(UiPackFile)" LogicalName="BundledUiPack" Condition="'$(UiPackFile)' != ''" />
     <EmbeddedResource Include="$(ImageBuilderFile)" LogicalName="BundledImageBuilder" Condition="'$(ImageBuilderFile)' != ''" />
     <InternalsVisibleTo Include="DnfmLocalization.Tests" />
@@ -22,6 +26,7 @@
   <Target Name="RecordLocalizationResourceHashes" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
       <LocalizationInput Include="@(EmbeddedResource)" Condition="'%(EmbeddedResource.LogicalName)' != ''" />
+      <LocalizationInput Include="$(TranslationMemoryFile)" Condition="'$(DesktopData)' != ''" LogicalName="BundledTranslationMemory" />
     </ItemGroup>
     <GetFileHash Files="@(LocalizationInput)">
       <Output TaskParameter="Items" ItemName="HashedLocalizationInput" />

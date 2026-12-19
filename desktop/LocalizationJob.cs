@@ -33,7 +33,8 @@ internal static partial class LocalizationJob
 
     private static string ResourceHash(string name) => ResourceHashes.GetValueOrDefault(name, "-");
 
-    internal static bool HasBundledMemory => typeof(LocalizationJob).Assembly.GetManifestResourceInfo("BundledTranslationMemory") != null;
+    internal static bool HasBundledMemory => Embedded(MemoryFile) ||
+        typeof(LocalizationJob).Assembly.GetManifestResourceInfo("BundledTranslationMemory") != null;
 
     internal static Outcome Run(string game, string reports, Action<string> progress,
         Func<string, string> readMask = null, Func<Stream> openMemory = null, bool verifyOnly = false,
@@ -52,10 +53,9 @@ internal static partial class LocalizationJob
             if (!verifyOnly) CheckCanWrite();
             if (sessionMode && (beforeGame || afterUpdater))
                 return ApplyPreparedLaunch(game, reports, beforeGame, progress);
-            using var memory = openMemory == null
-                ? typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledTranslationMemory")
-                    ?? throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。")
-                : openMemory();
+            using var memory = openMemory?.Invoke();
+            if (openMemory == null && !HasBundledMemory)
+                throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。");
             using var fallback = typeof(LocalizationJob).Assembly.GetManifestResourceStream("FontFallback");
             using var reviewed = openMemory == null ? typeof(LocalizationJob).Assembly.GetManifestResourceStream("ReviewedUi") : null;
             string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
@@ -185,8 +185,11 @@ internal static partial class LocalizationJob
 
             DebugDiagnostics.Log("PACK cache miss; building");
             if (!sessionMode) progress("正在生成汉化资源…");
-            var pack = WindowsLocalizationPack.BuildFromMemory(sourceGroup, sourceIndex,
-                (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, translatedFont ? null : fallback, reviewed);
+            WindowsLocalizationPack.Result pack;
+            using (var bundledMemory = openMemory == null ? OpenBundledMemory() : null)
+                pack = WindowsLocalizationPack.BuildFromMemory(sourceGroup, sourceIndex,
+                    (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), bundledMemory ?? memory,
+                    translatedFont ? null : fallback, reviewed);
             var summary = new Summary(pack.ChangedRows, pack.ChangedTables, pack.UnmatchedRows,
                 pack.ChangedSourceRows, pack.PreservedRows, pack.FallbackRows);
             string outputGroupHash = Digest(pack.Group), outputIndexHash = Digest(pack.Index);
