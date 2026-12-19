@@ -5,7 +5,8 @@ from pathlib import PurePosixPath
 import re
 
 
-NON_IMAGE_UI = ("ui_scene_", "ui_prefab_", "ui_material_", "ui_mesh_", "ui_shader_", "ui_font_")
+SCENE_FAMILIES = {"scene", "prefab"}
+NON_IMAGE_UI = SCENE_FAMILIES | {"material", "mesh", "shader", "font", "animation"}
 PAGE_TYPES = re.compile(
     r"event|attendance|pass|shop|pkg|charge|premium|vending|magicallock|"
     r"armory|dungeon|quest|request|commission|mission|proofarena|schedul|calendar|"
@@ -13,10 +14,17 @@ PAGE_TYPES = re.compile(
 )
 
 
+def ui_family(name):
+    # Both ui_prefab.npk and ui_prefab_dialog.npk hold serialized labels.
+    if name.startswith("ui_") and name.endswith(".npk") and not name.endswith(".unity.npk"):
+        return name[3:-4].partition("_")[0]
+    return None
+
+
 def is_search_image(name):
     """Let the Unity layout, not a list of individual event names, decide."""
     return (name.endswith(".npk") and not name.endswith(".unity.npk") and (
-        name.startswith("ui_") and not name.startswith(NON_IMAGE_UI)
+        name.startswith("ui_") and ui_family(name) not in NON_IMAGE_UI
         or name.startswith("sprite_ui_")
         or name.startswith("sprite_ugui_") and "spine" not in name))
 

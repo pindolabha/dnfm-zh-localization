@@ -5,11 +5,12 @@ import struct
 
 import UnityPy
 
+from atlas_discovery import SCENE_FAMILIES, ui_family
 from image_localization import HAN, normalize
 from image_ocr import HANGUL, read_json
 from korean_lines import compact, translate_line
 from smart_image_ocr import ui_phrases
-from offline_translation import lookup_label
+from offline_translation import COUNTERS, NUMERIC, lookup_label
 from ui_translation import compositional_label
 
 
@@ -29,8 +30,7 @@ def is_ui_sublayer(name):
 def is_ui_scene(name):
     # Suffixes like "window", "window2", "ui" and "sublayer" vary by
     # release. Only text_fields() authorizes a specific component layout.
-    return (name.startswith(("ui_scene_", "ui_prefab_")) and name.endswith(".npk")
-            and not name.endswith(".unity.npk"))
+    return ui_family(name) in SCENE_FAMILIES
 
 
 def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
@@ -47,7 +47,15 @@ def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
                 if TEXT_TOKENS.findall(before) != TEXT_TOKENS.findall(after) or "\0" in after:
                     continue
                 key = normalize(before)
-                translations[key] = after if key not in translations or translations[key] == after else None
+                previous = translations.setdefault(key, after)
+                if previous and previous != after:
+                    # Indentation and line wrapping are not alternative meanings.
+                    # Only fold spacing between Chinese characters, never markup.
+                    if (re.fullmatch(r"[㐀-鿿\s]+", previous + after)
+                            and "".join(previous.split()) == "".join(after.split())):
+                        translations[key] = min((previous.strip(), after.strip()), key=lambda t: (len(t), t))
+                    else:
+                        translations[key] = None
     translations.update({normalize(before): after for before, after in read_json(glossary_path).items()})
     translations.update({normalize(before): after for before, after in read_json(scene_path)})
     translations.update(extra_terms)
@@ -75,21 +83,80 @@ def text_fields(env):
         yield obj, raw, end, before
 
 
+def _blocked(key, translations):
+    if isinstance(translations, dict):
+        return key in translations and translations[key] is None
+    return key in getattr(translations, "ambiguous", ())
+
+
+def _plain_label(text, translations):
+    key = normalize(text)
+    if target := translations.get(key):
+        return target
+    if _blocked(key, translations) or not re.fullmatch(r"[가-힣0-9 !?,.]{1,48}", text):
+        return None
+    simple = compact(text)
+    pair = ui_phrases().get(simple) or translate_line(simple, ui_phrases())
+    if pair and NUMERIC.findall(text) == NUMERIC.findall(pair[1]):
+        return pair[1]
+    if labels := getattr(translations, "labels", None):
+        return lookup_label(text, labels, ui_phrases()) or compositional_label(text, labels)
+    return None
+
+
+# Keep the surrounding syntax verbatim. In particular, don't re-serialize
+# colours or substitute a literal quantity for a script placeholder.
+DECORATION = re.compile(r"</?(?:color|size|b|i)(?:=[#0-9A-Fa-f]+)?>|\{[0-9]+(?::[0-9.,#A-Za-z]+)?\}|%[0-9.]*[dfs]")
+KOREAN_LABEL = re.compile(r"[가-힣]+(?: +[가-힣]+)*")
+
+
+def scene_label(before, translations):
+    """Translate a whole field or leave it alone. No model sees serialized data."""
+    if target := _plain_label(before, translations):
+        return target
+    if len(before) > 128 or _blocked(normalize(before), translations):
+        return None
+    visible = DECORATION.sub("", before)
+    if not re.fullmatch(r"[가-힣0-9 \t\r\n.,%:/~+()\[\]!?×\-]+", visible):
+        return None
+    if not re.search(r"[\d{}<>:%\n]", before):
+        return None
+    if "일" in visible and re.search(r"\d[./-]\d", visible):
+        # A day of the month must not turn into a number of days.
+        if re.search(r"\d\s*일(?:\s|$)", visible):
+            return None
+    # A single caption plus values per line. Don't concatenate independently
+    # translated fragments of prose split by a rich text tag.
+    parts, start, captions = [], 0, 0
+    for m in KOREAN_LABEL.finditer(before):
+        gap = before[start:m.start()]
+        if "\n" in gap:
+            captions = 0
+        word = m.group()
+        if word in COUNTERS and re.search(r"(?:[0-9}]|%[0-9.]*[df])(?:</[a-z]+>)*\+?\s*$", gap):
+            value = COUNTERS[word]
+        else:
+            captions += 1
+            if captions > 1 or _blocked(word, translations) or word in COUNTERS and re.search(r"\d", gap):
+                return None
+            value = _plain_label(word, translations)
+        if not value or not re.fullmatch(r"[㐀-鿿· ]{1,32}", value):
+            return None
+        parts.extend((gap, value))
+        start = m.end()
+    result = "".join(parts) + before[start:]
+    if (not parts or NUMERIC.findall(before) != NUMERIC.findall(result)
+            or TEXT_TOKENS.findall(before) != TEXT_TOKENS.findall(result)):
+        return None
+    return result
+
+
 def patch_scene_text(original, translations):
     env = UnityPy.load(original)
     changed = {}
     pending = {}
     for obj, raw, end, before in text_fields(env):
-        after = translations.get(normalize(before))
-        if not after and re.fullmatch(r"[가-힣0-9 !?,.]+", before):
-            key = compact(before)
-            pair = ui_phrases().get(key) or translate_line(key, ui_phrases())
-            if pair:
-                after = pair[1]
-            elif (labels := getattr(translations, "labels", None)) and len(before) <= 48:
-                # Same verified terms and number slots as the image layer.
-                # Never send serialized scene strings to the model.
-                after = lookup_label(before, labels, ui_phrases()) or compositional_label(before, labels)
+        after = scene_label(before, translations)
         if not after or TEXT_TOKENS.findall(before) != TEXT_TOKENS.findall(after):
             pending.setdefault(before, str(obj.path_id))
             continue

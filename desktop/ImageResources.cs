@@ -15,9 +15,15 @@ internal static partial class LocalizationJob
         byte[] Terms, HashSet<string> ExplicitNames, SortedDictionary<string, string> Files, string TranslationModel,
         string PendingText = null);
     internal sealed class ImagePreparationException(string message, Exception inner) : IOException(message, inner);
-    internal static bool IsUiScene(string name) =>
-        name.EndsWith(".npk", StringComparison.Ordinal) && !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
-        (name.StartsWith("ui_scene_", StringComparison.Ordinal) || name.StartsWith("ui_prefab_", StringComparison.Ordinal));
+    private static string UiFamily(string name)
+    {
+        if (!name.StartsWith("ui_", StringComparison.Ordinal) || !name.EndsWith(".npk", StringComparison.Ordinal)
+            || name.EndsWith(".unity.npk", StringComparison.Ordinal)) return null;
+        int end = name.IndexOf('_', 3);
+        return name[3..(end < 0 ? name.Length - 4 : end)];
+    }
+
+    internal static bool IsUiScene(string name) => UiFamily(name) is "scene" or "prefab";
 
     // Keep discovery aligned with atlas_discovery.py. The worker must still
     // verify the texture layout and source pixels before touching any asset.
@@ -25,9 +31,7 @@ internal static partial class LocalizationJob
         name.EndsWith(".npk", StringComparison.Ordinal) && !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
         (name.StartsWith("sprite_ui_", StringComparison.Ordinal) ||
          name.StartsWith("sprite_ugui_", StringComparison.Ordinal) && !name.Contains("spine", StringComparison.Ordinal) ||
-         name.StartsWith("ui_", StringComparison.Ordinal) && !IsUiScene(name) &&
-         !name.StartsWith("ui_material_", StringComparison.Ordinal) && !name.StartsWith("ui_mesh_", StringComparison.Ordinal) &&
-         !name.StartsWith("ui_shader_", StringComparison.Ordinal) && !name.StartsWith("ui_font_", StringComparison.Ordinal));
+         UiFamily(name) is not (null or "scene" or "prefab" or "material" or "mesh" or "shader" or "font" or "animation"));
 
     private static ImageInputs GetImageInputs(string game)
     {

@@ -16,14 +16,15 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 import desktop_image_ocr as ocr
 import image_checks
+from activity_titles import translate_caption
 from atlas_discovery import is_search_image
 from atlas_geometry import standalone_textures
-from event_scene_text import is_ui_scene
+from event_scene_text import is_ui_scene, scene_label
 from image_detector import find_lines
 from detected_text import _plain_background, _translucent_panel
 from image_patterns import compound, phrase_patterns, productive_parts, templates, fill_pattern
 from image_reuse import evidence, RecipeIndex, reviewed_art
-from offline_translation import complete_line, consistent_terms, lookup_label
+from offline_translation import complete_line, consistent_terms, lookup_label, safe_translation
 from ocr_consensus import resolve
 from smart_image_ocr import _join, _stacked_phrases, _trailing_symbol, recognize_batch
 from ui_translation import anchors, compositional_label, translate_ui
@@ -51,13 +52,14 @@ def record(image, rule, unresolved=False):
 
 class UpdateImagesTest(unittest.TestCase):
     def test_ui_discovery_is_independent_of_event_or_window_suffix(self):
-        for name in ("ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk"):
+        for name in ("ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk", "ui_prefab.npk"):
             self.assertTrue(is_ui_scene(name))
             self.assertFalse(is_search_image(name))
         for name in ("ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk"):
             self.assertTrue(is_search_image(name))
             self.assertFalse(is_ui_scene(name))
-        for name in ("ui_shader_new.npk", "ui_scene_test.unity.npk", "sprite_ugui_spine.npk", "sound.npk"):
+        for name in ("ui_shader_new.npk", "ui_mesh.npk", "ui_animation.npk", "ui_material.npk",
+                     "ui_scene_test.unity.npk", "sprite_ugui_spine.npk", "sound.npk"):
             self.assertFalse(is_ui_scene(name) or is_search_image(name))
 
     def test_dense_sheet_processes_every_row_including_the_last(self):
@@ -82,6 +84,28 @@ class UpdateImagesTest(unittest.TestCase):
         self.assertNotIn("word:#보기", phrase_patterns(terms.lines))
         self.assertEqual(compositional_label("장비 구매 가능", terms), None)
 
+    def test_complete_scene_counters_and_markup_survive_without_partial_sentences(self):
+        terms = {"남은 시간": "剩余时间", "주간 횟수": "每周次数", "항마력": "抗魔值", "보스": "领主",
+                 "구매": None, "버튼": "开关{1}"}
+        expected = {
+            "남은 시간:15시간": "剩余时间:15小时",
+            "남은 시간:<color=#FF1010>5</color>일": "剩余时间:<color=#FF1010>5</color>天",
+            "주간 횟수 2/2회": "每周次数 2/2次",
+            "항마력 : 32,924": "抗魔值 : 32,924",
+            "주간 횟수 {0}/{1}회": "每周次数 {0}/{1}次",
+            "<color=#FF00FF>보스</color>": "<color=#FF00FF>领主</color>",
+            "15시간 03분 08초": "15小时 03分钟 08秒",
+            "99999+개": "99999+个",
+            "9,999원": "9,999韩元",
+            "3위": "3名",
+            "보스\n항마력 +1": "领主\n抗魔值 +1",
+        }
+        for source, target in expected.items():
+            self.assertEqual(scene_label(source, terms), target, source)
+        for source in ("보스 3 정체불명", "구매", "구매: 3개", "보스<color=#ff0000>항마력</color>",
+                       "2027.12.19일", "보스 {ID}", "버튼: 4", "남은 시간 3일 + 알수없음", "<foo=보스>4개</foo>"):
+            self.assertIsNone(scene_label(source, terms), source)
+
     def test_protected_nouns_survive_particles_and_model_reordering_is_rejected(self):
         source = "오늘 던전에서 획득한 코인"
         glossary = Obj(lines={"던전": ("던전","地下城"), "던전에서": ("던전에서","在地下城"),
@@ -96,6 +120,37 @@ class UpdateImagesTest(unittest.TestCase):
             actual = translate_ui([source,source], translator, glossary, {})
             self.assertEqual(actual, {source: "今天在地下城获得的硬币"} if accepted else {})
             self.assertEqual(translator.translate.call_args.args[0], [masked])
+
+    def test_model_cannot_turn_a_friend_into_a_chapter_or_year(self):
+        terms = Obj(lines={"친구": ("친구","好友")}, patterns={"^친구":"好友"})
+        source = "친구를 초대하세요!"
+        for bad in ("第731章邀请你!", "731年邀请你!", "第731号请你!"):
+            for other, expected in (("邀请律师!", {source:"邀请好友!"}), ("请律师回来!", {}), ("邀请!", {})):
+                translator = Mock()
+                translator.translate.side_effect = [
+                    {source:"邀请朋友!"}, {"731를 초대하세요!":bad},
+                    {"의사를 초대하세요!":"邀请医生!", "변호사를 초대하세요!":other}]
+                self.assertEqual(translate_ui([source], translator, terms, {}), expected)
+
+    def test_control_repacked_as_a_sprite_can_use_its_scene_caption(self):
+        glossary = ocr.ImageTerms({"페이즈": "阶段"}, {})
+        glossary.patterns = {"^페이즈": "阶段"}
+        glossary.captions = {"초기화": "重置", "나가기": "离开", "횟수 5": "次数 6", "골드": "<b>金币</b>"}
+        self.assertEqual(lookup_label("나가기", glossary), "离开")
+        self.assertEqual(lookup_label("초기화", glossary), "重置")
+        self.assertEqual(lookup_label("[페이즈17]", glossary), "[阶段17]")
+        self.assertIsNone(lookup_label("횟수 5", glossary))
+        self.assertIsNone(lookup_label("골드", glossary))
+
+    def test_future_script_titles_go_through_the_same_glossary_and_protection(self):
+        glossary = ocr.ImageTerms({"던전": "地下城", "입장": "进入"}, {})
+        glossary.patterns = {"^던전":"地下城"}
+        translator = Mock()
+        self.assertEqual(translate_caption("제78회", glossary, {}, translator), ("第78届", False))
+        translator.translate.assert_not_called()
+        source = "던전에서 만나요"
+        translator.translate.side_effect = [{source: "在丹麦见"}, {"731에서 만나요": "在731见"}]
+        self.assertEqual(translate_caption(r"던전에서\n만나요", glossary, {}, translator), ("在地下城见", True))
 
     def test_reviewed_content_renames_never_inherit_clear_or_conflicting_rules(self):
         im = Image.new("RGBA", (180,48), "#204153")
@@ -274,15 +329,31 @@ class UpdateImagesTest(unittest.TestCase):
         reader.read_text.return_value = ("9단계 목표", .99)
         self.assertEqual(resolve("8단계 목표", .87, (0, 0, *image.size), image, reader,
                                  {"9단계 목표": "9阶段目标"}.get, {}), (None, None))
+        # A dictionary containing both alternatives must not bypass consensus.
+        known = {"8단계 목표": "8阶段目标", "9단계 목표": "9阶段目标"}.get
+        self.assertEqual(resolve("8단계 목표", .99, (0, 0, *image.size), image, reader, known, {}), (None, None))
+        reader.read_text.return_value = ("8단계 목표", .97)
+        self.assertEqual(resolve("8단계 목표", .95, (0, 0, *image.size), image, reader, known, {})[1], "8阶段目标")
+        reader.read_text.return_value = ("5일", .97)
+        self.assertEqual(resolve("5일", .95, (0, 0, *image.size), image, reader, {"5일": "5天"}.get, {})[1], "5天")
 
     def test_no_blind_machine_translation_of_partial_names(self):
-        for phrase in ("사일리지샴", "증명의", "돌아 온", "법부이 지원4", "보상근배로!", "화이트임페리얼오라(단일타입)"):
+        for phrase in ("사일리지샴", "증명의", "돌아 온", "법부이 지원4", "보상근배로!", "화이트임페리얼오라(단일타입)",
+                       "게임 오버", "마를다스리는자", "추출에 필요한", "바람의나라 30주년 기념!"):
             self.assertFalse(complete_line(phrase), phrase)
         for phrase in ("지금 바로 참여하세요", "내일 또 만나요", "오늘도 좋은 하루", "친구를 초대하세요!"):
             self.assertTrue(complete_line(phrase), phrase)
         terms = {"아바타": ("아바타", "装扮")}
         self.assertFalse(consistent_terms("아바타 선택하기", "选择阿瓦塔", terms))
         self.assertTrue(consistent_terms("아바타 선택하기", "选择装扮", terms))
+        self.assertFalse(safe_translation("중복 입장 불가", "重复入口火"))
+        self.assertTrue(safe_translation("중복 입장 불가", "不可重复进入"))
+        translator = Mock()
+        self.assertEqual(translate_ui(["게임 오버"], translator, Obj(lines={}), {}), {})
+        translator.translate.assert_not_called()
+        terms = Obj(lines={"키리": ("키리","凯丽"), "보조장비": ("보조장비","辅助装备")})
+        self.assertEqual(compositional_label("키리의 보조장비", terms), "凯丽的辅助装备")
+        self.assertIsNone(compositional_label("키리의 장비모양", terms))
 
     def test_reuse_follows_pixels_not_sprite_name_and_detects_conflicts(self):
         original = Image.new("RGBA", (280, 98), "#d3be47")
@@ -426,6 +497,45 @@ class UpdateImagesTest(unittest.TestCase):
         with patch.object(builder, "draw_label", side_effect=RuntimeError("bad allocation")):
             with self.assertRaises(MemoryError):
                 builder.patch_texture(None, texture, edits, None, {}, {}, reject)
+
+    def test_oversize_ocr_box_does_not_discard_other_lines_on_the_same_sprite(self):
+        original = Image.new("RGBA", (120,64), "black")
+        edited = Image.new("RGBA", original.size, "red")
+        rejected = Mock()
+        rules = [label("page"), label("page", "下一条", (12, 41, 68, 55))]
+        with patch.object(builder, "draw_label", side_effect=[ValueError("does not fit"), edited]):
+            self.assertIs(builder._apply_labels(original, rules, None, rejected), edited)
+        self.assertEqual(rejected.call_count, 1)
+        with patch.object(builder, "draw_label", side_effect=RuntimeError("bad allocation")):
+            with self.assertRaises(MemoryError):
+                builder._apply_labels(original, rules, None, rejected)
+        rules[0][2] = "clear"
+        with patch.object(builder, "draw_label", side_effect=[edited, ValueError("does not fit")]):
+            with self.assertRaises(ValueError):
+                builder._apply_labels(original, rules, None, rejected)
+
+    def test_raw_rows_keep_orientation_neighbours_and_stream_bounds(self):
+        for fmt, mode in ((3, "RGB"), (4, "RGBA")):
+            before = Image.new("RGBA", (5,3), "black")
+            before.putpixel((0,0), (23, 62, 48, 255))
+            after = before.copy()
+            after.putpixel((1,0), (77, 55, 99, 255))
+            after.putpixel((4,2), (36, 26, 83, 255))
+            raw = before.transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert(mode).tobytes()
+            tex = Obj(m_Name="new", m_TextureFormat=fmt, m_MipCount=1, m_Width=5, m_Height=3,
+                      m_StreamData=Obj(path="archive/raw.resS", offset=3, size=len(raw)),
+                      object_reader=Obj(path_id=17))
+            resource = Obj(bytes=b"abc"+raw+b"suffix", flags=8)
+            bundle = Obj(files={"raw.resS": resource})
+            neighbour = Obj(m_RenderDataKey=10, m_RD=Obj(texture=Obj(m_FileID=0, m_PathID=17),
+                              textureRect=Obj(x=4,y=0,width=1,height=1)))
+            builder.write_texture(bundle, tex, before, after, {}, {"other":neighbour}, {})
+            result = bundle.files["raw.resS"]
+            after.putpixel((4,2), before.getpixel((4,2)))
+            self.assertEqual(result.flags, 8)
+            self.assertEqual(result.bytes, b"abc"+after.transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert(mode).tobytes()+b"suffix")
+            with self.assertRaisesRegex(ValueError, "pixel layout"):
+                builder.write_texture(bundle, tex, before, after, {}, {}, {})
 
     def test_static_textures_exclude_atlas_pages_frames_and_shared_streams(self):
         def texture(n, name="label", offset=None):

@@ -184,7 +184,7 @@ def sprite_edits(sprites, entries, prefix, rules):
 def shared_blocks(texture, edits, sprites, atlas_entries):
     """Mark compression blocks also occupied by any untouched sprite."""
     width, height = texture.m_Width, texture.m_Height
-    protected = Image.new("L", (width // 4, height // 4))
+    protected = Image.new("L", ((width+3) // 4, (height+3) // 4))
     draw = ImageDraw.Draw(protected)
     pixels = Image.new("L", (width, height))
     pixel_draw = ImageDraw.Draw(pixels)
@@ -226,6 +226,24 @@ def clear_shared_alpha(block, x, y, original, edited, protected):
 RECOVERABLE = (OSError, ValueError, KeyError, IndexError, AttributeError, RuntimeError, NotImplementedError)
 
 
+def _apply_labels(image, rules, font, reject):
+    # OCR boxes are independent. Hand-authored layers (e.g. erase then add
+    # a heading) must succeed together, or we would leave a blank graphic.
+    if reject is None or len(rules) <= 1 or any(row[2] != "ocr-label" for row in rules):
+        for row in rules:
+            image = draw_label(image, row, font)
+        return image
+    applied = 0
+    for row in rules:
+        try:
+            image = draw_label(image, row, font)
+            applied += 1
+        except RECOVERABLE as error:
+            raise_on_memory_error(error)
+            reject(row[0], f"OCR box {row[6].get('box')}: {error}")
+    return image if applied else None
+
+
 def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries, reject=None):
     source = texture.image.convert("RGBA")
     h = source.height
@@ -245,8 +263,9 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries, rej
             visible = expected.getchannel("A").point(lambda value: 255 if value else 0)
             if any(ImageChops.multiply(channel, visible).getbbox() for channel in difference.split()):
                 raise ValueError(f"Visible sprite crop does not match Unity export: {sprite_name}")
-            for rule in rules:
-                crop = draw_label(crop, rule, font_file)
+            crop = _apply_labels(crop, rules, font_file, reject)
+            if crop is None:
+                continue
             if flipped:
                 crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             edited.paste(crop, box)
@@ -263,6 +282,18 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries, rej
     return approved
 
 
+def _replace_stream(bundle, name, output):
+    resource = EndianBinaryReader(bytes(output))
+    resource.flags = bundle.files[name].flags
+    bundle.files[name] = resource
+
+
+def _raw_pixels(image, mode):
+    if mode == "RGB" and image.getchannel("A").getextrema() != (255, 255):
+        raise ValueError("An RGB24 texture cannot store transparent edits")
+    return image.convert(mode).tobytes("raw", mode, 0, -1)
+
+
 def write_texture(bundle, texture, source, edited, protected_edits, sprites, atlas_entries):
     stream = texture.m_StreamData
     name = stream.path.rsplit("/", 1)[-1]
@@ -270,15 +301,33 @@ def write_texture(bundle, texture, source, edited, protected_edits, sprites, atl
     block_bytes = 8 if texture.m_TextureFormat == 10 else 16
     if (not supported_texture(texture) or name not in bundle.files
             or source.size != (w, h) or edited.size != source.size):
-        raise ValueError(f"Unexpected compressed resource: {texture.m_Name}")
+        raise ValueError(f"Unexpected texture resource: {texture.m_Name}")
     binary = bundle.files[name].bytes
+    if len(binary) < stream.offset + stream.size:
+        raise ValueError("Texture stream size mismatch")
     difference = ImageChops.difference(source, edited)
     dirty = difference.getbbox(alpha_only=False)
     if dirty is None:
         raise ValueError(f"No edits in {texture.m_Name}")
+    if texture.m_TextureFormat in (3, 4):
+        # Standalone sprites are also shipped uncompressed, including banners
+        # with odd dimensions. Verify the channel order, stride and origin
+        # against every original byte before replacing just this substream.
+        mode = "RGB" if texture.m_TextureFormat == 3 else "RGBA"
+        area = slice(stream.offset, stream.offset + stream.size)
+        if _raw_pixels(source, mode) != binary[area]:
+            raise ValueError("Unrecognized raw pixel layout")
+        _, protected = shared_blocks(texture, protected_edits, sprites, atlas_entries)
+        encoded = _raw_pixels(Image.composite(source, edited, protected), mode)
+        if len(encoded) != stream.size or encoded == binary[area]:
+            raise ValueError("No safe raw texture edits")
+        output = bytearray(binary)
+        output[area] = encoded
+        _replace_stream(bundle, name, output)
+        return
     pack = etcpak.compress_bc1 if block_bytes == 8 else etcpak.compress_bc3
     encoded = pack(edited.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes(), w, h)
-    if len(encoded) != stream.size or len(binary) < stream.offset + stream.size:
+    if len(encoded) != stream.size:
         raise ValueError("Texture stream size mismatch")
     output = bytearray(binary)
     block_mask, pixel_mask = shared_blocks(texture, protected_edits, sprites, atlas_entries)
@@ -305,9 +354,7 @@ def write_texture(bundle, texture, source, edited, protected_edits, sprites, atl
                     )
                 else:
                     output[start:start + block_bytes] = encoded[offset:offset + block_bytes]
-    resource = EndianBinaryReader(bytes(output))
-    resource.flags = bundle.files[name].flags
-    bundle.files[name] = resource
+    _replace_stream(bundle, name, output)
 
 
 def build_standalone(env, name, candidates, font, skipped):
@@ -323,11 +370,12 @@ def build_standalone(env, name, candidates, font, skipped):
             before = texture.image.convert("RGBA")
             if sha(before.tobytes()) != digest:
                 continue
-            after = before
-            for rule in rules:
-                if rule[0] != key or rule[2] != "ocr-label":
-                    raise ValueError("Unsupported standalone texture recipe")
-                after = draw_label(after, rule, font)
+            if any(rule[0] != key or rule[2] != "ocr-label" for rule in rules):
+                raise ValueError("Unsupported standalone texture recipe")
+            after = _apply_labels(before, rules, font,
+                                  lambda sprite, warning: skipped.append(f"{name}: {sprite}: {warning}"))
+            if after is None:
+                continue
             write_texture(env.file, texture, before, after, {}, {}, {})
             originals[key] = digest
         except RECOVERABLE as error:

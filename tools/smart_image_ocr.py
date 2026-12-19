@@ -248,7 +248,7 @@ def proposals(image, glossary, detector, reader, previous=(), hits=None, sprite=
             HANGUL.search(t) and p >= .55 and b[3]-b[1] >= image.height*.28
             for t, p, b in hits)):
         models = getattr(glossary, "models", None)
-        banner = heading(image, hits, detector, reader, ui_phrases(), models[2] if models else None)
+        banner = heading(image, hits, detector, reader, ui_phrases(), models[2] if models else None, glossary)
         if banner:
             return [banner], []
     # Decorations beside text and stylized numerals can merge into the
@@ -388,7 +388,8 @@ def recognize_batch(pending, outcomes, glossary, font):
             raise_on_memory_error(error)
             outcomes[name]["errors"] += 1
             outcomes[name]["review"].append({"sprite": sprite, "reason": "detection-failed", "detail": str(error)[:140]})
-    generated = translate_ui(untranslated, translator, glossary, ui_phrases())
+    modifiers = {p["modifier"] for _, _, _, _, items, _, _ in plans for p in items if "modifier" in p}
+    generated = translate_ui(untranslated, translator, glossary, ui_phrases(), modifiers=modifiers)
     for name, sprite, fingerprint, image, items, uncertain, kept in plans:
         outcome = outcomes[name]
         rules = []

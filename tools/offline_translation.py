@@ -14,6 +14,9 @@ from korean_lines import compact, translate_line
 
 HANGUL = re.compile(r"[가-힣]")
 NUMERIC = re.compile(r"[0-9]+(?:[.,][0-9]+)*|[%+]")
+COUNTERS = {"시간": "小时", "일": "天", "분": "分钟", "초": "秒", "개": "个",
+            "명": "人", "회": "次", "점": "点", "장": "张", "레벨": "级", "단계": "阶段",
+            "위": "名", "원": "韩元", "종": "种", "마리": "只"}
 RESULTS = {"성공": "{}成功", "실패": "{}失败", "유지": "维持{}", "추천": "推荐{}", "완료": "{}完成"}
 MODEL_MANIFEST = Path(__file__).with_name("config") / "text/image-model.json"
 
@@ -40,6 +43,10 @@ def safe_translation(source, result):
     for suffix, template in RESULTS.items():
         if compact(source).rstrip("!.").endswith(suffix) and template.format("") not in result:
             return False
+    # Reversing an instruction is worse than leaving the original visible.
+    if re.search(r"(?:불가|불가능|금지|하지마세요|할수없습니다)[.!?~]*$", compact(source)):
+        if not re.search(r"不|无[法权]|禁止|请勿|别|未能", result):
+            return False
     return bool(HAN.search(result) and not re.search(r"[가-힣ㄱ-ㅣa-zA-Z\\{}<>\r\n\x00-\x1f�⁇]", result)
                 and NUMERIC.findall(source) == NUMERIC.findall(result)
                 and len(result) <= min(100, len(compact(source))*2+3)
@@ -57,15 +64,19 @@ def complete_line(source):
     value = source.rstrip(" !?.~")
     if not eligible(source) or not value:
         return False
-    if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는)$", value):
+    if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는|할수록|하여|라면|필요한|려면|지만|거나|얻은|찾는)$", value):
         return False
-    if re.search(r"(?:세요|해요|아요|어요|나요|와요|합니다|입니다|하세요|하기|받기|보기|자|습니다)$", value):
+    if re.search(r"(?:세요|해요|아요|어요|나요|와요|예요|에요|하기|받기|보기|하자|보자|가자|니다|하라)$", value):
         return True
     if len(HANGUL.findall(value)) < 4 or len(value.split()) < 2:
         return False
     if NUMERIC.search(value) and len(HANGUL.findall(value)) < 7:
         return False
-    return not re.fullmatch(r"[가-힣]\s+.*", value)
+    # A space inside an unfamiliar logo or proper name is not sentence
+    # context. Look for a predicate or a modifier with a following noun.
+    return (not re.fullmatch(r"[가-힣]\s+.*", value)
+            and len(value.split()) >= 3
+            and bool(re.search(r"[가-힣](?:은|는|한|된|을|를|에서|에게|이며|마다|하면|으로)\s+[가-힣]", value)))
 
 
 def consistent_terms(source, result, phrases):
@@ -152,6 +163,20 @@ def lookup_label(source, glossary, phrases=None):
     source = normalize(source)
     target = glossary.get(source)
     key = compact(source)
+    # Some controls move from a Text component to a bitmap after an update.
+    # Reuse the exact in-game caption if its punctuation and values are safe.
+    if (not target and (captions := getattr(glossary, "captions", None))
+            and re.fullmatch(r"[가-힣0-9 \[\]():,!?%+.~\-]{2,80}", source)):
+        caption = captions.get(source)
+        if caption and re.fullmatch(r"[㐀-鿿0-9 \[\]():,!?%+.~，。？！：（）\-]{1,88}", caption):
+            target = caption
+    if not target and (bracket := re.fullmatch(r"\[([가-힣0-9 ]{2,24})\]", source)):
+        inside = lookup_label(bracket[1], glossary, phrases)
+        if inside:
+            target = f"[{inside}]"
+    if not target and (unit := re.fullmatch(r"(\d+(?:,\d{3})*\+?)\s*([가-힣]+)", source)):
+        if unit[2] in COUNTERS and unit[2] != "단계":
+            target = unit[1] + COUNTERS[unit[2]]
     if not target:
         pair = translate_line(key, glossary.lines)
         if pair:
@@ -179,16 +204,18 @@ def lookup_label(source, glossary, phrases=None):
                 (r"시즌(\d{1,3})", "第{}季"),
                 (r"제(\d{1,4})회", "第{}届"),
                 (r"(\d{1,2})주년패스", "{}周年通行证"),
-                (r"(\d{1,4})회차", "第{}次"),
-                (r"(\d{1,4})시간", "{}小时"),
-                (r"(\d{1,4})일", "{}天"),
-                (r"(\d{1,4})분", "{}分钟"),
-                (r"(\d{1,4})초", "{}秒")):
+                (r"(\d{1,4})회차", "第{}次")):
             if m := re.fullmatch(pattern, key):
                 target = template.format(*m.groups())
                 break
     if not target:
         target = fill_pattern(source, getattr(glossary, "patterns", None))
+    if (not target and (numbered := re.fullmatch(r"([가-힣]{2,10})(\d{1,3})", key))
+            and (patterns := getattr(glossary, "patterns", None))):
+        noun = glossary.lines.get(numbered[1])
+        if (noun and re.fullmatch("[㐀-鿿]{2,8}", noun[1])
+                and patterns.get("^"+numbered[1]) == noun[1]):
+            target = noun[1] + numbered[2]
     if target and not HANGUL.search(target) and HAN.search(target) and NUMERIC.findall(source) == NUMERIC.findall(target):
         return target
     return None

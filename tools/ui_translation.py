@@ -4,7 +4,7 @@ import re
 
 from image_patterns import compound, noun_list
 from korean_lines import compact
-from offline_translation import NUMERIC, consistent_terms, safe_translation
+from offline_translation import NUMERIC, complete_line, consistent_terms, safe_translation
 
 # Grammatical particles belong to the surrounding sentence, not to the name.
 PARTICLES = ("에게서", "에서도", "에서는", "에게", "에서", "으로", "에는", "에도",
@@ -85,14 +85,50 @@ def _valid(source, result, words):
     return all(result.count(k) >= amount for k, amount in counts.items())
 
 
-def translate_ui(sources, translator, glossary, phrases):
+def _restore_numbers(template, text, replacements):
+    if not text or NUMERIC.findall(template) != NUMERIC.findall(text):
+        return None
+    for marker, noun in replacements.items():
+        # The decoder sometimes expands a bare marker into a chapter number,
+        # date or quantity. Surviving digits alone do not prove a valid slot.
+        if re.search(rf"(?:第|编号|号码)\s*{marker}|{marker}\s*[年月日章节号岁时分秒元万亿个名]", text):
+            return None
+        text = text.replace(marker, noun)
+    return re.sub(r"(?<=[㐀-鿿]) +(?=[㐀-鿿])", "", text)
+
+
+def _probes(source, words):
+    """Check a single declined noun with two independent lexical substitutions."""
+    if len(words) != 1:
+        return ()
+    left, right, target = words[0]
+    tail = source[right:]
+    if tail.startswith(("에서", "에 ", "으로 ")):
+        examples = (("도서관", "图书馆"), ("기차역", "火车站"))
+    elif tail.startswith(("에게", "와 ", "과 ")) or "초대" in tail:
+        examples = ((("학생", "学生"), ("선생님", "老师")) if tail.startswith(("을", "과"))
+                    else (("의사", "医生"), ("변호사", "律师")))
+    elif tail.startswith(("을 ", "은 ", "이 ")):
+        examples = (("선물", "礼物"), ("연필", "铅笔"))
+    elif tail.startswith(("를 ", "는 ", "가 ")):
+        examples = (("자동차", "汽车"), ("컴퓨터", "电脑"))
+    else:
+        return ()
+    if any(src in source or dst in target for src, dst in examples):
+        return ()
+    return [(source[:left] + src + tail, dst) for src, dst in examples]
+
+
+def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
     """Retry only sentences for which the model mistranslated a known term.
 
     Never replace a guessed word in the Chinese result. Translate the surrounding
     Korean with protected slots, require every marker exactly once and in order,
     then recheck the original numbers and every restored noun.
     """
-    unique = list(dict.fromkeys(sources))
+    unique = [s for s in dict.fromkeys(sources) if complete_line(s) or s in modifiers]
+    if not unique:
+        return {}
     direct = translator.translate(unique)
     result, retry = {}, {}
     for source in unique:
@@ -101,17 +137,24 @@ def translate_ui(sources, translator, glossary, phrases):
             result[source] = direct[source]
         elif words and (masked := _protected(source, words)):
             retry[source] = (*masked, words)
+    probes = {}
     if retry:
         restored = translator.translate([value[0] for value in retry.values()])
         for source, (template, replacements, words) in retry.items():
-            text = restored.get(template)
-            if not text or NUMERIC.findall(template) != NUMERIC.findall(text):
-                continue
-            for marker, noun in replacements.items():
-                text = text.replace(marker, noun)
-            text = re.sub(r"(?<=[㐀-鿿]) +(?=[㐀-鿿])", "", text)
+            text = _restore_numbers(template, restored.get(template), replacements)
             if _valid(source, text, words) and consistent_terms(source, text, phrases):
                 result[source] = text
+            elif examples := _probes(source, words):
+                probes[source] = examples, words
+    if probes:
+        translated = translator.translate([s for examples, _ in probes.values() for s, _ in examples])
+        for source, (examples, words) in probes.items():
+            noun = words[0][2]
+            copies = [translated[s].replace(marker, noun) for s, marker in examples
+                      if translated.get(s, "").count(marker) == 1 and noun not in translated[s]]
+            if (len(copies) == 2 and copies[0] == copies[1] and _valid(source, copies[0], words)
+                    and consistent_terms(source, copies[0], phrases)):
+                result[source] = copies[0]
     return result
 
 
@@ -120,6 +163,13 @@ def compositional_label(source, glossary):
     if target := compound(source, glossary) or noun_list(source, glossary):
         return target
     key = compact(source)
+    # Preserve both names in a possessive phrase even when no complete
+    # occurrence of that combination was present in the game at build time.
+    if match := re.fullmatch(r"([가-힣]{2,12})의 +([가-힣]{2,12})", source.strip()):
+        owner, noun = (glossary.lines.get(word) for word in match.groups())
+        if owner and noun and CHINESE.fullmatch(owner[1]) and CHINESE.fullmatch(noun[1]):
+            if not owner[1].endswith("的") and not noun[1].startswith("的"):
+                return f"{owner[1]}的{noun[1]}"
     # Level conditions, event counters and actions retain their numbers.
     if match := re.fullmatch(r"([가-힣]{2,12})?(\d{1,4})레벨달성", key):
         noun = glossary.lines.get(match[1]) if match[1] else ("", "")

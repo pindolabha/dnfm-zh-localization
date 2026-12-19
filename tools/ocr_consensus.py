@@ -73,13 +73,13 @@ def resolve(text, score, box, image, reader, known, phrases):
     key = compact(text)
     if len(key) < 2 or not HANGUL.search(key):
         return None, None
-    if score >= .79 and (target := known(text)):
+    digits = NUMERIC.findall(text)
+    if not digits and score >= .79 and (target := known(text)):
         return text, target
     if score < .57 or len(key) > 80:
         return None, None
 
     # Only spend extra recognition passes on uncertain, plausible text.
-    digits = NUMERIC.findall(text)
     readings = []
     alternatives = defaultdict(list)
     for view, (crop, background) in enumerate(_views(image, box)):
@@ -98,8 +98,14 @@ def resolve(text, score, box, image, reader, known, phrases):
                         alternatives[(value, label)].append((view, confidence, support, alternative))
         else:
             other, confidence = reader.read_text(crop, background)
-        if confidence >= .70 and len(HANGUL.findall(other)) >= 2:
+        if confidence >= .70 and len(HANGUL.findall(other)) >= (1 if digits else 2):
             readings.append((other, confidence))
+    # A template can translate *either* quantity, so even an exact lookup
+    # must be corroborated before using a new number from an image.
+    if any(c >= .88 and NUMERIC.findall(s) != digits for s, c in readings):
+        return None, None
+    if digits and sum(c >= .76 and NUMERIC.findall(s) == digits for s, c in readings) < 2:
+        return None, None
     # The detector can have used a different crop. Do not count an identical
     # reading of the identical pixels twice.
     if not any(t == text and abs(c-score) < .002 for t, c in readings):
@@ -158,9 +164,6 @@ def resolve(text, score, box, image, reader, known, phrases):
             if len(mixed) >= 2 and any(compact(w)[1:] == label[1:] for w in mixed):
                 return source, target
 
-    # Conflicting digits can turn a reward amount or schedule into a lie.
-    if any(c >= .88 and NUMERIC.findall(s) != digits for s, c in readings):
-        return None, None
     if not approximate and len(alternatives) == 1:
         (_, label), options = next(iter(alternatives.items()))
         if (len({v[0] for v in options}) >= 2 and max(v[1] for v in options) >= .79

@@ -88,20 +88,23 @@ def sprite_objects(environment):
 
 def sprite_texture(sprite, entries):
     layout = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
-    if layout.settingsRaw not in (3, 64, 65, 67, 69) or layout.alphaTexture or not layout.texture or layout.texture.m_FileID:
+    if layout.settingsRaw not in (0, 3, 64, 65, 67, 69) or layout.alphaTexture or not layout.texture or layout.texture.m_FileID:
         return None
     texture = layout.texture.read()
     return (layout, texture) if supported_texture(texture) else None
 
 
 def supported_texture(texture):
-    if texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
+    if texture.m_TextureFormat not in (3, 4, 10, 12) or texture.m_MipCount != 1:
         return False
     stream = texture.m_StreamData
     width, height = texture.m_Width, texture.m_Height
+    if not stream or not stream.path or stream.offset < 0 or width <= 0 or height <= 0:
+        return False
+    if texture.m_TextureFormat in (3, 4):  # RGB24, RGBA32, including odd dimensions.
+        return stream.size == width * height * texture.m_TextureFormat
     block_size = 8 if texture.m_TextureFormat == 10 else 16
-    return bool(stream.path and stream.offset >= 0 and width > 0 and height > 0
-                and not (width % 4 or height % 4) and stream.size == width // 4 * (height // 4) * block_size)
+    return not (width % 4 or height % 4) and stream.size == width // 4 * (height // 4) * block_size
 
 
 def standalone_textures(environment):

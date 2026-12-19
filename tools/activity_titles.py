@@ -8,6 +8,9 @@ import re
 
 from atlas_lettering import lettering
 from image_localization import HAN
+from korean_lines import compact
+from offline_translation import lookup_label
+from ui_translation import compositional_label, translate_ui
 
 KOREAN = re.compile("[가-힣]")
 
@@ -29,8 +32,9 @@ def captions():
                 if (re.search(r"[<>{}%\\]", source+target) or KOREAN.search(target) or
                         not HAN.search(target) or not 4 <= len(title_key(source)) <= 28):
                     continue
-                result[source] = target
-    return result
+                if result.setdefault(source, target) != target:
+                    result[source] = None
+    return {k: v for k, v in result.items() if v}
 
 
 def match_caption(texts, catalog):
@@ -128,7 +132,20 @@ def _footer(image):
     return image.height
 
 
-def heading(image, hits, detector, reader, terms, translator=None):
+def translate_caption(label, glossary, terms, translator):
+    """A title from a new script supplies the spelling, not a trusted translation."""
+    label = " ".join(label.replace(r"\n", " ").split())
+    if pair := terms.get(compact(label)):
+        return pair[1], False
+    if glossary is None:
+        return None, False
+    known = lookup_label(label, glossary, terms) or compositional_label(label, glossary)
+    if known:
+        return known, False
+    return translate_ui([label], translator, glossary, terms).get(label), True
+
+
+def heading(image, hits, detector, reader, terms, translator=None, glossary=None):
     """On a standalone title sheet use all rows to disambiguate artistic text."""
     w, h = image.size
     if w < 184 or h < 60 or w/h < 1.12:
@@ -170,9 +187,8 @@ def heading(image, hits, detector, reader, terms, translator=None):
     inferred = False
     if primary and primary[0] not in catalog:
         label = primary[0]
-        result = translator.translate([label]).get(label)
+        result, inferred = translate_caption(label, glossary, terms, translator)
         primary = (label, result) if result else None
-        inferred = True
     if not primary:
         return None
     source, target = primary

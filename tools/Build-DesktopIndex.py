@@ -25,11 +25,14 @@ def build(memory, output):
         with conn:
             conn.execute("CREATE TABLE identity_info(memory TEXT NOT NULL)")
             conn.execute("INSERT INTO identity_info VALUES (?)", (digest,))
-            for table in ("scene", "image", "pattern"):
+            for table in ("scene", "image", "pattern", "ambiguous"):
                 conn.execute(f"CREATE TABLE {table}(source TEXT PRIMARY KEY, target TEXT NOT NULL) WITHOUT ROWID")
             conn.execute("CREATE TABLE line(source TEXT PRIMARY KEY, label TEXT NOT NULL, target TEXT NOT NULL) WITHOUT ROWID")
             scenes = scene_translations(events, glossary, memory, {})
             conn.executemany("INSERT INTO scene VALUES (?, ?)", ((k, v) for k, v in scenes.items() if v))
+            # Preserve negative evidence. A lookup miss may use the image
+            # dictionary, a collision between different game meanings may not.
+            conn.executemany("INSERT INTO ambiguous VALUES (?, '1')", ((k,) for k, v in scenes.items() if v is None))
             patterns = templates(scenes.items())
             conn.executemany("INSERT INTO pattern VALUES (?, ?)", patterns.items())
             del scenes
