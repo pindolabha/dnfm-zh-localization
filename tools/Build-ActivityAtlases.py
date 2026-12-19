@@ -14,14 +14,14 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import bind_local, edit_area, local_packing, same_visible_art, sprite_objects
+from atlas_geometry import bind_local, edit_area, local_packing, same_visible_art, sprite_objects, sprite_texture
 from atlas_discovery import ATLAS_PREFIXES, is_search_image
 from atlas_lettering import lettering, retouch
 from desktop_image_ocr import scan_new_images
 from desktop_batches import atomic_bytes, raise_on_memory_error, render_workers, run_batches
 from desktop_lookup import Lookup, verify_index
 from event_scene_text import is_ui_scene, patch_scene_text, scene_translations
-from image_localization import render as render_ocr_label, translations
+from image_localization import render as render_ocr_label, replace_approved_image, translations
 from image_ocr import read_json
 from offline_translation import OfflineTranslator
 
@@ -39,6 +39,8 @@ def image_box(rect, height):
 def draw_label(image, rule, font_file):
     _, text, style, _, fill, ink = rule[:6]
     options = rule[6] if len(rule) > 6 else {}
+    if style == "image":
+        return replace_approved_image(image, rule)
     display_font = str(font_file)
     if style == "ocr-label":
         rendered = render_ocr_label(image, options, font_file)
@@ -169,10 +171,10 @@ def sprite_edits(sprites, entries, prefix, rules):
             continue
         name = prefix + rule[0]
         sprite = sprites[name]
-        data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
-        texture = data.texture.read()
-        if data.settingsRaw not in (3, 64, 65, 67, 69) or data.alphaTexture or texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
+        layout = sprite_texture(sprite, entries)
+        if layout is None:
             raise ValueError(f"Unsupported sprite or texture layout: {name}")
+        data, texture = layout
         edits.setdefault(texture.m_Name, (texture, {}))[1].setdefault(name, (sprite, data, []))[2].append(rule)
     return edits
 
@@ -507,6 +509,8 @@ def build_for_desktop(args):
     if args.extra_rules and args.extra_baseline:
         config.update(json.loads(args.extra_rules.read_text(encoding="utf-8-sig")))
         baseline.update(json.loads(args.extra_baseline.read_text(encoding="utf-8-sig")))
+    if any(rule[2] == "image" for _, rules in config.values() for rule in rules):
+        raise ValueError("PNG replacement files are only supported in reviewed, offline atlas builds")
     game = args.game.resolve()
     original_root = game / "DNFM_Data/StreamingAssets/bundles"
     destination = args.output.resolve()

@@ -1,6 +1,9 @@
-"""Conservative offline previews for Korean text baked into UI images."""
+"""Preview and approve offline replacements for Korean text baked into UI images."""
+import argparse
 from collections import Counter, defaultdict
 import hashlib
+import json
+from pathlib import Path
 import re
 import unicodedata
 
@@ -8,9 +11,112 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 from atlas_lettering import retouch
 from image_gradient import gradient_ink
 
+from atlas_geometry import bind_local, edit_area, local_packing, sprite_texture
+from atlas_discovery import ATLAS_PREFIXES
+
 
 ARTWORK = re.compile(r"banner|(?:^|_)bg(?:\d|_|$)|background|title|logo|emblem|badge|glow", re.I)
 HAN = re.compile(r"[㐀-鿿]")
+HANGUL = re.compile(r"[가-힣]")
+UNSAFE_LABEL = re.compile(r"[<>{}\\%\r\n\0]")
+REPORT_FORMAT = "dnfm-offline-image-localization-v1"
+AUTOMATIC_STYLES = {"flat", "smooth", "transparent"}
+
+
+def pixel_hash(image):
+    return hashlib.sha256(image.tobytes()).hexdigest()
+
+
+def read_png(path, size, expected=None):
+    with Image.open(path) as image:
+        if image.format != "PNG" or image.size != tuple(size):
+            raise ValueError(f"Expected a PNG of size {size}: {path}")
+        rgba = image.convert("RGBA")
+    if expected is not None and pixel_hash(rgba) != expected:
+        raise ValueError(f"PNG pixels changed since approval: {path}")
+    return rgba
+
+
+def validate_replacement(original, replacement, rule):
+    key = rule[0]
+    if original.size != replacement.size:
+        raise ValueError(f"Replacement dimensions changed: {key}")
+    left, top, right, bottom = edit_area(original, rule)
+    changed = ImageChops.difference(original, replacement).getbbox(alpha_only=False)
+    if not changed or not (left <= changed[0] and top <= changed[1] and changed[2] <= right and changed[3] <= bottom):
+        raise ValueError(f"Replacement must change pixels inside its declared bounds: {key}")
+
+
+def replace_approved_image(original, rule):
+    options = rule[6]
+    if pixel_hash(original) != options["sourceSha256"]:
+        raise ValueError(f"Approved sprite original changed: {rule[0]}")
+    replacement = read_png(Path(options["path"]), original.size, options["sha256"])
+    validate_replacement(original, replacement, rule)
+    return replacement
+
+
+def approved_rules(report_path, selectors, rules, baseline, *, automatic=False):
+    report = json.loads(report_path.read_text(encoding="utf-8-sig"))
+    if report.get("format") != REPORT_FORMAT:
+        raise ValueError("Unsupported image localization report")
+    directory = report_path.resolve().parent
+    selected = set(selectors)
+    if not automatic and (not selected or len(selected) != len(selectors)):
+        raise ValueError("Select each approved atlas/sprite exactly once")
+    matched = set()
+    for row in report["images"]:
+        atlas, sprite = row.get("atlas"), row.get("sprite")
+        key = f"{atlas}/{sprite}"
+        if automatic:
+            if (row.get("decision") != "preview" or row.get("kind") != "Sprite"
+                    or row.get("style") not in AUTOMATIC_STYLES or not row.get("packable")):
+                continue
+        elif key not in selected:
+            continue
+        if key in matched:
+            raise ValueError(f"Ambiguous preview: {key}")
+        matched.add(key)
+        if row.get("decision") != "preview" or row.get("kind") != "Sprite":
+            raise ValueError(f"Only rendered Sprite previews can be packed: {key}")
+        if (Path(atlas).name != atlas or not atlas.startswith(ATLAS_PREFIXES)
+                or not atlas.endswith(".npk")):
+            raise ValueError(f"Unsupported atlas: {atlas}")
+        prefix, entries = rules.setdefault(atlas, ["", []])
+        if any(prefix + rule[0] == sprite for rule in entries):
+            if automatic:
+                continue
+            raise ValueError(f"An existing atlas rule already controls {key}")
+        if not sprite.startswith(prefix):
+            # Existing rules encode names with a shared prefix. Use full names
+            # for the merged atlas so approved names need not share it.
+            entries = [[prefix + rule[0], *rule[1:]] for rule in entries]
+            prefix = ""
+            rules[atlas] = [prefix, entries]
+        paths = {}
+        for field in ("originalImage", "chineseImage"):
+            relative = Path(row[field])
+            path = (directory / relative).resolve()
+            if relative.is_absolute() or not path.is_relative_to(directory) or path.suffix.lower() != ".png":
+                raise ValueError(f"Expected a PNG inside the report folder for {key}")
+            paths[field] = path
+        size = row["size"]
+        original = read_png(paths["originalImage"], size, row["sha256"])
+        replacement = read_png(paths["chineseImage"], size, row.get("chineseSha256"))
+        known = baseline.setdefault(atlas, {}).get(sprite)
+        if known is not None and known != row["sha256"]:
+            raise ValueError(f"Preview does not match the pinned original: {key}")
+        baseline[atlas][sprite] = row["sha256"]
+        rule = [
+            sprite[len(prefix):], row["translation"], "image", row["box"], None, None,
+            {"path": str(paths["chineseImage"]), "sha256": pixel_hash(replacement), "sourceSha256": row["sha256"],
+             "automatic": automatic},
+        ]
+        validate_replacement(original, replacement, rule)
+        entries.append(rule)
+    if missing := selected - matched:
+        raise ValueError("Approved preview not found: " + ", ".join(sorted(missing)))
+    return rules, baseline
 
 
 def normalize(text):
@@ -29,6 +135,24 @@ def translations(entries):
             raise ValueError(f"Conflicting translations for {source!r}")
         result[key] = target
     return result
+
+
+def memory_labels(memory, requested):
+    """Reuse an existing translation only when every matching entry agrees."""
+    choices = defaultdict(set)
+    for table in memory.values():
+        for source, target in table.values():
+            key = normalize(source)
+            if key not in requested or len(key) > 24 or not HANGUL.search(key) or UNSAFE_LABEL.search(source):
+                continue
+            safe = han_label(target) and re.findall(r"[0-9]+", source) == re.findall(r"[0-9]+", target)
+            choices[key].add(target if safe else None)
+    return {source: next(iter(targets)) for source, targets in choices.items() if len(targets) == 1 and None not in targets}
+
+
+def han_label(text):
+    return (0 < len(text) <= 24 and text == text.strip() and HAN.search(text)
+            and not HANGUL.search(text) and not UNSAFE_LABEL.search(text))
 
 
 def same_region(left, right):
@@ -84,6 +208,9 @@ def plan_region(image, text_box, source, translation, *, cover=False, margin_lim
             background, foreground = colors
             return dict(details, style="flat", background=background, foreground=foreground)
         text_box = [left, top, right, bottom]
+        relative = (left - area[0], top - area[1], right - area[0], bottom - area[1])
+        if smooth_ink(image.crop(area), relative) is not None:
+            return dict(details, style="smooth", textBox=text_box)
         separated = gradient_ink(image, area, text_box)
         if separated is not None:
             return dict(details, style="gradient", textBox=text_box, foreground=separated[1])
@@ -312,11 +439,71 @@ def cover_ink(before, box):
     return cleaned, (*foreground[:3], 255), ink_box
 
 
+def smooth_ink(before, box):
+    """Erase single-color strokes over a smooth, opaque button background."""
+    left, top, right, bottom = box
+    width, height = before.size
+    if before.getchannel("A").getextrema()[0] < 255 or not (0 < left < right < width and 0 < top < bottom < height):
+        return None
+    # OCR can clip the antialiased edge of a stroke by a pixel.
+    left, top = max(1, left - 1), max(1, top - 1)
+    right, bottom = min(width - 1, right + 1), min(height - 1, bottom + 1)
+    pixels = before.load()
+    border = ([pixels[x, y] for x in range(width) for y in (0, height - 1)]
+              + [pixels[x, y] for y in range(height) for x in (0, width - 1)])
+    if any(max(channel) - min(channel) > 48 for channel in zip(*border)):
+        return None
+
+    def background_at(x, y):
+        across, down = x / (width - 1), y / (height - 1)
+        return tuple(round((pixels[0, y][c] * (1 - across) + pixels[width - 1, y][c] * across
+                            + pixels[x, 0][c] * (1 - down) + pixels[x, height - 1][c] * down) / 2)
+                     for c in range(3))
+
+    contrasted = []
+    estimates = {}
+    for y in range(top, bottom):
+        for x in range(left, right):
+            pixel = pixels[x, y][:3]
+            background = background_at(x, y)
+            estimates[x, y] = background
+            if max(abs(a - b) for a, b in zip(pixel, background)) >= 64:
+                contrasted.append(pixel)
+    foreground = dominant_color(contrasted)
+    if foreground is None or len(contrasted) > (right - left) * (bottom - top) * .65:
+        return None
+    clean = before.copy()
+    mask = Image.new("L", before.size)
+    for (x, y), background in estimates.items():
+        pixel = pixels[x, y][:3]
+        delta = tuple(a - b for a, b in zip(foreground, background))
+        axis = max(range(3), key=lambda i: abs(delta[i]))
+        if abs(delta[axis]) < 48:
+            return None
+        strength = (pixel[axis] - background[axis]) / delta[axis]
+        fits = all(abs(pixel[i] - (background[i] + strength * delta[i])) <= 22 for i in range(3))
+        if .16 <= strength <= 1.16 and fits:
+            clean.putpixel((x, y), (*background, 255))
+            mask.putpixel((x, y), 255)
+        elif max(abs(a - b) for a, b in zip(pixel, background)) >= 42:
+            return None
+    ink = mask.getbbox()
+    if ink is None:
+        return None
+    # Large contrast outside the OCR line suggests an outline or another icon.
+    for y in range(height):
+        for x in range(width):
+            if (x, y) not in estimates and max(abs(a - b) for a, b in zip(pixels[x, y], background_at(x, y))) >= 42:
+                return None
+    return clean, (*foreground, 255), ink
+
+
 def render_cover(image, proposal, font_path):
     before = image.crop(proposal["box"])
     ox, oy = proposal["box"][:2]
     x0, y0, x1, y1 = proposal["textBox"]
-    separated = cover_ink(before, (x0 - ox, y0 - oy, x1 - ox, y1 - oy))
+    separate = smooth_ink if proposal["style"] == "smooth" else cover_ink
+    separated = separate(before, (x0 - ox, y0 - oy, x1 - ox, y1 - oy))
     if separated is None:
         return None
     after, color, (_, ink_top, _, ink_bottom) = separated
@@ -351,7 +538,7 @@ def render(image, proposal, font_path):
     if proposal["style"] == "detected":
         from detected_text import render_line
         return render_line(image, proposal, font_path)
-    if proposal["style"] == "cover":
+    if proposal["style"] in {"cover", "smooth"}:
         return render_cover(image, proposal, font_path)
     before = image.crop(proposal["box"])
     if proposal["style"] == "side-rails":
@@ -405,6 +592,10 @@ def render(image, proposal, font_path):
     return None
 
 
+def can_pack(asset, entries):
+    return hasattr(asset, "m_RD") and sprite_texture(asset, entries) is not None
+
+
 def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, cover=False, regional=False):
     selected = defaultdict(list)
     for row in rows:
@@ -417,6 +608,8 @@ def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, 
         objects = defaultdict(list)
         try:
             env = load_bundle(str(bundles / atlas))
+            packing = local_packing(env)
+            entries = {key: item[1] for key, item in packing.items()}
             for obj in env.objects:
                 kind = obj.type.name
                 if kind in {"Sprite", "Texture2D"}:
@@ -431,8 +624,11 @@ def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, 
                 if len(matches) != 1:
                     results.append({**row, "decision": "review", "reason": "image-not-unique"})
                     continue
-                original = matches[0].read().image.convert("RGBA")
-                if list(original.size) != row["size"] or hashlib.sha256(original.tobytes()).hexdigest() != row["sha256"]:
+                asset = matches[0].read()
+                if hasattr(asset, "m_SpriteAtlas"):
+                    bind_local(asset, packing)
+                original = asset.image.convert("RGBA")
+                if list(original.size) != row["size"] or pixel_hash(original) != row["sha256"]:
                     results.append({**row, "decision": "review", "reason": "source-changed"})
                     continue
                 proposal = plan(row, original, glossary, cover=cover)
@@ -460,14 +656,42 @@ def export_previews(rows, bundles, output, glossary, font_path, load_bundle, *, 
                         pair = preview / f"{number}-comparison.png"
                         comparison.save(pair)
                         result.update(decision="preview", chineseImage=path.relative_to(output).as_posix(),
-                                      comparisonImage=pair.relative_to(output).as_posix())
+                                      chineseSha256=pixel_hash(rebuilt),
+                                      comparisonImage=pair.relative_to(output).as_posix(),
+                                      packable=can_pack(asset, entries) if row["kind"] == "Sprite" else False)
                         if regional and not cover:
                             result.pop("reason", None)
                             result["replacements"] = accepted
+                            # Bound all accepted regions, not just the first OCR hit.
+                            result.update(style="regions",
+                                          translation=" / ".join(part["translation"] for part in accepted),
+                                          box=[op(part["box"][i] for part in accepted)
+                                               for i, op in enumerate((min, min, max, max))])
                     else:
                         result["reason"] = "translation-does-not-fit-or-no-change"
                 results.append(result)
             except Exception as error:
                 results.append({**row, "decision": "error", "reason": "preview-error", "detail": str(error)})
-    return {"format": "dnfm-offline-image-localization-v1", "ocrCounts": dict(Counter(row["status"] for row in rows)),
+    return {"format": REPORT_FORMAT, "ocrCounts": dict(Counter(row["status"] for row in rows)),
             "decisions": dict(Counter(row["decision"] for row in results)), "images": results}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("output", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--approve", action="append", metavar="ATLAS/SPRITE")
+    mode.add_argument("--auto", action="store_true", help="Use only supported and conservative preview styles")
+    parser.add_argument("--rules", type=Path, required=True)
+    parser.add_argument("--baseline", type=Path, required=True)
+    args = parser.parse_args()
+    inputs = [json.loads(path.read_text(encoding="utf-8-sig")) for path in (args.rules, args.baseline)]
+    rules, baseline = approved_rules(args.report, args.approve or [], *inputs, automatic=args.auto)
+    args.output.mkdir()
+    for name, data in (("rules.json", rules), ("source-baseline.json", baseline)):
+        (args.output / name).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

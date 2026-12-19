@@ -78,23 +78,44 @@ python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --
 
 `activity-ocr.json` 中 `korean` 表示 OCR 发现了韩文字形候选。`box` 是相对于原图左上角的像素坐标，顺序为左、上、右、下。先复核这些命中，再看 `reviewPriority` 为 true 的疑似按钮、标题、背景等。OCR 对艺术字、极小字和复杂背景可能漏判或误判。复核结束后保留新版 `sprite-baseline.json`，用作下一轮输入。确认需要翻译的位置后，再更新图集规则和共享安装清单。
 
-### 开发预览：自动重绘简单图片
+### 自动处理简单图片
+
+组合包构建入口可一次完成识别、查词库、去字、重绘、图集打包和读回校验。程序调用 Windows 本地 OCR，优先使用图片词库，其次复用文字译文库中唯一、原文精确匹配的短标签。默认扫描规则清单里的图集，可用 `-ImageAtlas` 指定图集，或用 `-ImageInventory` 读取版本差异报告。
+
+~~~powershell
+pwsh -File tools/Update-LocalizationPack.ps1 -AutoImages -ReviewOnly `
+    -ImageAtlas ui_atlas_contents_event_90levelupgrowthevent.npk
+~~~
+
+程序只自动收录可打包的 Sprite，并保留已有手绘规则。双重 OCR 不一致、没有词库译文或背景过于复杂的素材会记录在 `image-scan/image-localization.json`，继续沿用原画。新增图集会检查尺寸、编辑范围、相邻 Sprite 及压缩后文字的可见性；通过后标为 `automatic_verified`。`-ReviewOnly` 生成离线候选 ZIP；可用 `-AutoImages` 跑正常离线构建。游戏内安装仍沿用原来的安装入口。
+
+### 单独生成和检查预览
 
 桌面版在 Windows OCR 不能生成重绘方案时，还会用本机的韩语行识别模型复核整行和独立透明字图。模型按不同边距和底色读取两次，两次结果一致、置信度达标、整行能匹配词库且背景适合重绘时才生成候选。已通过像素校验的配置优先。报告中 `ocr.secondarySprites` 是 `ocr.sprites` 的子集，统计有第二轮方案的素材数，不能据此判断所有文字已正确写回。模型缺失时仍可使用原有识别流程。
 
 使用 `--propose` 可以从本地 OCR 结果自动生成透明独立字图、纯色按钮的中文 PNG 候选。先安装 Windows 韩文「光学字符识别」语言功能（不需要切换系统显示语言）。例如，使用已有 Python 依赖扫描活动、商城和通行证图集：
 
 ~~~powershell
-python tools/Scan-ActivityAtlasText.py D:/DNFM/DNFM output/image-localization-pilot --atlas ui_atlas_contents_event.npk --atlas ui_atlas_contents_shop.npk --atlas ui_atlas_contents_shoparadpass.npk --propose tools/config/text/image-ui-glossary.json
+python tools/Scan-ActivityAtlasText.py D:/DNFM output/image-localization-pilot --atlas ui_atlas_contents_event.npk --atlas ui_atlas_contents_battlepass.npk --atlas ui_atlas_contents_shoparadpass.npk --propose tools/config/text/image-ui-glossary.json
 ~~~
 
 输出目录必须是游戏目录之外的新目录。`image-localization.json` 记录原文、建议译文、改动范围、预览或跳过原因；`image-previews/` 保存原图和生成的中文图。没有提供 `--baseline` 时会扫描所有选中图片；提供基线时只检查新增或变化的图片。
 
-自动预览要求两种预处理的 OCR 在同一位置识别出一致的单行韩文、原文精确命中词库、背景足够简单、中文放得下。默认将海报、艺术字、复杂底图或识别不一致的条目留作复核。
+自动预览要求两种预处理的 OCR 在同一位置识别出一致的单行韩文、原文精确命中词库、背景足够简单、中文放得下。可处理文字独立的透明图、纯色按钮以及背景平滑且字色单一的渐变按钮。默认将海报、艺术字、复杂底图或识别不一致的条目留作复核。
 
 想直接去字重排时，在上面的命令加 `--cover`（并用新的输出目录）。它在 OCR 框内按颜色估计原字像素，擦除后用同色中文重排，匹配原字的可见高度，不会为了塞下长译文而缩小文字。`--font` 可指定有中文字形的原字体；默认微软雅黑粗体，图片本身不记录原字体名称。渐变、描边或斜字可能留边，也不会自动复刻斜排，因此先看 `*-comparison.png`（左原图、右候选）。该模式仍要求 OCR 一致和词库命中。
 
-`preview` 不是审核通过。本功能不打包 NPK、不写游戏文件，也不接入桌面助手。使用 Python 3.12、UnityPy 1.25.4、Pillow 13.0.0；可用 `python tests/test_image_localization.py -v` 运行离线测试。
+`preview` 表示候选已绘制。打开候选的对照图，确认原文、中文和字底后，从报告复制对应的 `atlas` 和 `sprite`。用 `-ApproveImage` 显式选中该项，把候选接入现有图集构建流程。
+
+~~~powershell
+$sprite = 'ui_atlas_实际文件名.npk/实际Sprite名称'
+pwsh -File tools/Update-LocalizationPack.ps1 -ReviewOnly `
+    -ImageReport output/image-localization-pilot/image-localization.json -ApproveImage $sprite
+~~~
+
+构建会校验原图、候选像素、尺寸和编辑范围，复用已有 BC1/BC3 打包，再检查 NPK 解码后的对照图和相邻素材。已有手绘规则的 Sprite 继续使用原规则，独立 Texture2D 和不支持的图集布局留在复核阶段。候选 ZIP、合并后的规则和对照图在 `output/pipeline-*/`。确认重打包画面后，把 `review/visual-baseline-candidate.json` 中通过的条目合入视觉基线，再用相同的 `-ImageReport` 和 `-ApproveImage` 参数运行常规构建，更新默认组合包。应保留报告和对应 PNG 供下次构建复用。桌面程序继续使用独立的文字流程。
+
+使用 Python 3.12、UnityPy 1.25.4、Pillow 13.0.0。用 `python tests/test_image_localization.py -v` 运行离线测试。
 
 ## 艺术字和画面验收
 

@@ -9,6 +9,7 @@ from PIL import Image, ImageChops, ImageDraw
 import UnityPy
 
 from atlas_geometry import edit_area, sprite_objects
+from image_localization import read_png
 
 
 def load_sprites(bundle):
@@ -54,6 +55,15 @@ def compare(before, after, rules):
             continue
         if not changed.crop(area).getbbox():
             record["issues"].append("empty")
+        if rule[2] == "image" and rule[6].get("automatic"):
+            options = rule[6]
+            expected = read_png(Path(options["path"]), before.size, options["sha256"])
+            ink_changes = visible_difference(before, expected).crop(area)
+            encode_error = visible_difference(expected, after).crop(area)
+            significant = [error for delta, error in zip(ink_changes.get_flattened_data(), encode_error.get_flattened_data())
+                           if delta >= 40]
+            if not significant or sum(error <= 32 for error in significant) < len(significant) * .85:
+                record["issues"].append("automatic_image_lost_detail")
         if rule[2] == "clear" and not after.getchannel("A").getbbox():
             record["issues"].append("empty")
         if rule[2] == "clear":
@@ -156,9 +166,12 @@ def main():
                 if any(rule[2] != "preserve" for rule in group) and not record["issues"]:
                     actual = {"source": visual_hash(before), "rendered": visual_hash(after)}
                     observed.setdefault(atlas, {})[name] = actual
-                    record["visual_status"] = (
-                        "baseline_match" if actual == baseline.get(atlas, {}).get(name) else "approval_required"
-                    )
+                    if actual == baseline.get(atlas, {}).get(name):
+                        record["visual_status"] = "baseline_match"
+                    elif all(rule[2] == "image" and rule[6].get("automatic") for rule in group):
+                        record["visual_status"] = "automatic_verified"
+                    else:
+                        record["visual_status"] = "approval_required"
                 if all(rule[2] == "preserve" for rule in group) and name in baseline.get(atlas, {}):
                     record["visual_status"] = "restored_original"
                 save_pair(before, after, pair / f"{name}.png")
