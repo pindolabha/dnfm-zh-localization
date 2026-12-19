@@ -6,16 +6,55 @@ using System.Text;
 
 public static class StrTable
 {
-    private const int TextReaderFileOffset = 103137840;
+    // Match both sides of the relocatable reference. A different reader layout
+    // requires review, even when the former file offset still looks plausible.
+    private static int LocateTextReader(Stream assembly)
+    {
+        byte[] prefix = { 0x48, 0x8d, 0x44, 0x24, 0x60, 0x48, 0x89, 0x44, 0x24, 0x48,
+            0x48, 0x8b, 0x4c, 0x24, 0x68, 0x48, 0x85, 0xc9, 0x0f, 0x84, 0x17, 0x01, 0, 0, 0x4c, 0x8b, 0x05 };
+        byte[] suffix = { 0x66, 0x0f, 0x1f, 0x44, 0, 0, 0x48, 0x85, 0xc9, 0x0f, 0x84,
+            0x65, 0x01, 0, 0, 0x3b, 0x59, 0x18, 0x7d, 0x54 };
+        int span = prefix.Length + sizeof(int) + suffix.Length;
+        byte[] buffer = new byte[1024 * 1024];
+        int match = -1;
+        assembly.Position = 0;
+        int carry = 0;
+        int count;
+        while ((count = assembly.Read(buffer, carry, buffer.Length - carry)) > 0)
+        {
+            int length = carry + count;
+            int start = 0;
+            while (start <= length - span)
+            {
+                int relative = Array.IndexOf(buffer, prefix[0], start, length - span - start + 1);
+                if (relative < 0) break;
+                start = relative + 1;
+                if (!Matches(buffer, relative, prefix) ||
+                    !Matches(buffer, relative + prefix.Length + sizeof(int), suffix)) continue;
+                if (match >= 0) throw new InvalidDataException("文字读取位置不唯一，请更新汉化助手。");
+                match = checked((int)(assembly.Position - length + relative + prefix.Length - 3));
+            }
+            carry = Math.Min(span - 1, length);
+            Buffer.BlockCopy(buffer, length - carry, buffer, 0, carry);
+        }
+        if (match < 0) throw new InvalidDataException("当前游戏版本的文字格式暂不支持，请更新汉化助手。");
+        return match;
+    }
+
+    private static bool Matches(byte[] data, int offset, byte[] pattern)
+    {
+        for (int i = 0; i < pattern.Length; i++)
+            if (data[offset + i] != pattern[i]) return false;
+        return true;
+    }
     private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
     internal static string ReadTextMask(byte[] metadata, byte[] assembly)
     {
-        // The entry point checks the assembly digest before using these build-specific offsets.
         int pe = BitConverter.ToInt32(assembly, 60);
         int sectionCount = BitConverter.ToUInt16(assembly, pe + 6);
         int sections = pe + 24 + BitConverter.ToUInt16(assembly, pe + 20);
-        int instruction = TextReaderFileOffset + 0xb3;
+        int instruction = LocateTextReader(new MemoryStream(assembly, false));
         if (assembly[instruction] != 0x4c || assembly[instruction + 1] != 0x8b ||
             assembly[instruction + 2] != 0x05)
             throw new InvalidDataException("Text reader instruction did not match.");

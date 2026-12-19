@@ -3,6 +3,21 @@
 from PIL import Image
 
 
+def sprite_texture(sprite, entries):
+    layout = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
+    if layout.settingsRaw not in (3, 64, 67) or layout.alphaTexture or not layout.texture:
+        return None
+    texture = layout.texture.read()
+    if texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
+        return None
+    stream = texture.m_StreamData
+    width, height = texture.m_Width, texture.m_Height
+    block_size = 8 if texture.m_TextureFormat == 10 else 16
+    if not stream.path or width % 4 or height % 4 or stream.size != width // 4 * (height // 4) * block_size:
+        return None
+    return layout, texture
+
+
 def glyph_bbox(image, tolerance=120):
     """Bounding box of pixels that differ from the area border colour."""
     width, height = image.size
@@ -54,6 +69,11 @@ def clamped_area(area, glyph, padding=2, shrink=0.85):
 
 def edit_area(image, rule):
     _, _, style, area = rule[:4]
+    if style == "image":
+        if (not isinstance(area, list) or len(area) != 4 or any(type(value) is not int for value in area)
+                or not (0 <= area[0] < area[2] <= image.width and 0 <= area[1] < area[3] <= image.height)):
+            raise ValueError(f"Invalid pixel bounds for {rule[0]}: {area}")
+        return tuple(area)
     if style == "clear" and area is None:
         original = image.getchannel("A").getbbox()
         if original is None:

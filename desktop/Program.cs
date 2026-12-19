@@ -395,6 +395,11 @@ internal sealed class MainForm : Form
             {
                 SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
             }
+            else if (ex is InvalidDataException)
+            {
+                guard.Settle(GameSession.ObserveResources(game));
+                SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], Warning);
+            }
             else if (ex is IOException)
             {
                 retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);

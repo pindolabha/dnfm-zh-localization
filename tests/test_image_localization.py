@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -8,7 +9,10 @@ import unittest
 from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from image_localization import cover_ink, export_previews, plan, render, translations
+from image_localization import (
+    approved_rules, cover_ink, export_previews, memory_labels, pixel_hash,
+    plan, render, replace_approved_image, translations,
+)
 
 
 FONT = Path("C:/Windows/Fonts/msyhbd.ttc")
@@ -57,12 +61,32 @@ class ImageLocalizationTest(unittest.TestCase):
         ImageDraw.Draw(image).rectangle((47, 22, 57, 29), fill="red")
         self.assertEqual(plan(detected(image), image, GLOSSARY)["reason"], "background-or-extra-artwork")
 
+    def test_accepts_single_color_ink_on_a_smooth_button_background(self):
+        image = Image.new("RGBA", (120, 48))
+        for y in range(image.height):
+            for x in range(image.width):
+                image.putpixel((x, y), (100 + x // 2, 80 + x // 3, 50, 255))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((35, 14, 48, 33), fill="white")
+        draw.rectangle((55, 14, 70, 20), fill="white")
+        self.assertEqual(plan(detected(image), image, GLOSSARY)["style"], "smooth")
+        image.putpixel((52, 21), (10, 240, 20, 255))
+        self.assertEqual(plan(detected(image), image, GLOSSARY)["reason"], "background-or-extra-artwork")
+
     def test_validates_glossary(self):
         self.assertEqual(GLOSSARY["보상 받기"], "领取奖励")
         with self.assertRaises(ValueError):
             translations({"받기": "领取", " 받기 ": "获取"})
         with self.assertRaises(ValueError):
             translations({"받기": "领取\n奖励"})
+
+    def test_memory_reuse_requires_agreement_and_keeps_numbers(self):
+        memory = {
+            "1": {"common": ["구매", "购买"], "conflict": ["받기", "领取"], "count": ["1일차", "第2天"],
+                  "variable": ["{0} 받기", "{0} 领取"]},
+            "2": {"common": ["구매", "购买"], "conflict": ["받기", "获取"]},
+        }
+        self.assertEqual(memory_labels(memory, {"구매", "받기", "1일차", "{0} 받기"}), {"구매": "购买"})
 
     @unittest.skipUnless(FONT.is_file(), "Chinese preview font not installed")
     def test_renders_only_within_box_and_refuses_overflow(self):
@@ -112,6 +136,72 @@ class ImageLocalizationTest(unittest.TestCase):
             self.assertTrue((directory / approved["comparisonImage"]).is_file())
             self.assertEqual(stale["reason"], "source-changed")
             self.assertNotIn("chineseImage", stale)
+
+    def test_approval_merges_existing_rules_and_pins_both_images(self):
+        original = sample()
+        replacement = original.copy()
+        replacement.putpixel((35, 14), (0, 0, 0, 0))
+        row = {**detected(original), "decision": "preview", "box": [30, 10, 75, 38], "translation": "领取",
+               "originalImage": "original.png", "chineseImage": "replacement.png", "chineseSha256": pixel_hash(replacement)}
+        key = f"{row['atlas']}/{row['sprite']}"
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            original.save(directory / "original.png")
+            replacement.save(directory / "replacement.png")
+            path = directory / "report.json"
+            path.write_text(json.dumps({"format": "dnfm-offline-image-localization-v1", "images": [row]}), encoding="utf-8")
+            rules, baseline = approved_rules(path, [key], {row["atlas"]: ["Old_", [["Label", "旧", "preserve"]]]}, {})
+            prefix, entries = rules[row["atlas"]]
+            self.assertEqual((prefix, entries[0][0]), ("", "Old_Label"))
+            self.assertEqual(baseline[row["atlas"]][row["sprite"]], pixel_hash(original))
+            self.assertEqual(pixel_hash(replace_approved_image(original, entries[1])), pixel_hash(replacement))
+            with self.assertRaisesRegex(ValueError, "already controls"):
+                approved_rules(path, [key], rules, baseline)
+            with self.assertRaisesRegex(ValueError, "original changed"):
+                replace_approved_image(replacement, entries[1])
+            original.save(directory / "replacement.png")
+            with self.assertRaisesRegex(ValueError, "pixels changed"):
+                replace_approved_image(original, entries[1])
+
+    def test_approval_rejects_unrendered_or_out_of_bounds_replacements(self):
+        original = sample()
+        replacement = original.copy()
+        replacement.putpixel((1, 1), (255, 0, 0, 255))
+        row = {**detected(original), "decision": "review", "box": [30, 10, 75, 38], "translation": "领取",
+               "originalImage": "original.png", "chineseImage": "replacement.png"}
+        key = f"{row['atlas']}/{row['sprite']}"
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            original.save(directory / "original.png")
+            replacement.save(directory / "replacement.png")
+            path = directory / "report.json"
+            report = {"format": "dnfm-offline-image-localization-v1", "images": [row]}
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Only rendered"):
+                approved_rules(path, [key], {}, {})
+            row["decision"] = "preview"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "declared bounds"):
+                approved_rules(path, [key], {}, {})
+
+    def test_automatic_selection_skips_cover_and_existing_rules(self):
+        original = sample()
+        replacement = original.copy()
+        replacement.putpixel((35, 14), (0, 0, 0, 0))
+        base = {**detected(original), "decision": "preview", "box": [30, 10, 75, 38], "translation": "领取",
+                "originalImage": "original.png", "chineseImage": "replacement.png", "packable": True}
+        rows = [{**base, "style": "smooth"}, {**base, "sprite": "Cover", "style": "cover"},
+                {**base, "sprite": "Manual", "style": "flat"}, {**base, "sprite": "Unsupported", "style": "flat", "packable": False}]
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            original.save(directory / "original.png")
+            replacement.save(directory / "replacement.png")
+            path = directory / "report.json"
+            path.write_text(json.dumps({"format": "dnfm-offline-image-localization-v1", "images": rows}), encoding="utf-8")
+            rules, baseline = approved_rules(path, [], {base["atlas"]: ["", [["Manual", "旧", "preserve"]]]},
+                                             {}, automatic=True)
+            self.assertEqual([r[0] for r in rules[base["atlas"]][1]], ["Manual", "PlainBtn"])
+            self.assertEqual(set(baseline[base["atlas"]]), {"PlainBtn"})
 
 
 if __name__ == "__main__":

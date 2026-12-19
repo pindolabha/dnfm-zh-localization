@@ -11,7 +11,7 @@ import tempfile
 from PIL import Image, ImageOps
 import UnityPy
 
-from image_localization import export_previews, translations
+from image_localization import export_previews, memory_labels, normalize, translations
 
 
 FORMAT = "dnfm-activity-sprite-baseline-v1"
@@ -175,8 +175,8 @@ def run(args):
         prior = baseline["files"]
     names = sources(args)
     glossary = translations(read_json(args.propose)) if args.propose else None
-    if args.cover and not args.propose:
-        raise ValueError("--cover requires --propose with a translation glossary")
+    if (args.cover or args.translation_memory) and not args.propose:
+        raise ValueError("--cover and --translation-memory require --propose with a translation glossary")
     if args.propose and (args.snapshot or not args.font.is_file()):
         raise ValueError("Image proposals require an OCR scan and an available font")
     output.mkdir()
@@ -210,6 +210,9 @@ def run(args):
     write_json(output / "activity-ocr.json", {"atlases": names, "counts": counts, "sprites": rows})
     print(json.dumps(counts, ensure_ascii=False))
     if glossary is not None:
+        if args.translation_memory:
+            requested = {normalize(hit["text"]) for row in rows for hit in row.get("hits", [])} - glossary.keys()
+            glossary.update(memory_labels(read_json(args.translation_memory), requested))
         report = export_previews(rows, bundles, output, glossary, args.font, UnityPy.load, cover=args.cover)
         write_json(output / "image-localization.json", report)
         print(json.dumps(report["decisions"], ensure_ascii=False))
@@ -225,6 +228,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, help="Previously saved sprite-baseline.json")
     parser.add_argument("--snapshot", action="store_true", help="Record hashes for every atlas selected by the inventory")
     parser.add_argument("--propose", type=Path, help="Generate offline Chinese previews using this exact-match glossary")
+    parser.add_argument("--translation-memory", type=Path, help="Reuse unique, exact, short translations from the local text memory")
     parser.add_argument("--cover", action="store_true", help="Erase detected ink and match the original glyph height in previews")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"), help="Font for Chinese previews")
     run(parser.parse_args())

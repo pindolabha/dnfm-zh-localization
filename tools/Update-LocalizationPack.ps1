@@ -11,6 +11,11 @@ param(
     [string] $GameRoot,
     [string] $ConfigPath = (Join-Path $PSScriptRoot 'config/windows-localization-build.json'),
     [string] $OutputPack,
+    [string] $ImageReport,
+    [string[]] $ApproveImage = @(),
+    [switch] $AutoImages,
+    [string[]] $ImageAtlas = @(),
+    [string] $ImageInventory,
     [switch] $Apply,
     [switch] $Discover,
     [switch] $ReviewOnly
@@ -28,6 +33,7 @@ foreach ($key in @('shifengArchive','translationMemory','atlasRules','atlasSourc
 if (-not $GameRoot) { $GameRoot = $config.gameRoot }
 $GameRoot = & (Join-Path $PSScriptRoot 'Resolve-GameRoot.ps1') -GameRoot $GameRoot
 $rulesPath = $config.atlasRules
+$sourceBaseline = $config.atlasSourceBaseline
 $catalogPath = $config.installCatalog
 $catalogHash = (Get-FileHash -LiteralPath $catalogPath -Algorithm SHA256).Hash
 $catalog = @(Get-Content -Raw -LiteralPath $catalogPath | ConvertFrom-Json)
@@ -50,6 +56,42 @@ if ([IO.Path]::GetDirectoryName($packPath).StartsWith($GameRoot.TrimEnd('\') + '
     throw 'Keep the output ZIP outside the game directory.'
 }
 
+if ($AutoImages) {
+    if ($ImageReport -or $ApproveImage.Count) { throw 'Choose automatic scanning or existing preview approval.' }
+    $null = [IO.Directory]::CreateDirectory($pipeline)
+    $scanOut = Join-Path $pipeline 'image-scan'
+    $scanArgs = @((Join-Path $PSScriptRoot 'Scan-ActivityAtlasText.py'), $GameRoot, $scanOut,
+        '--propose', (Join-Path $PSScriptRoot 'config/text/image-ui-glossary.json'),
+        '--translation-memory', $config.translationMemory)
+    foreach ($atlas in $ImageAtlas) { $scanArgs += @('--atlas', $atlas) }
+    if ($ImageInventory) { $scanArgs += @('--inventory', (Resolve-Path -LiteralPath $ImageInventory).Path) }
+    uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 python @scanArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Automatic image scan failed.' }
+    $ImageReport = Join-Path $scanOut 'image-localization.json'
+} elseif ($ImageAtlas.Count -or $ImageInventory) {
+    throw '-ImageAtlas and -ImageInventory require -AutoImages.'
+}
+
+if ($ImageReport -or $ApproveImage.Count) {
+    if (-not $ImageReport -or (-not $AutoImages -and -not $ApproveImage.Count)) {
+        throw 'Provide both -ImageReport and one or more -ApproveImage atlas/sprite names.'
+    }
+    $null = [IO.Directory]::CreateDirectory($pipeline)
+    $approved = Join-Path $pipeline 'approved-images'
+    $approvalArgs = @((Join-Path $PSScriptRoot 'image_localization.py'),
+        (Resolve-Path -LiteralPath $ImageReport).Path, $approved,
+        '--rules', $rulesPath, '--baseline', $sourceBaseline)
+    if ($AutoImages) {
+        $approvalArgs += '--auto'
+    } else {
+        foreach ($image in $ApproveImage) { $approvalArgs += @('--approve', $image) }
+    }
+    uv run --python 3.12 --with Pillow==13.0.0 python @approvalArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Image preview approval failed.' }
+    $rulesPath = Join-Path $approved 'rules.json'
+    $sourceBaseline = Join-Path $approved 'source-baseline.json'
+}
+
 $rules = Get-Content -Raw -LiteralPath $rulesPath | ConvertFrom-Json
 $atlasNames = @($rules.PSObject.Properties.Name)
 $names = @(($catalog | Where-Object Source -ne 'atlas').Name) + $atlasNames
@@ -70,7 +112,7 @@ Write-Host ("[1/6] stock resources: {0}; art atlases: {1}" -f $names.Count, $atl
 
 & (Join-Path $PSScriptRoot 'Build-LocalizationCore.ps1') -Config $config -Game $GameRoot -Original $buildRoot -Work $pipeline
 
-uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 --with etcpak==0.9.15 python (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py') $buildRoot $atlasOut --rules $rulesPath --baseline $config.atlasSourceBaseline
+uv run --python 3.12 --with UnityPy==1.25.4 --with Pillow==13.0.0 --with etcpak==0.9.15 python (Join-Path $PSScriptRoot 'Build-ActivityAtlases.py') $buildRoot $atlasOut --rules $rulesPath --baseline $sourceBaseline
 if ($LASTEXITCODE -ne 0) { throw 'Atlas build failed.' }
 Write-Host '[2/6] atlas build ok'
 

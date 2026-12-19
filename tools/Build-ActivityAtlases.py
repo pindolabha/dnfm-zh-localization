@@ -9,8 +9,9 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import edit_area
+from atlas_geometry import edit_area, sprite_texture
 from atlas_lettering import lettering, retouch
+from image_localization import replace_approved_image
 
 
 def sha(data):
@@ -26,6 +27,8 @@ def image_box(rect, height):
 def draw_label(image, rule, font_file):
     _, text, style, _, fill, ink = rule[:6]
     options = rule[6] if len(rule) > 6 else {}
+    if style == "image":
+        return replace_approved_image(image, rule)
     display_font = str(font_file)
     if options.get("serif"):
         display_font = str(font_file.with_name("simsun.ttc"))
@@ -145,10 +148,10 @@ def sprite_edits(sprites, entries, prefix, rules):
             continue
         name = prefix + rule[0]
         sprite = sprites[name]
-        data = entries.get(sprite.m_RenderDataKey, sprite.m_RD)
-        texture = data.texture.read()
-        if data.settingsRaw not in (3, 64, 67) or data.alphaTexture or texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
+        layout = sprite_texture(sprite, entries)
+        if layout is None:
             raise ValueError(f"Unsupported sprite or texture layout: {name}")
+        data, texture = layout
         edits.setdefault(texture.m_Name, (texture, {}))[1].setdefault(name, (sprite, data, []))[2].append(rule)
     return edits
 
