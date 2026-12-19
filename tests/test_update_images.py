@@ -19,7 +19,7 @@ import image_checks
 from activity_titles import translate_caption
 from atlas_discovery import is_search_image
 from atlas_geometry import standalone_textures
-from event_scene_text import is_ui_scene, scene_label
+from event_scene_text import _equivalent_caption, is_ui_scene, scene_label
 from image_detector import find_lines
 from detected_text import _plain_background, _translucent_panel
 from image_patterns import compound, phrase_patterns, productive_actions, productive_parts, templates, fill_pattern
@@ -55,6 +55,69 @@ def record(image, rule, unresolved=False):
 
 
 class UpdateImagesTest(unittest.TestCase):
+    def test_missing_required_materials_and_fees_cannot_be_inverted(self):
+        self.assertFalse(safe_translation("필요한 재료가 없습니다", "不需要材料"))
+        self.assertTrue(safe_translation("필요한 재료가 없습니다", "缺少所需材料"))
+        self.assertFalse(safe_translation("무료로 사용 가능", "可以使用"))
+        self.assertFalse(safe_translation("추가 해금할 수 있습니다", "可以额外收费"))
+        self.assertTrue(safe_translation("유료 서비스입니다", "这是付费服务"))
+        for text in ("재료를 선택한 경우", "이 버튼을 통해", "아이템을 구매 시,", "새로운 장비를 얻게 되면"):
+            self.assertFalse(complete_line(text))
+        terms = Obj(lines={}, patterns={"verb:가입":"加入"})
+        model = Mock()
+        source = "즉시 가입 할 수 있습니다."
+        model.translate.return_value = {source:"可以立即订阅。"}
+        self.assertFalse(translate_ui([source], model, terms, {}))
+
+    def test_reverse_scoring_reuses_model_and_drops_low_support_without_retry(self):
+        model = OfflineTranslator("local-model")
+        model.vocab = Obj(encode=lambda s, out_type: list(s))
+        model.model = engine = Mock()
+        engine.score_batch.return_value = [Obj(log_probs=[-100, -1., -1.]), Obj(log_probs=[0., -5., -4.])]
+        source = {"새로운 선물": "新礼物", "다른 선물": "不同的礼物"}
+        for _ in range(2):
+            self.assertEqual(model.confirm(source), {"새로운 선물": "新礼物"})
+        engine.score_batch.assert_called_once()
+        a, b = engine.score_batch.call_args.args
+        self.assertEqual(a[0], ["__zh__", "新", "礼", "物", "</s>"])
+        self.assertEqual(b[0], ["__ko__", *"새로운 선물", "</s>"])
+        self.assertFalse(model.failure)
+        # A different final sentence must not inherit a cached decision.
+        engine.score_batch.side_effect = MemoryError()
+        self.assertEqual(model.confirm({"새로운 선물": "新赠礼"}), {})
+        self.assertEqual(model.failed_requests, 1)
+        self.assertTrue(model.failure)
+
+    def test_multiword_noun_is_a_single_protected_span(self):
+        source = "내가 모은 축제의 함성"
+        terms = Obj(lines={"축제의함성": ("축제의 함성","庆典的欢呼"), "축제": ("축제","庆典")},
+                    patterns={"^축제":"庆典"})
+        self.assertEqual(anchors(source, terms, {}), [(source.index("축제"), len(source), "庆典的欢呼")])
+        self.assertNotIn("庆典的欢呼", [t for _,_,t in anchors(source+"소리", terms, {})])
+
+    def test_existing_caption_values_are_verified_without_rejecting_localized_dates(self):
+        for source, expected in [("2주마다 1회", "每两周一次"), ("1차 필터", "一级筛选"),
+                                 ("2026.04.23 06시", "2026年4月23日 6:00"),
+                                 ("1일 1회", "每日1次"), ("1,200골드", "1200金币")]:
+            self.assertEqual(scene_label(source, {source:expected}), expected)
+        for source, bad in [("2개 필요", "需要5个"), ("총 150개", "共计"),
+                            ("남은 횟수", "剩余次数5"), ("3개 9회", "9个3次"), ("횟수 {0}", "次数 {1}")]:
+            self.assertIsNone(scene_label(source, {source:bad}))
+        self.assertEqual(scene_label("1회 이상 획득 시", {"1회 이상 획득 시":"多次获得时"}), "至少1次获得时")
+
+    def test_matching_actions_allow_word_order_but_never_vote_on_an_ambiguous_term(self):
+        terms = {"등록":"登记", "장비":"装备", "성공":"成功"}
+        def choose(text, *variants):
+            return _equivalent_caption(text, variants, terms)
+        self.assertEqual(choose("전투시작", "开始战斗", "战斗开始"), "开始战斗")
+        self.assertEqual(choose("장비 등록", "装备登记", "登记装备"), "登记装备")
+        self.assertEqual(choose("등록 성공", "成功登记", "登记成功"), "登记成功")
+        self.assertEqual(choose("달빛의 여신", "月光女神", "月光的\n女神"), "月光女神")
+        self.assertIsNone(choose("장비 등록", "装备登记", "登记装备", "卸下装备"))
+        self.assertIsNone(choose("장비 등록", "登记装备", "登记装备", "升级装备"))
+        self.assertIsNone(choose("장비 등록", "装备登记", "登记装备{0}"))
+        self.assertIsNone(choose("쿠폰 등록", "登记优惠券", "优惠券登记"))
+
     def test_snapshot_does_not_pin_a_stale_or_partial_scan(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/"ui_atlas_spring.npk"

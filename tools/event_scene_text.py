@@ -33,8 +33,40 @@ def is_ui_scene(name):
     return ui_family(name) in SCENE_FAMILIES
 
 
+def _equivalent_caption(source, alternatives, terms):
+    """Resolve differences of layout and word order, never vote on a meaning."""
+    if not re.fullmatch(r"[가-힣 ]{4,24}", source):
+        return None
+    if not all(re.fullmatch("[㐀-鿿\\s]{2,24}", s) for s in alternatives):
+        return None
+    values = {"".join(s.split()) for s in alternatives}
+    key = compact(source)
+    if reviewed := ui_phrases().get(key):
+        if reviewed[1] in values:
+            return reviewed[1]
+    if len(values) != 2:
+        return None
+    short, long = sorted(values, key=lambda s: (len(s), s))
+    if "의" in source and long.count("的") == 1 and short == long.replace("的", ""):
+        return short
+    # Both nouns must be translated independently and both complete
+    # candidates must contain exactly those words, without extra qualifiers.
+    choices = set()
+    for cut in range(2, len(key)-1):
+        left, right = key[:cut], key[cut:]
+        a, b = terms.get(left), terms.get(right)
+        if not a or not b or min(len(a), len(b)) < 2 or {a+b, b+a} != values:
+            continue
+        if right in ("성공", "실패", "완료"):
+            choices.add(a+b)
+        elif right in ("시작", "선택", "구매", "변경", "확인", "등록", "취소", "삭제", "강화", "교환"):
+            choices.add(b+a)
+    return next(iter(choices)) if len(choices) == 1 else None
+
+
 def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
     translations = {}
+    collisions = {}
     if memory_path:
         for table in read_json(memory_path).values():
             for pair in table.values():
@@ -48,6 +80,9 @@ def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
                     continue
                 key = normalize(before)
                 previous = translations.setdefault(key, after)
+                if key in collisions:
+                    collisions[key].add(after)
+                    continue
                 if previous and previous != after:
                     # Indentation and line wrapping are not alternative meanings.
                     # Only fold spacing between Chinese characters, never markup.
@@ -55,7 +90,10 @@ def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
                             and "".join(previous.split()) == "".join(after.split())):
                         translations[key] = min((previous.strip(), after.strip()), key=lambda t: (len(t), t))
                     else:
+                        collisions[key] = {previous, after}
                         translations[key] = None
+    resolved = {key: _equivalent_caption(key, values, translations) for key, values in collisions.items()}
+    translations.update(resolved)
     translations.update({normalize(before): after for before, after in read_json(glossary_path).items()})
     translations.update({normalize(before): after for before, after in read_json(scene_path)})
     translations.update(extra_terms)
@@ -108,12 +146,55 @@ def _plain_label(text, translations):
 # colours or substitute a literal quantity for a script placeholder.
 DECORATION = re.compile(r"</?(?:color|size|b|i)(?:=[#0-9A-Fa-f]+)?>|\{[0-9]+(?::[0-9.,#A-Za-z]+)?\}|%[0-9.]*[dfs]")
 KOREAN_LABEL = re.compile(r"[가-힣]+(?: +[가-힣]+)*")
+WRITTEN_NUMBERS = {"0": "零", "1": "一首每单", "2": "二两双", "3": "三", "4": "四", "5": "五",
+                   "6": "六", "7": "七", "8": "八", "9": "九", "10": "十", "100": "百"}
+
+
+def _scene_numbers(text):
+    # Ignore markup and format slots, and accept 06시 / 6:00 as the same hour.
+    value = TEXT_TOKENS.sub("", text)
+    value = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", value)
+    value = re.sub(r"(?<=\d):00(?!\d)", "", value)
+    return [n.lstrip("0") or "0" for n in re.findall("[0-9]+", value)]
+
+
+def _checked_caption(source, target):
+    """Guard old dictionary entries too. MT already has stricter digit checks."""
+    if TEXT_TOKENS.findall(source) != TEXT_TOKENS.findall(target):
+        return None
+    numbers = _scene_numbers(source)
+    other = _scene_numbers(target)
+    if numbers == other:
+        return target
+    # A single explicit "one or more times" must not become "several
+    # times". Don't guess the alignment if there are other quantities.
+    if (numbers == ["1"] and not other and re.search(r"(?<!\d)1\s*회\s*이상", source)
+            and target.count("多次") == 1 and "至少多次" not in target):
+        return target.replace("多次", "至少1次")
+    if len(other) >= len(numbers):
+        return None
+    # Existing human translations legitimately contain 第一、每日、两周
+    # and 双倍. Require evidence for every missing value in order.
+    remaining = TEXT_TOKENS.sub("", target)
+    cursor = 0
+    for n in numbers:
+        if cursor < len(other) and other[cursor] == n:
+            cursor += 1
+            continue
+        words = list(WRITTEN_NUMBERS.get(n, ""))
+        if n == "2":
+            words.append("翻倍")
+        word = next((w for w in words if w in remaining), None)
+        if word is None:
+            return None
+        remaining = remaining.replace(word, "", 1)
+    return target if cursor == len(other) else None
 
 
 def scene_label(before, translations):
     """Translate a whole field or leave it alone. No model sees serialized data."""
     if target := _plain_label(before, translations):
-        return target
+        return _checked_caption(before, target)
     if len(before) > 128 or _blocked(normalize(before), translations):
         return None
     visible = DECORATION.sub("", before)

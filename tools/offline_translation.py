@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import fmean
 from threading import Lock
 
 from image_localization import HAN, normalize
@@ -19,6 +20,10 @@ COUNTERS = {"시간": "小时", "일": "天", "분": "分钟", "초": "秒", "�
             "위": "名", "원": "韩元", "종": "种", "마리": "只"}
 RESULTS = {"성공": "{}成功", "실패": "{}失败", "유지": "维持{}", "추천": "推荐{}", "완료": "{}完成"}
 MODEL_MANIFEST = Path(__file__).with_name("config") / "text/image-model.json"
+# Mean log probability per original Korean token under the pinned M2M-100
+# decoder, conditioned on the Chinese candidate. This is a rejection test,
+# not a confidence percentage or an alternative source of translations.
+REVERSE_MIN = -3.9
 
 
 def simplified(text):
@@ -44,9 +49,18 @@ def safe_translation(source, result):
         if compact(source).rstrip("!.").endswith(suffix) and template.format("") not in result:
             return False
     # Reversing an instruction is worse than leaving the original visible.
-    if re.search(r"(?:불가|불가능|금지|하지마세요|할수없습니다)[.!?~]*$", compact(source)):
-        if not re.search(r"不|无[法权]|禁止|请勿|别|未能", result):
-            return False
+    value = compact(source).rstrip(".!?~")
+    if (re.search(r"(?:불가|불가능|금지|하지마세요|할수없습니다|지않습니다|없습니다|없어요|없음)$", value)
+            and not re.search(r"不|无|没有|禁止|请勿|别|未|缺少|不足", result)):
+        return False
+    if ("필요한" in source and value.endswith(("없습니다", "없어요", "없음"))
+            and re.search(r"无需|不需要|不用", result)):
+        return False  # Missing requirements and optional requirements are opposites.
+    if "무료" in source and not re.search("免费|无偿", result):
+        return False
+    if (re.search("收费|扣费|支付现金|罚款|付费", result)
+            and not re.search("유료|결제|과금|요금|현금|벌금|지불", source)):
+        return False
     return bool(HAN.search(result) and not re.search(r"[가-힣ㄱ-ㅣa-zA-Z\\{}<>\r\n\x00-\x1f�⁇]", result)
                 and NUMERIC.findall(source) == NUMERIC.findall(result)
                 and len(result) <= min(100, len(compact(source))*2+3)
@@ -68,7 +82,9 @@ def complete_line(source):
     # fluent yet meaningless single-word results for these line endings.
     if value in ("있습니다", "없습니다", "있어요", "없어요", "합니다", "됩니다", "입니다"):
         return False
-    if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는|할수록|하여|라면|필요한|려면|지만|거나|얻은|찾는)$", value):
+    if value.startswith((".", ",")) or value.endswith(","):
+        return False
+    if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는|할수록|하여|라면|필요한|려면|지만|거나|얻은|찾는|되면|되며|통해|대한|상세한|없는|있으며|\s(?:경우|될|매우|수록|시|및))$", value):
         return False
     if re.search(r"(?:세요|해요|아요|어요|나요|와요|예요|에요|하기|받기|보기|하자|보자|가자|니다|하라)$", value):
         return True
@@ -117,6 +133,7 @@ class OfflineTranslator:
         self.path = Path(path) if path else None
         self.model = self.vocab = None
         self.cache = {}
+        self.confirmed = {}
         self.titles = set()
         self.failure = ""
         self.retryable = True
@@ -162,6 +179,33 @@ class OfflineTranslator:
             if self.failure and missing and self.retryable:
                 self.failed_requests += 1
             return {s: self.cache[s] for s in texts if self.cache.get(s)}
+
+    def confirm(self, pairs):
+        """Score the *original* Korean against the final Chinese, in one pass.
+
+        Translation back to a new Korean sentence would penalize synonyms
+        and word order. Forced scoring also avoids starting another decoder.
+        """
+        if not pairs:
+            return {}
+        with self.lock:
+            missing = [item for item in pairs.items() if item not in self.confirmed]
+            if missing and self.model is not None and not self.failure:
+                try:
+                    for i in range(0, len(missing), 4):
+                        chunk = missing[i:i+4]
+                        zh = [["__zh__", *self.vocab.encode(t, out_type=str), "</s>"] for _, t in chunk]
+                        ko = [["__ko__", *self.vocab.encode(s, out_type=str), "</s>"] for s, _ in chunk]
+                        scores = self.model.score_batch(zh, ko)
+                        for item, result in zip(chunk, scores, strict=True):
+                            # Ignore the forced language prefix.
+                            values = result.log_probs[1:]
+                            self.confirmed[item] = bool(values) and fmean(values) >= REVERSE_MIN
+                except Exception as exc:
+                    self.failure = str(exc) or type(exc).__name__
+                    self.failed_requests += 1
+                    self.model = self.vocab = None
+            return {s:t for s, t in pairs.items() if self.confirmed.get((s,t))}
 
     def close(self):
         with self.lock:

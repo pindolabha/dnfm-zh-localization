@@ -4,7 +4,7 @@ import re
 
 from image_patterns import PREDICATE, compound, noun_list
 from korean_lines import compact
-from offline_translation import NUMERIC, complete_line, consistent_terms, safe_translation
+from offline_translation import NUMERIC, OfflineTranslator, complete_line, consistent_terms, safe_translation
 
 # Grammatical particles belong to the surrounding sentence, not to the name.
 PARTICLES = ("에게서", "에서도", "에서는", "에게", "에서", "으로", "에는", "에도",
@@ -39,7 +39,18 @@ def _term(word, glossary, phrases):
 def anchors(source, glossary, phrases):
     """Use full words, never a substring in an unrelated proper name."""
     found = []
+    # Keep a known multiword name together, including its internal particle.
+    # A dictionary containing just the first half cannot license this span.
+    names = {}
+    for phrase in re.finditer(r"(?<![가-힣])([가-힣]{2,10}의 +[가-힣]{2,10})(?![가-힣])", source):
+        if phrase.span() != (0, len(source)) and (target := _term(compact(phrase[1]), glossary, phrases)):
+            names[phrase.start()] = phrase.end(), target
     for match in TOKEN.finditer(source):
+        if found and match.start() < found[-1][1]:
+            continue
+        if phrase := names.get(match.start()):
+            found.append((match.start(), *phrase))
+            continue
         word = match.group()
         # Long case endings are part of the syntax even if the corpus
         # contains a translated prepositional phrase as an exact label.
@@ -86,6 +97,9 @@ def _preserves_actions(source, result, glossary):
     for token in TOKEN.findall(source):
         if verb := PREDICATE.fullmatch(token):
             stem = verb[1]
+        elif patterns.get("verb:"+token):
+            # OCR may insert a space between a verb stem and 할 / 하다.
+            stem = token
         elif token.endswith(("의", "을", "를")) and len(token) >= 3:
             stem = token[:-1]
         else:
@@ -176,7 +190,7 @@ def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
             if (len(copies) == 2 and copies[0] == copies[1] and _valid(source, copies[0], words, glossary)
                     and consistent_terms(source, copies[0], phrases)):
                 result[source] = copies[0]
-    return result
+    return translator.confirm(result) if isinstance(translator, OfflineTranslator) else result
 
 
 def _action_label(source, glossary):
