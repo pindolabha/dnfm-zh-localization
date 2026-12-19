@@ -21,7 +21,7 @@ from atlas_discovery import is_search_image
 from atlas_geometry import standalone_textures
 from event_scene_text import _equivalent_caption, is_ui_scene, scene_label
 from image_detector import find_lines
-from detected_text import _plain_background, _translucent_panel
+from detected_text import _number_layout, _plain_background, _translucent_panel, render_line
 from image_patterns import compound, phrase_patterns, productive_actions, productive_parts, templates, fill_pattern
 from image_reuse import evidence, RecipeIndex, reviewed_art
 from offline_translation import ModelMismatch, OfflineTranslator, complete_line, consistent_terms, lookup_label, safe_translation
@@ -55,6 +55,32 @@ def record(image, rule, unresolved=False):
 
 
 class UpdateImagesTest(unittest.TestCase):
+    def test_narrow_badge_uses_proportional_digits_without_truncation(self):
+        font = Mock()
+        font.getbbox.return_value = (0, 3, 105, 36)
+        font.getlength.return_value = 25
+        with patch("detected_text._font", return_value=font):
+            result = _number_layout("第15阶段", "test.ttf", 25, 30, 3, 0)
+            self.assertIsNotNone(result)
+            font.getbbox.assert_called_once_with("第15阶段", stroke_width=0)
+            self.assertEqual(result[-1], (25, 10))
+            self.assertIsNone(_number_layout("第15阶段", "test.ttf", 17, 30, 3, 0))
+            self.assertIsNone(_number_layout("第15阶段", "test.ttf", 25, 18, 3, 0))
+            for invalid in ("这个框过窄", "第1阶段\n全部", "15", "15%"):
+                self.assertIsNone(_number_layout(invalid, "test.ttf", 25, 30, 3, 0))
+
+    @unittest.skipUnless(Path("C:/Windows/Fonts/msyhbd.ttc").is_file(), "Windows Chinese font required")
+    def test_small_stage_numbers_preserve_pixels_outside_original_box(self):
+        font = Path("C:/Windows/Fonts/msyhbd.ttc")
+        for w, h, text in [(23, 13, "第8阶段"), (25, 12, "第15阶段"), (29, 14, "第15阶段")]:
+            image = Image.new("RGBA", (50, 38), "#333333")
+            box = (7, 5, 7+w, 5+h)
+            result = render_line(image, dict(translation=text, box=box, ink="#ffffff", erase="alpha"), font)
+            self.assertIsNotNone(result)
+            self.assertIsNotNone(result.crop(box).getbbox())
+            result.paste(image.crop(box), box)
+            self.assertEqual(image.tobytes(), result.tobytes())
+
     def test_missing_required_materials_and_fees_cannot_be_inverted(self):
         self.assertFalse(safe_translation("필요한 재료가 없습니다", "不需要材料"))
         self.assertTrue(safe_translation("필요한 재료가 없습니다", "缺少所需材料"))

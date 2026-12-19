@@ -1,11 +1,34 @@
 """Fit translated UI lines into the original alpha mask or surrounding artwork."""
 from functools import lru_cache
+import re
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 
 @lru_cache(maxsize=64)
 def _font(path, size):
     return ImageFont.truetype(path, size)
+
+
+def _number_layout(text, font_path, tw, max_h, scale, stroke):
+    """Budget by actual glyph advances on small mixed CJK/digit badges."""
+    if not (re.fullmatch(r"[0-9一-鿿]{2,20}", text) and re.search("[0-9]", text)):
+        return None
+    han = set(re.findall("[一-鿿]", text))
+    if not han or max_h < 8 * scale:
+        return None
+    # Allow narrow digits to give their spare width to the Chinese glyphs.
+    # Keep the original box and the full string, including ordinal prefixes.
+    font = _font(str(font_path), round(max_h * 1.15))
+    l, t, r, b = font.getbbox(text, stroke_width=stroke)
+    w, h = r-l, b-t
+    if min(w, h) <= 0:
+        return None
+    fit = min(1., max_h/h, tw*scale*1.30/w)
+    dw = min(tw, round(w*fit/scale))
+    dh = round(h*fit/scale)
+    if dh < 8 or round(min(font.getlength(c) for c in han)*dw/w) < 6:
+        return None
+    return font, l, t, w, h, (dw, dh)
 
 
 def _ink_color(region, transparent):
@@ -344,10 +367,14 @@ def render_line(image, proposal, font_path):
         return None
     fit = min(1., max_h/height, max_w*1.18/width)
     if fit*height/scale < 8 or max_w/scale/max(1, len(text)) < 6:
-        return None
+        layout = _number_layout(text, font_path, tw, max_h, scale, sw)
+        if layout is None:
+            return None
+        font, l, t, width, height, dims = layout
+    else:
+        dims = min(tw, round(width*fit/scale)), min(th, round(height*fit/scale))
     layer = Image.new("RGBA", (width, height))
     ImageDraw.Draw(layer).text((-l, -t), text, fill=tuple(ink), font=font, stroke_width=sw, stroke_fill=edge)
-    dims = min(tw, round(width*fit/scale)), min(th, round(height*fit/scale))
     if min(dims) < 1:
         return None
     layer = layer.resize(dims, Image.Resampling.LANCZOS)
