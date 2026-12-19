@@ -698,6 +698,7 @@ def build_for_desktop(args):
                                               args.ocr_glossary, memory, extra_terms, rendering=lambda: True,
                                               serial=workers == 1, finish=args.finish_ocr,
                                               translator=translator, snapshot=snapshot,
+                                              progress_path=destination / "recognition-count.txt",
                                               approved=reviewed_art(snapshot, rules_by_atlas, baseline, reviewed),
                                               defer=bool(args.serial and not args.finish_ocr and args.resume_key and
                                                          (destination / "render-progress.jsonl").exists()))

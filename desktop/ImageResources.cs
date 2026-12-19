@@ -79,12 +79,13 @@ internal static partial class LocalizationJob
 
     // An idle pass works only in the private cache. It cannot install or stage
     // any game files. Starting the updater interrupts this pass, not the guard.
-    internal static bool FinishImageCache(string game, string reports, CancellationToken cancellation)
+    internal static bool FinishImageCache(string game, string reports, CancellationToken cancellation,
+        Action<string> progress = null)
     {
         cancellation.ThrowIfCancellationRequested();
         string gameId = Digest(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game)).ToUpperInvariant()));
         var image = GetImageInputs(game);
-        _ = GetImagePatches(game, Path.Combine(reports, gameId), image, _ => { }, out bool pending, cancellation);
+        _ = GetImagePatches(game, Path.Combine(reports, gameId), image, progress ?? (_ => { }), out bool pending, cancellation);
         return !pending;
     }
 
@@ -344,6 +345,20 @@ internal static partial class LocalizationJob
         }
     }
 
+    internal static string ImageProgress(string count, bool recognition)
+    {
+        string fallback = recognition ? "正在识别图片文字…" : "正在处理界面和图片…";
+        if (string.IsNullOrEmpty(count) || count.Length > 32) return fallback;
+        string[] fields = count.Split('/');
+        if (fields.Length != (recognition ? 3 : 2) || fields.Any(n => !n.All(char.IsAsciiDigit)) ||
+            !int.TryParse(fields[0], out int done) || !int.TryParse(fields[1], out int total) ||
+            done < 0 || done > total || total < 1) return fallback;
+        if (!recognition) return $"正在封包 {done}/{total}，进度已保存。";
+        if (!int.TryParse(fields[2], out int cursor) || cursor < 0) return fallback;
+        string detail = cursor > 0 && done < total ? $"，本包已检查 {cursor} 张" : "";
+        return $"已检查图包 {done}/{total}{detail}。";
+    }
+
     private static void RunImageBuilder(string worker, string game, string output, ImageInputs image,
         string ocrCache, Action<string> progress, CancellationToken cancellation, bool serial)
     {
@@ -459,27 +474,29 @@ internal static partial class LocalizationJob
         // if neither OCR nor rendering has made progress for five minutes.
         string ocrProgress = Path.ChangeExtension(ocrCache, ".progress.jsonl");
         string renderProgress = Path.Combine(output, "render-count.txt");
+        string recognitionProgress = Path.Combine(output, "recognition-count.txt");
         var idle = Stopwatch.StartNew();
         long previous = 0;
         string lastMessage = null;
         while (!process.WaitForExit(500))
         {
-            long stamp = Math.Max(File.GetLastWriteTimeUtc(ocrProgress).Ticks, File.GetLastWriteTimeUtc(renderProgress).Ticks);
+            long lastScan = Math.Max(File.GetLastWriteTimeUtc(ocrProgress).Ticks,
+                File.GetLastWriteTimeUtc(recognitionProgress).Ticks);
+            long lastRender = File.GetLastWriteTimeUtc(renderProgress).Ticks;
+            long stamp = Math.Max(lastScan, lastRender);
             if (stamp != previous)
             {
                 previous = stamp;
                 idle.Restart();
-                string message = "正在识别图片文字，进度会自动保存…";
-                if (File.Exists(renderProgress) && File.GetLastWriteTimeUtc(renderProgress).Ticks == stamp)
+                bool scanning = lastScan >= lastRender;
+                string message = ImageProgress(null, scanning);
+                string counter = scanning ? recognitionProgress : renderProgress;
+                try
                 {
-                    try
-                    {
-                        string count = Encoding.ASCII.GetString(ReadRegularFile(renderProgress));
-                        if (count.Length <= 24 && count.All(ch => char.IsAsciiDigit(ch) || ch == '/'))
-                            message = $"正在处理界面和图片 {count}，进度已保存…";
-                    }
-                    catch (IOException) { } // Progress is advisory, never fail a batch over it.
+                    if (File.Exists(counter) && new FileInfo(counter).Length <= 32)
+                        message = ImageProgress(Encoding.ASCII.GetString(ReadRegularFile(counter)), scanning);
                 }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 if (message != lastMessage) progress(lastMessage = message);
             }
             if (idle.Elapsed < TimeSpan.FromMinutes(5)) continue;

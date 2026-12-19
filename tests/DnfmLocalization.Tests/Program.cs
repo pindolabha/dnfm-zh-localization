@@ -112,6 +112,12 @@ try
             "Incremental memory lookup lost a table across a buffer boundary");
     }
     var guard = new GuardSchedule();
+    Require(LocalizationJob.ImageProgress("18/100/75", true).Contains("18/100，") &&
+        LocalizationJob.ImageProgress("18/100/75", true).Contains("75 张"), "Image cursor was lost");
+    Require(LocalizationJob.ImageProgress("7/11", false).Contains("封包 7/11"), "Wrong render phase");
+    foreach (string invalid in new[] { "142/7/4", "8/14/a", "7/-4/1", "1/10", "2/4/9999999999999" })
+        Require(LocalizationJob.ImageProgress(invalid, true) == LocalizationJob.ImageProgress(null, true),
+            "Bad progress reached the status bar");
     Directory.CreateDirectory(root);
     foreach (string name in new[] { "ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk", "ui_prefab.npk" })
         Require(LocalizationJob.IsUiScene(name) && !LocalizationJob.IsImageCandidate(name), "UI text discovery missed " + name);

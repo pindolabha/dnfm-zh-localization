@@ -163,13 +163,6 @@ def lookup_label(source, glossary, phrases=None):
     source = normalize(source)
     target = glossary.get(source)
     key = compact(source)
-    # Some controls move from a Text component to a bitmap after an update.
-    # Reuse the exact in-game caption if its punctuation and values are safe.
-    if (not target and (captions := getattr(glossary, "captions", None))
-            and re.fullmatch(r"[가-힣0-9 \[\]():,!?%+.~\-]{2,80}", source)):
-        caption = captions.get(source)
-        if caption and re.fullmatch(r"[㐀-鿿0-9 \[\]():,!?%+.~，。？！：（）\-]{1,88}", caption):
-            target = caption
     if not target and (bracket := re.fullmatch(r"\[([가-힣0-9 ]{2,24})\]", source)):
         inside = lookup_label(bracket[1], glossary, phrases)
         if inside:
@@ -208,6 +201,14 @@ def lookup_label(source, glossary, phrases=None):
             if m := re.fullmatch(pattern, key):
                 target = template.format(*m.groups())
                 break
+    # Some controls move from a Text component to a bitmap after an update.
+    # Keep a single translation for numeric templates regardless of OCR spacing.
+    # The fallback must not override these, even for a known quantity.
+    if (not target and (captions := getattr(glossary, "captions", None))
+            and re.fullmatch(r"[가-힣0-9 \[\]():,!?%+.~\-]{2,80}", source)):
+        caption = captions.get(source)
+        if caption and re.fullmatch(r"[㐀-鿿0-9 \[\]():,!?%+.~，。？！：（）\-]{1,88}", caption):
+            target = caption.strip()
     if not target:
         target = fill_pattern(source, getattr(glossary, "patterns", None))
     if (not target and (numbered := re.fullmatch(r"([가-힣]{2,10})(\d{1,3})", key))

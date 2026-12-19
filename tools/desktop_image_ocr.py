@@ -19,7 +19,7 @@ import UnityPy
 
 from atlas_geometry import bind_local, local_packing, LocalAtlas as _ParsedAtlas, sprite_objects, standalone_textures
 from atlas_discovery import PAGE_TYPES, is_search_image
-from desktop_batches import memory_error, raise_on_memory_error
+from desktop_batches import atomic_bytes, memory_error, raise_on_memory_error
 from desktop_lookup import Lookup
 from image_localization import HAN, normalize, plan_isolated_text, plan_regions, render, translations
 from image_ocr import ART_NAME, HANGUL_WORD, queue_image, read_json, recognize, write_json
@@ -28,6 +28,7 @@ from image_patterns import phrase_patterns, productive_parts, templates
 from image_reuse import RecipeIndex, evidence
 from korean_lines import index_terms, local_reader, plan_lines
 from smart_image_ocr import recognize_batch
+from title_variants import recover_titles
 
 
 RECENT_SECONDS = 14 * 86400
@@ -72,6 +73,20 @@ def sprite_pixels(sprite, atlases):
         finally:
             sprite.m_SpriteAtlas = pointer
     return sprite.image.convert("RGBA")
+
+
+def read_title_sprite(root, name, sprite):
+    """Load an original only when two OCR fragments suggest the same heading."""
+    try:
+        env = UnityPy.load(str(root/name))
+        obj = sprite_objects(env).get(sprite)
+        if obj is not None:
+            definition = obj.read()
+            if bind_local(definition, local_packing(env)):
+                return sprite_pixels(definition, {})
+    except (ValueError, OSError, KeyError, AttributeError, RuntimeError, IndexError, NotImplementedError) as error:
+        raise_on_memory_error(error)
+    return None
 
 
 class ImageTerms(dict):
@@ -388,7 +403,7 @@ def _finish_scan(data, previous):
 
 def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glossary_path, memory_path,
                     extra_terms=None, rendering=None, serial=False, finish=False, defer=False,
-                    translator=None, snapshot=None, approved=None):
+                    translator=None, snapshot=None, approved=None, progress_path=None):
     """Return per-atlas rules and an OCR status suitable for the build manifest."""
     try:
         old = read_json(cache_path)
@@ -450,6 +465,23 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     failure = ""
     progress_lock = Lock()
     if pending and not defer:
+        done = len(records)
+        last_report = None
+
+        def report(cursor=0):
+            nonlocal last_report
+            if progress_path is None:
+                return
+            now = time.monotonic()
+            if last_report is not None and now-last_report < .5 and done < len(stamps):
+                return
+            try:
+                atomic_bytes(progress_path, f"{done}/{len(stamps)}/{cursor}".encode("ascii"))
+                last_report = now
+            except OSError:
+                pass  # The journal, not the cosmetic counter, controls resume.
+
+        report()
         glossary = load_glossary(glossary_path, memory_path)
         glossary.update(extra_terms or {})
         if not hasattr(glossary, "overrides"):
@@ -481,8 +513,10 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
             with progress_lock, progress.open("ab") as output:
                 output.write(b"\n" + json.dumps(record, ensure_ascii=False).encode("utf-8"))
                 partials[name] = saved
+                report(index)
 
         def scan_queue(queue, *, backfill=False):
+            nonlocal done
             found = {}
             # scan_batch processes at most 24 atlases. Back off from the
             # actual batch size, not the number of entries left on disk.
@@ -529,6 +563,8 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
                 checkpoint = {name: {"stamp": stamps[name], "outcome": data} for name, data in scanned.items()}
                 with progress_lock, progress.open("ab") as output:
                     output.write(b"\n" + json.dumps(checkpoint, ensure_ascii=False).encode("utf-8"))
+                    done += len(scanned)
+                    report()
                 found.update(scanned)
                 queue = queue[len(scanned):]
                 if serial:
@@ -551,10 +587,19 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         # mark deferred work as scanned, or delay a changed atlas behind it.
         if backlog and not any(error for _, error in batches):
             batches.append(scan_queue(backlog, backfill=True))
+        refreshed = set()
         for scanned, error in batches:
             failure = failure or error
             for name, outcome in scanned.items():
                 records[name] = {"stamp": stamps[name], "outcome": outcome}
+                refreshed.add(name)
+        if refreshed and not failure:
+            try:
+                recover_titles(records, sorted(refreshed),
+                               lambda name, sprite: read_title_sprite(root, name, sprite), font)
+            except (ValueError, OSError, KeyError, AttributeError, RuntimeError, IndexError, NotImplementedError) as error:
+                raise_on_memory_error(error)
+                print(f"Could not compare alternate title sizes: {error}", file=sys.stderr)
         pending = [name for name in pending if name not in records]
     for name in pending:
         records[name] = {"stamp": stamps[name], "outcome": None, "priority": name in priority}
@@ -579,7 +624,7 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     for name, outcome in outcomes.items():
         missing_terms.update(outcome.get("missingTerms", []))
         counts["sprites"] += len(outcome.get("sprites", {}))
-        for metric in ("reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels"):
+        for metric in ("reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels", "resizedTitles"):
             counts[metric] += outcome.get(metric, 0)
         counts["waitingLabels"] += sum(len(plans) for _, plans in outcome.get("waiting", {}).values())
         counts["secondarySprites"] += sum(

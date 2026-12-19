@@ -28,6 +28,7 @@ from offline_translation import complete_line, consistent_terms, lookup_label, s
 from ocr_consensus import resolve
 from smart_image_ocr import _join, _stacked_phrases, _trailing_symbol, recognize_batch
 from ui_translation import anchors, compositional_label, translate_ui
+from title_variants import recover_titles
 
 spec = importlib.util.spec_from_file_location("builder", TOOLS / "Build-ActivityAtlases.py")
 builder = importlib.util.module_from_spec(spec)
@@ -141,6 +142,11 @@ class UpdateImagesTest(unittest.TestCase):
         self.assertEqual(lookup_label("[페이즈17]", glossary), "[阶段17]")
         self.assertIsNone(lookup_label("횟수 5", glossary))
         self.assertIsNone(lookup_label("골드", glossary))
+        glossary.captions.update({"80레벨": "80等级", "80레벨 달성보상": "80等级达成奖励",
+                                  "80레벨 달성 보상": " 80等级达成奖励"})
+        self.assertEqual(lookup_label("80레벨", glossary), "80级")
+        for spelling in ("80레벨 달성보상", "80레벨 달성 보상", "80레벨달성보상"):
+            self.assertEqual(lookup_label(spelling, glossary), "达到80级奖励")
 
     def test_future_script_titles_go_through_the_same_glossary_and_protection(self):
         glossary = ocr.ImageTerms({"던전": "地下城", "입장": "进入"}, {})
@@ -170,6 +176,23 @@ class UpdateImagesTest(unittest.TestCase):
         words["a"]["title"][0][2] = "panel"
         locks["a"]["title"] = "changed"
         self.assertFalse(lookup())
+
+    def test_scan_reports_its_own_phase_and_counter_failure_is_nonfatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            terms, meter = root/"terms.json", root/"recognition-count.txt"
+            terms.write_text("{}", "utf8")
+            name = "ui_atlas_large.npk"
+            (root/name).write_bytes(b"atlas")
+            def run(n):
+                return ocr.scan_new_images(root, [name], {}, lambda *_: False, None, root/f"cache{n}.json",
+                                           terms, None, serial=True, finish=True, progress_path=meter)
+            with patch.object(ocr, "scan_batch", return_value={name:{"sprites": {}, "errors": 0}}):
+                run(1)
+                self.assertEqual(meter.read_text(), "1/1/0")
+                with patch.object(ocr, "atomic_bytes", side_effect=PermissionError("busy")):
+                    _, status = run(2)
+                self.assertEqual(status["pending"], 0)
 
     def test_retry_only_the_untranslated_box_without_running_detection_again(self):
         model = Obj(failure="mkl_malloc: failed to allocate memory", translate=lambda _: {})
@@ -513,6 +536,33 @@ class UpdateImagesTest(unittest.TestCase):
         with patch.object(builder, "draw_label", side_effect=[edited, ValueError("does not fit")]):
             with self.assertRaises(ValueError):
                 builder._apply_labels(original, rules, None, rejected)
+
+    def test_small_title_needs_both_similar_art_and_matching_ocr_fragments(self):
+        large = Image.new("RGBA", (480, 144))
+        draw = ImageDraw.Draw(large)
+        draw.rectangle((16, 20, 463, 123), fill="#2068cc")
+        draw.rectangle((97, 38, 168, 97), fill="#ff99aa")
+        small = large.resize((240,72), Image.Resampling.NEAREST)
+        def attempt(text="신비한 축제", image=small, stale=False):
+            row = label("large", "神秘庆典")
+            row[6].update(source="신비한 봄 축제", style="heading", engine="detector-caption",
+                          sections=[dict(colors=["#ffffff"]*5)])
+            data = {"A":record(large, row), "B":{"outcome":{"sprites":{}, "review":[dict(
+                sprite="renamed", reason="unresolved-korean", regions=[dict(text=text, box=[4,4,208,55])])]}}}
+            if stale:
+                data["A"]["outcome"]["sprites"]["large"][0] = "0"*64
+            with patch("title_variants.captions", return_value={"신비한 봄 축제": "神秘庆典"}), \
+                    patch("title_variants.render_checked", return_value=small):
+                recover_titles(data, ["A"], lambda name, _: large if name == "A" else image, None)
+            return data["B"]["outcome"]
+        self.assertEqual(attempt()["resizedTitles"], 1)
+        self.assertFalse(attempt()["review"])
+        self.assertFalse(attempt("신비한 축제2")["sprites"])
+        self.assertFalse(attempt("친구를 초대")["sprites"])
+        self.assertFalse(attempt(stale=True)["sprites"])
+        other = small.copy()
+        ImageDraw.Draw(other).rectangle((45,19,83,48), fill="#076390")
+        self.assertFalse(attempt(image=other)["sprites"])
 
     def test_raw_rows_keep_orientation_neighbours_and_stream_bounds(self):
         for fmt, mode in ((3, "RGB"), (4, "RGBA")):

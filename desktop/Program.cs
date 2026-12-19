@@ -529,7 +529,12 @@ internal sealed class MainForm : Form
         SetStatus("正在后台识别新图片，可随时启动游戏。", Accent);
         try
         {
-            bool complete = await Task.Run(() => LocalizationJob.FinishImageCache(game, Reports, pass.Token));
+            IProgress<string> progress = new Progress<string>(message =>
+            {
+                if (imagePass == pass && !pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
+                    SetStatus("可启动游戏。" + message, Accent);
+            });
+            bool complete = await Task.Run(() => LocalizationJob.FinishImageCache(game, Reports, pass.Token, progress.Report));
             if (pass.IsCancellationRequested || IsDisposed || !enabled || game != gamePath) return;
             if (!complete)
             {
@@ -538,7 +543,10 @@ internal sealed class MainForm : Form
             }
             if (guard.IsSettled(snapshot) && !LocalizationJob.HasSession(game, Reports) &&
                 !GameSession.IsRunning("NGM64") && !GameSession.IsRunning("DNFM"))
+            {
                 guard.Reset(); // Replay the verified cache through the normal preparation checks.
+                SetStatus("图片已处理，正在更新汉化缓存。", Accent);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
