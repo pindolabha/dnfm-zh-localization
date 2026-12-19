@@ -225,6 +225,72 @@ public static class WindowsLocalizationPack
         return result;
     }
 
+    // A new class can add a single response to a long conversation. Only
+    // reuse complete, independently voiced turns, including every tag in
+    // the source key. Never split ordinary UI prose or skill descriptions.
+    internal sealed class DialogueLines
+    {
+        private static readonly Regex Speaker = new(
+            @"^(?:<[^<>\\\r\n]{1,160}>){0,10}<(?:R?s(?:npc|user|monster|apc)::-?[0-9]+,-?[0-9]+|nar)>");
+        private readonly Dictionary<string, string> lines = new(StringComparer.Ordinal);
+
+        internal static bool Conversation(string text) =>
+            text.StartsWith('<') && text.Contains(@"\n", StringComparison.Ordinal) &&
+            (text.Contains("::", StringComparison.Ordinal) || text.Contains("<nar>", StringComparison.Ordinal));
+
+        private static bool Independent(string[] parts, int i) =>
+            Speaker.IsMatch(parts[i]) && Hangul.IsMatch(parts[i]) &&
+            (i + 1 == parts.Length || Speaker.IsMatch(parts[i + 1]) ||
+             string.IsNullOrWhiteSpace(Tokens.Replace(parts[i + 1], "")));
+
+        private static bool Intact(string source, string target) =>
+            Speaker.IsMatch(target) && Han.IsMatch(target) && !Hangul.IsMatch(target) &&
+            target.IndexOfAny(new[] { '\r', '\n', '\0' }) < 0 &&
+            Tokens.Matches(source).Select(m => m.Value).SequenceEqual(Tokens.Matches(target).Select(m => m.Value)) &&
+            TitleNumber.Matches(source).Select(m => m.Value).SequenceEqual(TitleNumber.Matches(target).Select(m => m.Value));
+
+        internal DialogueLines(Dictionary<string, string> current, Dictionary<string, string[]> saved)
+        {
+            // Bound the index by unrecognized turns in this table, not by
+            // the size of the player's entire translation memory.
+            var wanted = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (key, text) in current)
+            {
+                if (!Conversation(text) || (saved.TryGetValue(key, out var old) &&
+                    old is [string known, string] && known == text)) continue;
+                var parts = text.Split(@"\n");
+                for (int i = 0; i < parts.Length; i++)
+                    if (Independent(parts, i)) wanted.Add(parts[i]);
+            }
+            if (wanted.Count == 0) return;
+            foreach (var pair in saved.Values)
+            {
+                if (pair is not [string before, string after] || !before.StartsWith('<')) continue;
+                var source = before.Split(@"\n");
+                var target = after.Split(@"\n");
+                if (source.Length != target.Length) continue;
+                for (int i = 0; i < source.Length; i++)
+                {
+                    string text = source[i];
+                    if (!wanted.Contains(text) || !Independent(source, i)) continue;
+                    string translated = Intact(text, target[i]) ? target[i] : null;
+                    if (!lines.TryAdd(text, translated) && lines[text] != translated)
+                        lines[text] = null;
+                }
+            }
+        }
+
+        internal string Resolve(string text)
+        {
+            if (!Conversation(text) || lines.Count == 0) return text;
+            string[] parts = text.Split(@"\n");
+            for (int i = 0; i < parts.Length; i++)
+                if (lines.TryGetValue(parts[i], out var target) && target != null && Independent(parts, i))
+                    parts[i] = target;
+            return string.Join(@"\n", parts);
+        }
+    }
+
     private static Result BuildCore(string archive, byte[] originalGroup, byte[] originalPackedIndex, string mask,
         Stream memoryInput, Stream fallbackInput, bool allowNoChanges, Stream reviewedInput = null)
     {
@@ -327,33 +393,43 @@ public static class WindowsLocalizationPack
             int retained = 0;
             var changedKeys = new HashSet<string>(StringComparer.Ordinal);
             Dictionary<string, string> sameSource = null;
+            DialogueLines dialogue = null;
             string merged = TextLine.Replace(plain, match =>
             {
                 string key = match.Groups[1].Value, before = match.Groups[2].Value;
                 string after;
                 if (saved != null)
                 {
+                    bool changedSource = false;
                     if (!saved.TryGetValue(key, out var entry) || entry == null || entry.Length != 2)
                     {
                         if (!Hangul.IsMatch(before)) return match.Value;
                         sameSource ??= UniqueSources(saved);
                         if (!sameSource.TryGetValue(before, out after) || after == null || Hangul.IsMatch(after))
-                        {
-                            result.UnmatchedRows++;
-                            result.PendingTranslations.Add(new PendingTranslation(resourceId, key, before, "missingTranslation"));
-                            return match.Value;
-                        }
+                            after = null;
                     }
                     else if (entry[0] != before)
                     {
-                        if (Hangul.IsMatch(before))
-                        {
-                            result.ChangedSourceRows++;
-                            result.PendingTranslations.Add(new PendingTranslation(resourceId, key, before, "changedSource", entry[0], entry[1]));
-                        }
-                        return match.Value;
+                        if (!Hangul.IsMatch(before)) return match.Value;
+                        changedSource = true;
+                        after = null;
                     }
                     else after = entry[1];
+                    if (after == null)
+                    {
+                        // Keep partial dialogues out of exported translation
+                        // memory. Preserve the entire original in the report.
+                        after = allowNoChanges && DialogueLines.Conversation(before)
+                            ? (dialogue ??= new DialogueLines(original, saved)).Resolve(before) : before;
+                        if (Hangul.IsMatch(after))
+                        {
+                            if (changedSource) result.ChangedSourceRows++;
+                            else result.UnmatchedRows++;
+                            result.PendingTranslations.Add(changedSource
+                                ? new PendingTranslation(resourceId, key, before, "changedSource", entry[0], entry[1])
+                                : new PendingTranslation(resourceId, key, before, "missingTranslation"));
+                        }
+                    }
                 }
                 else if (!translations.TryGetValue(key, out after)) return match.Value;
                 if (memory == null && id == CommonTableId && key == "Start_Game") after = "\u5f00\u59cb\u6e38\u620f";

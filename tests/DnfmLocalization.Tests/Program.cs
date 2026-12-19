@@ -153,6 +153,40 @@ try
         Require(rekeyed.ChangedRows == 1 && rekeyed.PendingTranslations.Any(p => p.Key == "Changed") &&
             rekeyed.PreservedRows == 1, "Rekeyed text must be unambiguous and keep all format arguments");
     }
+    {
+        const string hello = "<snpc::21,0><Rsuser::-1,0>반가워요!";
+        const string helloZh = "<snpc::21,0><Rsuser::-1,0>很高兴见到你！";
+        const string reply = "<suser::-1,0>새 대사";
+        const string reward = "<snpc::42,1>보상 {0} 20개";
+        const string rewardZh = "<snpc::42,1>奖励 {0} 20个";
+        const string block = hello + @"\n" + reply + @"\n" + reward;
+        var current = new Dictionary<string, string> { ["new"] = block };
+        var known = new Dictionary<string, string[]>
+        {
+            ["old"] = [hello + @"\n" + reward, helloZh + @"\n" + rewardZh]
+        };
+        var turns = new WindowsLocalizationPack.DialogueLines(current, known);
+        Require(turns.Resolve(block) == helloZh + @"\n" + reply + @"\n" + rewardZh,
+            "A new line must not invalidate independent dialogue turns");
+        Require(turns.Resolve(hello + @"\n" + reward) == helloZh + @"\n" + rewardZh &&
+            turns.Resolve(hello) == hello, "Only multiline dialogue is eligible for turn reuse");
+        string continued = hello + @"\n" + "이어서 나오는 말";
+        string speaker = (hello + @"\n" + reply).Replace("::21,", "::22,");
+        Require(turns.Resolve(continued) == continued && turns.Resolve(speaker) == speaker,
+            "Do not translate a fragment or change speakers");
+        foreach (string bad in new[] { rewardZh.Replace("20", "21"), rewardZh.Replace("{0}", "{1}"),
+            rewardZh.Replace("::42,", "::23,"), rewardZh.Replace("奖励", "领取"), rewardZh + "\r\n",
+            "前缀" + rewardZh })
+        {
+            known["extra"] = [reward, bad];
+            Require(new WindowsLocalizationPack.DialogueLines(current, known).Resolve(block) ==
+                helloZh + @"\n" + reply + @"\n" + reward, "Skip conflicting or damaged turns");
+        }
+        known["extra"] = [reward, rewardZh];
+        known["old"] = [hello + @"\n" + reward, helloZh];
+        Require(new WindowsLocalizationPack.DialogueLines(current, known).Resolve(block) ==
+            hello + @"\n" + reply + @"\n" + rewardZh, "Do not align different line counts");
+    }
     Require(LocalizationWorker.IsMemoryPressure(new System.ComponentModel.Win32Exception(1455)) &&
         LocalizationWorker.IsMemoryPressure(new IOException("worker", new OutOfMemoryException())) &&
         LocalizationWorker.IsMemoryPressure(new AggregateException(new OutOfMemoryException())) &&
@@ -665,6 +699,34 @@ try
                 Require(!pending.RootElement.EnumerateArray().Any(item =>
                     item.GetProperty("resourceId").GetString() is "17095413980721061292" or "15704552023686038422"),
                     "Updated UI and town tables still have unmatched source rows");
+                int turns = 0, blocks = 0;
+                foreach (var group in pending.RootElement.EnumerateArray().GroupBy(item =>
+                    item.GetProperty("resourceId").GetString()))
+                {
+                    if (group.Key is not ("7429889402240009438" or "10486331163723162076")) continue;
+                    var dialogue = ReadTownHud(copy, ulong.Parse(group.Key));
+                    foreach (var item in group)
+                    {
+                        string source = item.GetProperty("source").GetString();
+                        string target = dialogue[item.GetProperty("key").GetString()];
+                        if (source == target) continue;
+                        var from = source.Split(@"\n");
+                        var to = target.Split(@"\n");
+                        Require(from.Length == to.Length, "Dialogue boundaries changed");
+                        blocks++;
+                        for (int i = 0; i < from.Length; i++)
+                        {
+                            if (from[i] == to[i]) continue;
+                            static IEnumerable<string> Markers(string line) =>
+                                System.Text.RegularExpressions.Regex.Matches(line, @"<[^<>]+>|\{[^{}]+\}|[0-9]+")
+                                    .Select(m => m.Value);
+                            Require(Markers(from[i]).SequenceEqual(Markers(to[i])) &&
+                                !to[i].Any(c => c is >= '가' and <= '힣'), "Partial or unsafe speaker turn");
+                            turns++;
+                        }
+                    }
+                }
+                Console.WriteLine($"Verified {turns} reused dialogue turns in {blocks} partially translated blocks.");
             }
         }
         Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Patched), "Bundled UI files did not all apply");

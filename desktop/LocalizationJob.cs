@@ -24,7 +24,7 @@ internal static partial class LocalizationJob
     internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false, bool ImagesPending = false);
     internal sealed record PreparedBuild(string Root, string[] Stamps, string[] Hashes);
     private sealed record CachedPack(string GroupHash, string IndexHash, Summary Summary);
-    private const string ScriptFormatRevision = "script-pack-v2";
+    private const string ScriptFormatRevision = "script-pack-v3";
 
     private static readonly Dictionary<string, string> ResourceHashes = typeof(LocalizationJob).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
