@@ -17,8 +17,10 @@ internal static partial class LocalizationJob
     internal sealed class ImagePreparationException(string message, Exception inner) : IOException(message, inner);
     private static string UiFamily(string name)
     {
-        if (!name.StartsWith("ui_", StringComparison.Ordinal) || !name.EndsWith(".npk", StringComparison.Ordinal)
+        if (!name.EndsWith(".npk", StringComparison.Ordinal)
             || name.EndsWith(".unity.npk", StringComparison.Ordinal)) return null;
+        if (name == "prefabs_ui.npk" || name.StartsWith("prefabs_ui_", StringComparison.Ordinal)) return "prefab";
+        if (!name.StartsWith("ui_", StringComparison.Ordinal)) return null;
         int end = name.IndexOf('_', 3);
         return name[3..(end < 0 ? name.Length - 4 : end)];
     }
@@ -30,6 +32,8 @@ internal static partial class LocalizationJob
     internal static bool IsImageCandidate(string name) =>
         name.EndsWith(".npk", StringComparison.Ordinal) && !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
         (name.StartsWith("sprite_ui_", StringComparison.Ordinal) ||
+         name.StartsWith("sprite_interface", StringComparison.Ordinal) &&
+             System.Text.RegularExpressions.Regex.IsMatch(name, @"^sprite_interface[0-9]*(?:_|\.npk$)") ||
          name.StartsWith("sprite_ugui_", StringComparison.Ordinal) && !name.Contains("spine", StringComparison.Ordinal) ||
          UiFamily(name) is not (null or "scene" or "prefab" or "material" or "mesh" or "shader" or "font" or "animation"));
 
@@ -62,7 +66,9 @@ internal static partial class LocalizationJob
             {
                 string file = Path.Combine(model, component);
                 RequireRegular(file, 0);
-                revision += component + BuildStamp(file);
+                // A repaired model must unblock new sentences even if the
+                // archive restored the original name, timestamps and length.
+                revision += component + ImageContentId(file);
             }
         }
         else

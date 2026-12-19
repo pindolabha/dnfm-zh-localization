@@ -8,6 +8,12 @@ SLOT = re.compile(r"\{[0-9]\}")
 NUMBER = re.compile(r"[0-9]{1,6}")
 SOURCE = re.compile(r"[가-힣#()!?%+~· ]{2,72}")
 TARGET = re.compile(r"[㐀-鿿#()!?%+~·，。！、？ ]{1,76}")
+KOREAN_WORD = re.compile(r"[가-힣]+")
+# Recognize only full verb stems. For example the syllable 한 at the end of
+# a noun is insufficient evidence that its prefix names an action.
+PREDICATE = re.compile(
+    r"([가-힣]{2,8}?)(한|할|하(?:여|고|면|는|기|실|지|세[요]|였[가-힣]*|려[가-힣]*|다)|"
+    r"합니다|했[가-힣]*|해(?:서|요|주[가-힣]+|보[가-힣]+)?|된|될|됩니[다까]|되(?:면|는|어|기|었[가-힣]*))")
 
 
 def key(text):
@@ -73,7 +79,7 @@ def productive_parts(lines):
     A single example could be a proper name. Require at least two different
     neighbours before allowing a known word in that position in a new label.
     """
-    uses = defaultdict(set)
+    uses, shortened = defaultdict(set), defaultdict(lambda: defaultdict(set))
     for source, (_, target) in lines.items():
         if not re.fullmatch("[가-힣]{4,18}", source) or not re.fullmatch("[㐀-鿿]{3,20}", target):
             continue
@@ -83,7 +89,20 @@ def productive_parts(lines):
             if left and right and left[1] + right[1] == target:
                 uses["^"+first].add(last)
                 uses["$"+last].add(first)
-    return {part: lines[part[1:]][1] for part, words in uses.items() if len(words) >= 2}
+            elif left and right and len(right[1]) >= 2 and target.endswith(right[1]):
+                prefix = target[:-len(right[1])]
+                if len(prefix) >= 2 and left[1].startswith(prefix):
+                    shortened["^"+first][prefix].add(last)
+    result = {part: lines[part[1:]][1] for part, words in uses.items() if len(words) >= 2}
+    # A standalone caption may carry extra context ("current bonus").
+    # Drop a suffix in NEW compounds only if the same shorter rendering
+    # is independently attested with at least 6 nouns and dominates 4:1.
+    for part, forms in shortened.items():
+        if part in result and len(forms) == 1:
+            short, neighbours = next(iter(forms.items()))
+            if len(neighbours) >= max(6, 4 * len(uses[part])):
+                result[part] = short
+    return result
 
 
 def phrase_patterns(lines):
@@ -115,6 +134,41 @@ def phrase_patterns(lines):
     return result
 
 
+def productive_actions(pairs, lines, phrases):
+    """Require a named action AND agreement across different inflections.
+
+    Count a numbered series only once. A term occurring somewhere in many
+    tooltips can't become a verb unless it also has a standalone translation
+    or an independently learned phrase with a noun slot.
+    """
+    vocabulary = {}
+    contexts, forms = defaultdict(dict), defaultdict(set)
+    for source, target in pairs:
+        if not source or not target or len(source) > 90 or len(target) > 90:
+            continue
+        words = tuple(KOREAN_WORD.findall(source))
+        if len(words) < 2:
+            continue
+        for word in words:
+            match = PREDICATE.fullmatch(word)
+            if not match:
+                continue
+            stem, suffix = match.groups()
+            if stem not in vocabulary:
+                values = {v.strip("#") for v in (lines.get(stem, ("", ""))[1],
+                                                  phrases.get("word:"+stem+"#"),
+                                                  phrases.get("word:#"+stem))
+                          if v and re.fullmatch("[㐀-鿿]{2,6}", v.strip("#"))}
+                vocabulary[stem] = next(iter(values)) if len(values) == 1 else None
+            if chinese := vocabulary[stem]:
+                # Disagreement on the same context must count against it.
+                votes = contexts[stem]
+                votes[words] = votes.get(words, True) and chinese in target
+                forms[stem].add(suffix)
+    return {"verb:"+k: vocabulary[k] for k, votes in contexts.items()
+            if len(votes) >= 6 and len(forms[k]) >= 2 and sum(votes.values()) * 5 >= len(votes) * 4}
+
+
 def _noun(text, glossary):
     term = glossary.lines.get(text)
     return term[1] if term and re.fullmatch("[㐀-鿿]{1,12}", term[1]) else None
@@ -138,8 +192,12 @@ def compound(text, glossary):
             choices.add(pattern.replace("#", first))
         if last and (pattern := index.get("word:"+left+"#")):
             choices.add(pattern.replace("#", last))
-        if first and last and (index.get("^"+left) == first or index.get("$"+right) == last):
-            choices.add(first + last)
+        if first and last:
+            prefix = index.get("^"+left)
+            if prefix and first.startswith(prefix):
+                choices.add(prefix + last)
+            elif index.get("$"+right) == last:
+                choices.add(first + last)
     return next(iter(choices)) if len(choices) == 1 else None
 
 
@@ -160,6 +218,9 @@ def noun_list(text, glossary):
     # Only join terms at boundaries where the corpus showed that noun
     # order. Prefer any learned prefix/suffix over blind concatenation.
     for idx, (left, right) in enumerate(zip(words, words[1:])):
+        prefix = index.get("^"+left)
+        if prefix and parts[idx].startswith(prefix):
+            parts[idx] = prefix
         if (index.get("^"+left) != parts[idx] and index.get("$"+right) != parts[idx+1]
                 and compound(left+right, glossary) != parts[idx]+parts[idx+1]):
             return None

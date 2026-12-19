@@ -54,11 +54,13 @@ internal static class GameSession
 
         static void ImageChanged(object sender, FileSystemEventArgs change)
         {
-            static bool IsUi(string name) => name != null &&
-                (name.StartsWith("ui_", StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith("sprite_ui_", StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith("sprite_ugui_", StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith("sprite_item_", StringComparison.OrdinalIgnoreCase));
+            static bool IsUi(string name)
+            {
+                if (string.IsNullOrEmpty(name)) return false;
+                name = name.ToLowerInvariant();
+                return LocalizationJob.IsUiScene(name) || LocalizationJob.IsImageCandidate(name) ||
+                    name.StartsWith("sprite_item_", StringComparison.Ordinal);
+            }
             if (IsUi(change.Name) || change is RenamedEventArgs rename && IsUi(rename.OldName))
                 Interlocked.Increment(ref imageRevision);
         }

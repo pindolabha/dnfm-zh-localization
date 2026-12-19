@@ -1,0 +1,14 @@
+DNFM 韩服 Windows x64 汉化助手
+
+1. 正常退出游戏，等待旧助手还原原版，再从系统托盘退出旧助手。
+2. 完整解压到新文件夹，保留 translation-model 和 image-rules。双击 DnfmLocalization.exe。
+3. 确认游戏目录，点击「开启汉化」。首次准备或大版本更新后需要一些时间。看到「汉化已准备」或「文字已就绪，可以启动游戏」后，从官方启动器进入游戏。
+4. 游戏期间保持助手运行。正常退出游戏后，等待助手还原原版。请保留助手的备份和临时文件。
+
+新图片在本机识别和翻译，无需另装 Python 或配置 API。图片进度按批次保存。提示「文字已就绪」时，尚未处理的图片会在游戏和更新器关闭后继续，后续启动时生效。若模型文件损坏，请退出助手后重新完整解压。
+更新后更换了格式、图文混合过于复杂、文字过小或译文有歧义时，部分内容可能保留原文。自定义菜单、玩家名字和服务器下发的内容也可能不受影响。
+
+第三方模型和组件说明见 IMAGE-NOTICES.txt、translation-model/LICENSE 与 translation-model/README.md。
+界面字体 DNFM Localization UI
+Copyright © 2021 Kil Hyung-jin / © 2014-2020 Adobe (http://www.adobe.com/).
+字体元数据所列许可为 SIL Open Font License 1.1，详见 https://openfontlicense.org/

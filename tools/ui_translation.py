@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 
-from image_patterns import compound, noun_list
+from image_patterns import PREDICATE, compound, noun_list
 from korean_lines import compact
 from offline_translation import NUMERIC, complete_line, consistent_terms, safe_translation
 
@@ -76,13 +76,34 @@ def _protected(source, words):
     return "".join(parts) + source[start:], replacements
 
 
-def _valid(source, result, words):
+def _preserves_actions(source, result, glossary):
+    """A surviving item name is not sufficient if the action has changed."""
+    patterns = getattr(glossary, "patterns", None)
+    if not patterns:
+        return True
+    synonyms = {"获得": ("获得", "获取", "得到", "领取"), "消耗": ("消耗", "耗费"),
+                "购买": ("购买", "购入"), "选择": ("选择", "选中"), "使用": ("使用", "用掉")}
+    for token in TOKEN.findall(source):
+        if verb := PREDICATE.fullmatch(token):
+            stem = verb[1]
+        elif token.endswith(("의", "을", "를")) and len(token) >= 3:
+            stem = token[:-1]
+        else:
+            continue
+        action = patterns.get("verb:"+stem)
+        if action and not any(v in result for v in synonyms.get(action, (action,))):
+            return False
+    return True
+
+
+def _valid(source, result, words, glossary=None):
     if not result or not safe_translation(source, result):
         return False
     if re.search(r"([㐀-鿿]{2,10})\1", result):
         return False
     counts = Counter(target for _, _, target in words)
-    return all(result.count(k) >= amount for k, amount in counts.items())
+    return (all(result.count(k) >= amount for k, amount in counts.items())
+            and _preserves_actions(source, result, glossary))
 
 
 def _restore_numbers(template, text, replacements):
@@ -133,7 +154,7 @@ def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
     result, retry = {}, {}
     for source in unique:
         words = anchors(source, glossary, phrases)
-        if _valid(source, direct.get(source), words) and consistent_terms(source, direct[source], phrases):
+        if _valid(source, direct.get(source), words, glossary) and consistent_terms(source, direct[source], phrases):
             result[source] = direct[source]
         elif words and (masked := _protected(source, words)):
             retry[source] = (*masked, words)
@@ -142,7 +163,7 @@ def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
         restored = translator.translate([value[0] for value in retry.values()])
         for source, (template, replacements, words) in retry.items():
             text = _restore_numbers(template, restored.get(template), replacements)
-            if _valid(source, text, words) and consistent_terms(source, text, phrases):
+            if _valid(source, text, words, glossary) and consistent_terms(source, text, phrases):
                 result[source] = text
             elif examples := _probes(source, words):
                 probes[source] = examples, words
@@ -152,15 +173,48 @@ def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
             noun = words[0][2]
             copies = [translated[s].replace(marker, noun) for s, marker in examples
                       if translated.get(s, "").count(marker) == 1 and noun not in translated[s]]
-            if (len(copies) == 2 and copies[0] == copies[1] and _valid(source, copies[0], words)
+            if (len(copies) == 2 and copies[0] == copies[1] and _valid(source, copies[0], words, glossary)
                     and consistent_terms(source, copies[0], phrases)):
                 result[source] = copies[0]
     return result
 
 
+def _action_label(source, glossary):
+    """Short controls and relative clauses can be complete without a decoder."""
+    patterns = getattr(glossary, "patterns", None)
+    if not patterns:
+        return None
+
+    def noun(word):
+        pair = glossary.lines.get(word)
+        if pair and CHINESE.fullmatch(pair[1]) and not pair[1].endswith(("中", "了", "的")):
+            return pair[1]
+        return None
+
+    # Korean object + action becomes action + object. Require the object
+    # particle so adjacent phrases on different buttons are never combined.
+    request = re.fullmatch(r"(?:([가-힣]{2,12})[을를] +)?([가-힣]{2,8})(?:하기|하세요|해 *주세요)(!?)", source)
+    if request and (action := patterns.get("verb:"+request[2])):
+        obj = noun(request[1]) if request[1] else ""
+        if obj is not None:
+            return action + obj + request[3]
+
+    time = {"오늘": "今天", "어제": "昨天", "금일": "今日", "이번 주": "本周", "이번 달": "本月"}
+    clause = re.fullmatch(r"(?:(오늘|어제|금일|이번 주|이번 달) +)?(?:([가-힣]{2,12})에서 +)?"
+                          r"([가-힣]{2,8})[한된] +([가-힣]{2,12})", source)
+    if clause and (action := patterns.get("verb:"+clause[3])):
+        place = noun(clause[2]) if clause[2] else ""
+        item = noun(clause[4])
+        if place is not None and item:
+            return time.get(clause[1], "") + ("在"+place if place else "") + action + "的" + item
+    return None
+
+
 def compositional_label(source, glossary):
     """Resolve a complete label before trying unrestricted translation."""
     if target := compound(source, glossary) or noun_list(source, glossary):
+        return target
+    if target := _action_label(source.strip(), glossary):
         return target
     key = compact(source)
     # Preserve both names in a possessive phrase even when no complete

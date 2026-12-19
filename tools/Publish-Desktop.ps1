@@ -3,7 +3,8 @@ param(
     [string] $PackPath,
     [string] $TranslationMemory,
     [string] $OutputDirectory,
-    [string] $FallbackFont
+    [string] $FallbackFont,
+    [switch] $MakeArchive
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,10 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $repo 'output/release' }
 $PackPath = (Resolve-Path -LiteralPath $PackPath).Path
 $TranslationMemory = (Resolve-Path -LiteralPath $TranslationMemory).Path
 $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+if ($MakeArchive -and (Test-Path -LiteralPath $OutputDirectory) -and
+    (Get-ChildItem -LiteralPath $OutputDirectory -Force | Select-Object -First 1)) {
+    throw 'Choose a fresh output directory for the portable package.'
+}
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $bundlePath = Join-Path $OutputDirectory ('.ui-pack-' + [guid]::NewGuid() + '.zip')
 $imageBuild = Join-Path $repo ('output/desktop-image-worker-' + [guid]::NewGuid().ToString('N'))
@@ -145,6 +150,49 @@ try {
     dotnet @publish
     if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }
     Get-Item -LiteralPath (Join-Path $OutputDirectory 'DnfmLocalization.exe')
+    if ($MakeArchive) {
+        # Distribute exactly the reviewed inputs from this build, never a
+        # previous installation's overrides, logs or local translations.
+        $extras = Join-Path $OutputDirectory 'image-rules'
+        $null = New-Item -ItemType Directory -Path $extras
+        [IO.File]::Copy($rules, (Join-Path $extras 'activity-atlas-labels.json'))
+        [IO.File]::Copy($pixels, (Join-Path $extras 'activity-atlas-pixels.json'))
+        [IO.File]::Copy((Join-Path $repo 'docs/windows-quickstart.txt'), (Join-Path $OutputDirectory '使用说明.txt'))
+        $files = @('DnfmLocalization.exe', 'IMAGE-NOTICES.txt', '使用说明.txt',
+                   'image-rules/activity-atlas-labels.json', 'image-rules/activity-atlas-pixels.json')
+        $files += @($mt.files.Keys | ForEach-Object { "translation-model/$_" })
+        $expected = @{}
+        foreach ($name in $files) {
+            $expected[$name] = (Get-FileHash -LiteralPath (Join-Path $OutputDirectory $name)).Hash
+        }
+        foreach ($entry in $mt.files.GetEnumerator()) {
+            if ($expected["translation-model/$($entry.Key)"] -ne $entry.Value) {
+                throw "Changed translation model file: $($entry.Key)"
+            }
+        }
+        $version = $expected['DnfmLocalization.exe'].Substring(0, 8)
+        $target = Join-Path (Split-Path $OutputDirectory -Parent) "DNFM-zh-Windows-x64-$version.zip"
+        $stage = Join-Path $imageBuild 'portable.zip'
+        $archive = [IO.Compression.ZipFile]::Open($stage, 'Create')
+        try {
+            foreach ($name in $files) {
+                $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $archive, (Join-Path $OutputDirectory $name), $name, [IO.Compression.CompressionLevel]::Fastest)
+            }
+        } finally { $archive.Dispose() }
+        $archive = [IO.Compression.ZipFile]::OpenRead($stage)
+        try {
+            if ($archive.Entries.Count -ne $files.Count) { throw 'Incomplete desktop ZIP.' }
+            foreach ($name in $files) {
+                $stream = $archive.GetEntry($name).Open()
+                try { $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+                finally { $stream.Dispose() }
+                if ($digest -ne $expected[$name]) { throw "Desktop ZIP differs from build: $name" }
+            }
+        } finally { $archive.Dispose() }
+        [IO.File]::Move($stage, $target)
+        Get-Item -LiteralPath $target
+    }
 } finally {
     if (Test-Path -LiteralPath $bundlePath) { Remove-Item -LiteralPath $bundlePath }
 }

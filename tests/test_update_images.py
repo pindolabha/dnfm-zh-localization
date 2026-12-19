@@ -22,9 +22,9 @@ from atlas_geometry import standalone_textures
 from event_scene_text import is_ui_scene, scene_label
 from image_detector import find_lines
 from detected_text import _plain_background, _translucent_panel
-from image_patterns import compound, phrase_patterns, productive_parts, templates, fill_pattern
+from image_patterns import compound, phrase_patterns, productive_actions, productive_parts, templates, fill_pattern
 from image_reuse import evidence, RecipeIndex, reviewed_art
-from offline_translation import complete_line, consistent_terms, lookup_label, safe_translation
+from offline_translation import ModelMismatch, OfflineTranslator, complete_line, consistent_terms, lookup_label, safe_translation
 from ocr_consensus import resolve
 from smart_image_ocr import _join, _stacked_phrases, _trailing_symbol, recognize_batch
 from ui_translation import anchors, compositional_label, translate_ui
@@ -33,6 +33,9 @@ from title_variants import recover_titles
 spec = importlib.util.spec_from_file_location("builder", TOOLS / "Build-ActivityAtlases.py")
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
+snapshot_spec = importlib.util.spec_from_file_location("image_snapshot", TOOLS / "Build-ImageSnapshot.py")
+snapshot = importlib.util.module_from_spec(snapshot_spec)
+snapshot_spec.loader.exec_module(snapshot)
 
 
 def digest(image):
@@ -52,15 +55,55 @@ def record(image, rule, unresolved=False):
 
 
 class UpdateImagesTest(unittest.TestCase):
+    def test_snapshot_does_not_pin_a_stale_or_partial_scan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/"ui_atlas_spring.npk"
+            path.write_bytes(b"old")
+            sha = hashlib.sha256(b"old").hexdigest()
+            stamp = [3, 10, sha]
+            def check(outcome, **kwargs):
+                return snapshot.verified_record(path, dict(stamp=stamp, outcome=outcome, **kwargs), {}, {})
+            self.assertEqual(check({}), {"size": 3, "sha256": sha, "outcome": {}})
+            for field in ("scanRetry", "modelRetry", "waiting", "retryOnly", "errors",
+                          "retryDetection", "failure", "modelUnavailable"):
+                with self.assertRaisesRegex(ValueError, "Incomplete scan"):
+                    check({field: 1})
+            with self.assertRaisesRegex(ValueError, "Incomplete scan"):
+                check({}, resume={"next": 1})
+            path.write_bytes(b"new")
+            with self.assertRaisesRegex(ValueError, "changed"):
+                check({})
+
+    def test_changed_model_bytes_are_required_after_an_integrity_error(self):
+        source = "내일 또 만나요"
+        for exc, retry in [(ModelMismatch("model.bin"), False), (MemoryError(), True)]:
+            model = OfflineTranslator("local-model")
+            with patch.object(model, "_start", side_effect=exc) as start:
+                plan = dict(source=source, translation=None, style="detected", box=[8,4,119,38], engine="detector-model")
+                img = Image.new("RGBA", (132,42), "black")
+                row = {"sprites": {}, "review": [], "errors": 0}
+                terms = ocr.ImageTerms({}, {})
+                terms.models = (None, None, model)
+                with patch("smart_image_ocr.proposals", return_value=([plan], [])):
+                    recognize_batch([("file", "btn", digest(img), img, {})], {"file": row}, terms, None)
+                self.assertEqual(model.retryable, retry)
+                self.assertEqual(bool(row.get("waiting")), retry)
+                self.assertEqual(ocr._needs_retry(row), retry)
+                self.assertEqual(bool(row.get("modelUnavailable")), not retry)
+                start.assert_called_once()
+
     def test_ui_discovery_is_independent_of_event_or_window_suffix(self):
-        for name in ("ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk", "ui_prefab.npk"):
+        for name in ("ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk",
+                     "ui_prefab.npk", "prefabs_ui.npk", "prefabs_ui_panel.npk"):
             self.assertTrue(is_ui_scene(name))
             self.assertFalse(is_search_image(name))
-        for name in ("ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk"):
+        for name in ("ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk",
+                     "sprite_interface.npk", "sprite_interface3_hud.npk"):
             self.assertTrue(is_search_image(name))
             self.assertFalse(is_ui_scene(name))
         for name in ("ui_shader_new.npk", "ui_mesh.npk", "ui_animation.npk", "ui_material.npk",
-                     "ui_scene_test.unity.npk", "sprite_ugui_spine.npk", "sound.npk"):
+                     "ui_scene_test.unity.npk", "sprite_ugui_spine.npk", "sound.npk", "prefabs_ui_x.unity.npk",
+                     "prefabs_uikit.npk", "sprite_interfaces.npk", "sprite_interface2_x.unity.npk"):
             self.assertFalse(is_ui_scene(name) or is_search_image(name))
 
     def test_dense_sheet_processes_every_row_including_the_last(self):
@@ -121,6 +164,36 @@ class UpdateImagesTest(unittest.TestCase):
             actual = translate_ui([source,source], translator, glossary, {})
             self.assertEqual(actual, {source: "今天在地下城获得的硬币"} if accepted else {})
             self.assertEqual(translator.translate.call_args.args[0], [masked])
+
+    def test_action_requires_multiple_forms_and_agreement_in_distinct_sentences(self):
+        pairs = [("골드를 소모하면", "消耗金币后"), ("재료를 소모하면", "消耗材料后"),
+                 ("포인트를 소모하고", "消耗积分并"), ("티켓 소모하기", "消耗门票"),
+                 ("소모한 아이템", "消耗的道具"), ("열쇠를 소모합니다", "消耗钥匙")]
+        slots = {"word:소모#": "消耗#"}
+        self.assertEqual(productive_actions(pairs, {}, slots), {"verb:소모": "消耗"})
+        self.assertFalse(productive_actions(pairs, {}, {}))
+        self.assertFalse(productive_actions(pairs, {"소모": ("소모", "购买")}, slots))
+        self.assertFalse(productive_actions(pairs[:4]*3, {}, slots))
+        self.assertFalse(productive_actions([(f"{n}개 소모하기", f"消耗{n}个") for n in range(10)], {}, slots))
+        self.assertFalse(productive_actions(pairs + [("티켓을 소모합니다", "赠送门票"),
+                                                    ("쿠폰을 소모합니다", "发放券")], {}, slots))
+
+    def test_action_is_protected_separately_from_the_object(self):
+        glossary = Obj(lines={"피로도": ("피로도", "疲劳值"), "친구": ("친구","好友"),
+                              "던전": ("던전","地下城"), "코인": ("코인","硬币")},
+                       patterns={"verb:소모": "消耗", "verb:획득": "获得", "verb:초대": "邀请"})
+        self.assertEqual(compositional_label("오늘 소모한 피로도", glossary), "今天消耗的疲劳值")
+        self.assertEqual(compositional_label("어제 던전에서 획득한 코인", glossary), "昨天在地下城获得的硬币")
+        self.assertEqual(compositional_label("친구를 초대하세요!", glossary), "邀请好友!")
+        for source in ("친구 초대하세요!", "어제 모르는곳에서 획득한 코인", "오늘 소모하지 않은 피로도",
+                       "이름없는아이템을 소모하세요", "피로도 획득하지 마세요"):
+            self.assertIsNone(compositional_label(source, glossary))
+        source = "오늘 많이 소모한 피로도"
+        model = Mock()
+        model.translate.return_value = {source: "今天收到的疲劳值"}
+        self.assertFalse(translate_ui([source], model, glossary, {}))
+        model.translate.return_value = {source: "今天大量消耗的疲劳值"}
+        self.assertEqual(translate_ui([source], model, glossary, {}), model.translate.return_value)
 
     def test_model_cannot_turn_a_friend_into_a_chapter_or_year(self):
         terms = Obj(lines={"친구": ("친구","好友")}, patterns={"^친구":"好友"})
@@ -240,6 +313,20 @@ class UpdateImagesTest(unittest.TestCase):
         self.assertIsNone(compound("특별 보상 123", terms))
         terms.lines.update({"특별보상": ("특별 보상", "特别奖")})
         self.assertEqual(compound("특별 보상", terms), "特别奖")
+
+    def test_compounds_do_not_copy_specialized_standalone_context(self):
+        terms = {"현재": "当前加成", "스테이지": "关卡", "피로도": "疲劳值", "장비": "装备",
+                 "현재피로도": "当前加成疲劳值", "현재장비": "当前加成装备"}
+        for src, dst in zip(("서버", "채널", "시간", "속성", "레벨", "순위", "가격", "시즌"),
+                            ("服务器", "频道", "时间", "属性", "等级", "排名", "价格", "赛季")):
+            terms.update({src:dst, "현재"+src:"当前"+dst})
+        lines = {s:(s,t) for s,t in terms.items()}
+        labels = Obj(lines=lines, patterns=productive_parts(lines))
+        self.assertEqual(compound("현재 스테이지", labels), "当前关卡")
+        self.assertEqual(compound("현재 장비", labels), "当前加成装备")
+        self.assertEqual(lines["현재"][1], "当前加成")
+        del lines["현재시즌"]
+        self.assertEqual(productive_parts(lines)["^현재"], "当前加成")
 
     def test_overlapping_word_boxes_require_evidence_from_the_full_line(self):
         areas = [("새로운 선물이 드", .83, [3,10,177,50]), ("도착합니다", .99, [155,10,307,50])]
@@ -362,7 +449,7 @@ class UpdateImagesTest(unittest.TestCase):
 
     def test_no_blind_machine_translation_of_partial_names(self):
         for phrase in ("사일리지샴", "증명의", "돌아 온", "법부이 지원4", "보상근배로!", "화이트임페리얼오라(단일타입)",
-                       "게임 오버", "마를다스리는자", "추출에 필요한", "바람의나라 30주년 기념!"):
+                       "게임 오버", "마를다스리는자", "추출에 필요한", "바람의나라 30주년 기념!", "있습니다.", "있어요!"):
             self.assertFalse(complete_line(phrase), phrase)
         for phrase in ("지금 바로 참여하세요", "내일 또 만나요", "오늘도 좋은 하루", "친구를 초대하세요!"):
             self.assertTrue(complete_line(phrase), phrase)

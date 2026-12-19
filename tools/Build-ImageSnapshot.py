@@ -30,14 +30,17 @@ def identity(path):
 
 def verified_record(path, record, baseline, reviewed):
     """Reject stale or incomplete entries instead of pinning them in a release."""
+    if not isinstance(record, dict):
+        raise ValueError(f"Invalid record: {path.name}")
     stamp = record.get("stamp") or []
     expected = stamp[-1] if len(stamp) == 3 else record.get("sha256")
     size = path.stat().st_size
     if (stamp[0] if stamp else record.get("size")) != size or identity(path) != expected:
         raise ValueError(f"Bundle has changed: {path.name}")
     outcome = record.get("outcome")
-    if (not isinstance(outcome, dict) or outcome.get("errors") or outcome.get("modelRetry")
-            or outcome.get("scanRetry") or record.get("resume")):
+    if (not isinstance(outcome, dict) or record.get("resume") or
+            any(outcome.get(field) for field in ("errors", "modelRetry", "scanRetry", "waiting",
+                                                  "retryOnly", "retryDetection", "modelUnavailable", "failure"))):
         raise ValueError(f"Incomplete scan: {path.name}")
     data = {k: deepcopy(outcome[k]) for k in ("sprites", "review", "missingTerms") if outcome.get(k)}
     result = {"size": size, "sha256": expected, "outcome": data}

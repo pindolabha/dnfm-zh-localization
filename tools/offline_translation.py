@@ -64,6 +64,10 @@ def complete_line(source):
     value = source.rstrip(" !?.~")
     if not eligible(source) or not value:
         return False
+    # A cropped predicate has no subject or referent. A model can produce
+    # fluent yet meaningless single-word results for these line endings.
+    if value in ("있습니다", "없습니다", "있어요", "없어요", "합니다", "됩니다", "입니다"):
+        return False
     if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는|할수록|하여|라면|필요한|려면|지만|거나|얻은|찾는)$", value):
         return False
     if re.search(r"(?:세요|해요|아요|어요|나요|와요|예요|에요|하기|받기|보기|하자|보자|가자|니다|하라)$", value):
@@ -93,6 +97,10 @@ def consistent_terms(source, result, phrases):
     return True
 
 
+class ModelMismatch(ValueError):
+    """A new copy of the model is needed before another attempt can help."""
+
+
 def verify_model(path):
     spec = json.loads(MODEL_MANIFEST.read_text("utf-8"))
     for name, sha in spec["files"].items():
@@ -100,7 +108,7 @@ def verify_model(path):
             continue
         with (path/name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != sha.lower():
-                raise ValueError(f"Translation model checksum mismatch: {name}")
+                raise ModelMismatch(f"Translation model checksum mismatch: {name}")
 
 
 class OfflineTranslator:
@@ -111,6 +119,7 @@ class OfflineTranslator:
         self.cache = {}
         self.titles = set()
         self.failure = ""
+        self.retryable = True
         self.failed_requests = 0
         self.lock = Lock()
 
@@ -148,8 +157,9 @@ class OfflineTranslator:
                     # A missing dependency or commit pressure should only delay
                     # previously unknown strings. Verified labels still render.
                     self.failure = str(exc) or type(exc).__name__
+                    self.retryable = not isinstance(exc, ModelMismatch)
                     self.model = self.vocab = None
-            if self.failure and missing:
+            if self.failure and missing and self.retryable:
                 self.failed_requests += 1
             return {s: self.cache[s] for s in texts if self.cache.get(s)}
 

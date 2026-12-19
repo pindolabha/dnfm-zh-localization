@@ -20,14 +20,14 @@
 
 图片缓存保存在 `%LOCALAPPDATA%\DNFM-Localization\reports\<游戏路径摘要>\images`。通过 `ocr-*.progress.jsonl` 和 `.partial-*/render-progress.jsonl` 恢复未完成批次，通过 `activity-atlases.json` 核对识别结果、待处理数和跳过原因。恢复时核对输入版本、识别规则和补丁摘要。工作进程持续有进度时不设总时长上限，连续 5 分钟无进展才触发超时。连续中断后，`last-failure.txt` 保存最近一次退出原因，`partial-atlases.json` 记录可再次校验的已完成部分。直接替换助手版本前，应先正常退出游戏，等待旧助手还原原版后退出旧助手。
 
-城镇和弹窗场景的固定译文在 `tools/config/scene/event-window-text.json`。脚本和内置文本的复核条目分别在 `tools/config/text/reviewed-ui.json` 和 `tools/config/text/resource-labels.json`，只有键和韩文原文一致才套用。更新后按对象类型和名称定位字体和 dnf.str，校验字体内容后保留当前版本的对象引用。复核过的图片文字在 `tools/config/atlas/reviewed-sprites.json`，只匹配同名、像素摘要一致的精灵图。
+城镇和弹窗场景的固定译文在 `tools/config/scene/event-window-text.json`。脚本和内置文本的复核条目分别在 `tools/config/text/reviewed-ui.json` 和 `tools/config/text/resource-labels.json`，只有键和韩文原文一致才套用。更新后按对象类型和名称定位字体和 dnf.str，校验字体内容后保留当前版本的对象引用。复核过的图片文字在 `tools/config/atlas/reviewed-sprites.json`。名称发生变化时，只可使用快照中尺寸、像素和译法均经确认的安全规则。
 
 城镇界面、窗口、弹窗和活动子界面共用场景译文索引。固定译文优先。自动复用时，原文规范化后须唯一对应一个译文，且格式标记和占位符须一致。更新后可检查 `activity-atlases.json` 中的 `sceneText.reviewItems`，按场景名定位仍待复核的文字。
 
 1. 准备当前版本的原始资源备份和本地译文库。
 2. 按《汉化技术手册》运行 tools/Update-LocalizationPack.ps1 构建组合包，核对图集审核结果。
-3. 用 tools/Publish-Desktop.ps1 生成 output/release/DnfmLocalization.exe。脚本会逐项比对组合包和共享资源清单。
-4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，打包 EXE、`translation-model`、随附规则和许可文件，分发完整压缩包。
+3. 在主项目根目录用 PowerShell 7 运行 `./tools/Publish-Desktop.ps1 -OutputDirectory ./output/release-candidate -MakeArchive`。请使用新的空输出目录。脚本核对组合包、模型和共享资源清单，在 `output` 生成按 EXE 摘要命名的完整 ZIP，并逐个解压读取校验。省略 `-MakeArchive` 可只构建程序与模型。
+4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，分发通过检查的完整 ZIP。
 
 修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家无需安装 Python、韩语语言包或独立显卡。内置检测器不可用时尝试系统 OCR。缺少外置模型时仍能识别和查词。数字或版面无法校验的图片可能保留原文。
 
@@ -36,3 +36,17 @@
 维护者可用 -TranslationMemory、-PackPath 和 -OutputDirectory 指定本地输入与发布目录。构建需要 PowerShell 7、支持 net8.0-windows 的 .NET SDK 和 uv。发布脚本用固定版本的 Python 依赖打包图片构建程序。构建机可用 -FallbackFont 指定已校验的 Noto Sans SC Medium 字体，或使用同版本系统字体。若未找到补字字体，脚本会警告并使用旧字库，发布前请检查缺字。补字在发布时完成，玩家无需安装字体。可通过 DNFM_TEST_UPDATED_RESOURCES 和 DNFM_TEST_UPDATED_BUNDLES 指向更新后原版 resources.assets 和 bundles 副本，验证应用与还原。
 
 首次发布从 [RapidOCR 模型清单](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml)对应的地址获取 PP-OCRv5 检测和行识别模型，按 `tools/config/text/image-model.json` 的固定版本获取 [M2M-100 离线翻译模型](https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8)，逐项校验 SHA-256。离线构建可提前放好 `output/models/ch_PP-OCRv5_det_mobile.onnx`、`output/models/korean_PP-OCRv5_rec_mobile.onnx` 和 `output/models/translation-model/`。玩家运行时不下载模型，不上传图片。更换图片构建程序后首次准备会刷新图片缓存。
+
+## 维护快照和验证未来更新
+
+图片处理器与桌面助手都由本项目构建。普通游戏更新无需生成发布快照，也无需为每个活动添加配置。发布索引从唯一的双语句对中抽取数量槽位、词组和动作。动作必须有独立译法、至少两种词形和六个不同上下文，至少八成上下文支持同一译法。模型候选必须保留动作、术语、原有数字和数量顺序。翻译仍可能不自然，特别是专名、双关和损坏的原文。
+
+首次安装的加速快照在 `tools/config/atlas/image-snapshot.json`。从已完成的干净 OCR 缓存重建时，使用安装了本项目构建依赖的 Python 执行以下命令。
+
+```powershell
+python tools/Build-ImageSnapshot.py <原版游戏副本> <已复核的OCR缓存.json> output/candidate-snapshot.json
+```
+
+先检查报告中的错误和待处理数，核对原图与封包回读结果，确认后再用候选文件更新发布快照。脚本重新核对包摘要、原始精灵像素和每一条规则所属图片，拒绝残缺记录和未完成的重试。快照只保存识别方案和匹配所需的摘要，不含实际游戏图片。
+
+验收时同时检查首次运行、内容未变时的缓存命中、同名改图与完全新包。测试新内容时使用隔离副本、新的缓存路径和未收入快照的资源。确认数字、日期和相邻图片未被连带改写。检查 `ocr.reviewItems` 中未解决的候选。候选可能包括识别噪声、已由其他审核规则处理的图层或真正的漏翻，不能直接当作未翻译图片数。剩余字符由游戏脚本、场景文字、图片或服务器分别提供，需要分开定位。

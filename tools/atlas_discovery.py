@@ -15,8 +15,12 @@ PAGE_TYPES = re.compile(
 
 
 def ui_family(name):
-    # Both ui_prefab.npk and ui_prefab_dialog.npk hold serialized labels.
-    if name.startswith("ui_") and name.endswith(".npk") and not name.endswith(".unity.npk"):
+    # Both naming schemes can contain the same serialized UI.Component.Text.
+    if not name.endswith(".npk") or name.endswith(".unity.npk"):
+        return None
+    if name == "prefabs_ui.npk" or name.startswith("prefabs_ui_"):
+        return "prefab"
+    if name.startswith("ui_"):
         return name[3:-4].partition("_")[0]
     return None
 
@@ -26,6 +30,7 @@ def is_search_image(name):
     return (name.endswith(".npk") and not name.endswith(".unity.npk") and (
         name.startswith("ui_") and ui_family(name) not in NON_IMAGE_UI
         or name.startswith("sprite_ui_")
+        or re.match(r"sprite_interface[0-9]*(?:_|\.npk$)", name) is not None
         or name.startswith("sprite_ugui_") and "spine" not in name))
 
 

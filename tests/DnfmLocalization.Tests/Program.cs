@@ -119,12 +119,15 @@ try
         Require(LocalizationJob.ImageProgress(invalid, true) == LocalizationJob.ImageProgress(null, true),
             "Bad progress reached the status bar");
     Directory.CreateDirectory(root);
-    foreach (string name in new[] { "ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk", "ui_prefab.npk" })
+    foreach (string name in new[] { "ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk",
+                                   "ui_prefab.npk", "prefabs_ui.npk", "prefabs_ui_panel.npk" })
         Require(LocalizationJob.IsUiScene(name) && !LocalizationJob.IsImageCandidate(name), "UI text discovery missed " + name);
-    foreach (string name in new[] { "ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk" })
+    foreach (string name in new[] { "ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk",
+                                   "sprite_interface.npk", "sprite_interface3_hud.npk" })
         Require(LocalizationJob.IsImageCandidate(name) && !LocalizationJob.IsUiScene(name), "Image discovery missed " + name);
     foreach (string name in new[] { "ui_shader_new.npk", "ui_mesh.npk", "ui_animation.npk", "ui_material.npk",
-                                   "ui_scene_unknown.unity.npk", "sprite_ugui_spine_new.npk", "sound.npk" })
+                                   "ui_scene_unknown.unity.npk", "sprite_ugui_spine_new.npk", "sound.npk", "prefabs_ui_x.unity.npk",
+                                   "prefabs_uikit.npk", "sprite_interfaces.npk", "sprite_interface2_x.unity.npk" })
         Require(!LocalizationJob.IsUiScene(name) && !LocalizationJob.IsImageCandidate(name), "Non-image queued " + name);
     string sameStamp = Path.Combine(root, "ui_atlas_hotfix.npk");
     File.WriteAllText(sameStamp, "first");

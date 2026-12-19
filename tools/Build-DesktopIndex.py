@@ -9,7 +9,7 @@ import sqlite3
 from desktop_image_ocr import load_glossary
 from event_scene_text import scene_translations
 from desktop_lookup import Lookup, verify_index
-from image_patterns import phrase_patterns, productive_parts, templates
+from image_patterns import phrase_patterns, productive_actions, productive_parts, templates
 
 
 def build(memory, output):
@@ -40,15 +40,17 @@ def build(memory, output):
             images = load_glossary(glossary, memory, learn=False)
             parts = productive_parts(images.lines)
             phrases = phrase_patterns(images.lines)
+            actions = productive_actions(conn.execute("SELECT source, target FROM scene"), images.lines, phrases)
             conn.executemany("INSERT INTO pattern VALUES (?, ?)", parts.items())
             conn.executemany("INSERT INTO pattern VALUES (?, ?)", phrases.items())
+            conn.executemany("INSERT INTO pattern VALUES (?, ?)", actions.items())
             conn.executemany("INSERT INTO image VALUES (?, ?)", images.items())
             conn.executemany("INSERT INTO line VALUES (?, ?, ?)", ((k, *v) for k, v in images.lines.items()))
         counts = [conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("scene", "image", "line")]
         if conn.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise ValueError("UI lookup index verification failed")
         print(f"Published lookup rows: scenes={counts[0]} images={counts[1]} lines={counts[2]} "
-              f"patterns={len(patterns)} components={len(parts)} phrases={len(phrases)}")
+              f"patterns={len(patterns)} components={len(parts)} phrases={len(phrases)} actions={len(actions)}")
     finally:
         conn.close()
     verify_index(output, digest)

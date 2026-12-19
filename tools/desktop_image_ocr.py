@@ -24,7 +24,7 @@ from desktop_lookup import Lookup
 from image_localization import HAN, normalize, plan_isolated_text, plan_regions, render, translations
 from image_ocr import ART_NAME, HANGUL_WORD, queue_image, read_json, recognize, write_json
 from image_detector import local_detector
-from image_patterns import phrase_patterns, productive_parts, templates
+from image_patterns import phrase_patterns, productive_actions, productive_parts, templates
 from image_reuse import RecipeIndex, evidence
 from korean_lines import index_terms, local_reader, plan_lines
 from smart_image_ocr import recognize_batch
@@ -123,10 +123,14 @@ def load_glossary(path, translation_memory, *, learn=True):
     terms = ImageTerms(memory, base)
     if not learn:
         return terms
-    terms.patterns = templates(pair for table in tables.values() for pair in table.values()
-                               if isinstance(pair, list) and len(pair) == 2 and all(isinstance(t, str) for t in pair))
+    def pairs():
+        return (pair for table in tables.values() for pair in table.values()
+                if isinstance(pair, list) and len(pair) == 2 and all(isinstance(t, str) for t in pair))
+
+    terms.patterns = templates(pairs())
     terms.patterns.update(productive_parts(terms.lines))
     terms.patterns.update(phrase_patterns(terms.lines))
+    terms.patterns.update(productive_actions(pairs(), terms.lines, terms.patterns))
     return terms
 
 
@@ -369,8 +373,9 @@ def _valid_record(record):
             or not isinstance(value.get("missingTerms", []), list)
             or not all(isinstance(word, str) for word in value.get("missingTerms", []))):
         return False
-    for field in ("errors", "reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels"):
-        if type(value.get(field, 0)) is not int:
+    for field in ("errors", "reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels",
+                  "resizedTitles"):
+        if type(value.get(field, 0)) is not int or value.get(field, 0) < 0:
             return False
     for pair in value.get("sprites", {}).values():
         if (not isinstance(pair, list) or len(pair) != 2 or not isinstance(pair[0], str)

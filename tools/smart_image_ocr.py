@@ -410,6 +410,12 @@ def recognize_batch(pending, outcomes, glossary, font):
                 p["translation"] = generated.get(query)
                 if p["translation"] and "modifier" in p:
                     p["translation"] = f'{p["noun"]}（{p["translation"]}）'
+                if not p["translation"] and translator.failure and not getattr(translator, "retryable", True):
+                    # The desktop cache key includes the model bytes. A repair
+                    # will rescan these items without retrying corrupt data.
+                    outcome["modelUnavailable"] = True
+                    uncertain.append(dict(text=p["source"], box=p["box"]))
+                    continue
                 if not p["translation"] and translator.failure:
                     outcome["modelRetry"] = True
                     outcome.setdefault("waiting", {}).setdefault(sprite, [fingerprint, []])[1].append(p)
