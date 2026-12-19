@@ -9,20 +9,25 @@ internal static partial class LocalizationJob
     private sealed record OcrStatus(int Sprites, int Review, int Errors, int Pending, string Failure, int ModelLabels);
     private sealed record ImageEntry(string OriginalSha256, string PatchedSha256);
     private sealed record ExtraImageRules(byte[] Rules, byte[] Pixels, string[] Names);
+    private static readonly Dictionary<string, (string Change, string Digest)> ImageDigests =
+        new(StringComparer.OrdinalIgnoreCase);
     private sealed record ImageInputs(string Key, string Revision, string Font, ExtraImageRules Extra,
         byte[] Terms, HashSet<string> ExplicitNames, SortedDictionary<string, string> Files, string TranslationModel,
         string PendingText = null);
     internal sealed class ImagePreparationException(string message, Exception inner) : IOException(message, inner);
-    private static bool IsUiScene(string name) => name is
-        "ui_scene_townhudbuttonui.npk" or "ui_scene_towncustomhudbuttonui.npk" or
-        "ui_scene_townhudinfoui.npk" or "ui_scene_townpartychatui.npk" or
-        "ui_scene_towntitleui.npk" or "ui_scene_characterselectui.npk" ||
-        name.StartsWith("ui_prefab_messagebox", StringComparison.Ordinal) ||
-        name.StartsWith("ui_scene_", StringComparison.Ordinal) &&
-        !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
-        (name.EndsWith("_uisublayer.npk", StringComparison.Ordinal) ||
-         name.Contains("_uisublayer_", StringComparison.Ordinal) ||
-         name.EndsWith("window.npk", StringComparison.Ordinal) || name.Contains("popup", StringComparison.Ordinal));
+    internal static bool IsUiScene(string name) =>
+        name.EndsWith(".npk", StringComparison.Ordinal) && !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
+        (name.StartsWith("ui_scene_", StringComparison.Ordinal) || name.StartsWith("ui_prefab_", StringComparison.Ordinal));
+
+    // Keep discovery aligned with atlas_discovery.py. The worker must still
+    // verify the texture layout and source pixels before touching any asset.
+    internal static bool IsImageCandidate(string name) =>
+        name.EndsWith(".npk", StringComparison.Ordinal) && !name.EndsWith(".unity.npk", StringComparison.Ordinal) &&
+        (name.StartsWith("sprite_ui_", StringComparison.Ordinal) ||
+         name.StartsWith("sprite_ugui_", StringComparison.Ordinal) && !name.Contains("spine", StringComparison.Ordinal) ||
+         name.StartsWith("ui_", StringComparison.Ordinal) && !IsUiScene(name) &&
+         !name.StartsWith("ui_material_", StringComparison.Ordinal) && !name.StartsWith("ui_mesh_", StringComparison.Ordinal) &&
+         !name.StartsWith("ui_shader_", StringComparison.Ordinal) && !name.StartsWith("ui_font_", StringComparison.Ordinal));
 
     private static ImageInputs GetImageInputs(string game)
     {
@@ -247,7 +252,7 @@ internal static partial class LocalizationJob
             using var config = JsonDocument.Parse(rules);
             using var baseline = JsonDocument.Parse(pixels);
             string[] names = config.RootElement.EnumerateObject().Select(item => item.Name).ToArray();
-            if (names.Any(name => !(IsAtlas(name) || name.StartsWith("ui_rawimage_", StringComparison.Ordinal)) || name != Path.GetFileName(name) ||
+            if (names.Any(name => !(IsAtlas(name) || IsImageCandidate(name)) || name != Path.GetFileName(name) ||
                 !name.EndsWith(".npk", StringComparison.Ordinal) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 !baseline.RootElement.TryGetProperty(name, out var item) || item.ValueKind != JsonValueKind.Object))
                 throw new InvalidDataException("图片规则缺少有效的图集名或像素基线。");
@@ -260,6 +265,27 @@ internal static partial class LocalizationJob
         }
     }
 
+    // The updater occasionally keeps the length and both user-visible times.
+    // Cache by NTFS change time within this process, but key the prepared
+    // result by bytes so restoring an original doesn't force a full rebuild.
+    internal static string ImageContentId(string path)
+    {
+        string stamp = OriginalChangeStamp(path);
+        if (stamp == null) return FileDigest(path);
+        lock (ImageDigests)
+            if (ImageDigests.TryGetValue(path, out var cached) && cached.Change == stamp)
+                return cached.Digest;
+        string digest = FileDigest(path);
+        if (OriginalChangeStamp(path) != stamp)
+            throw new IOException($"读取期间图片资源发生变化，请稍后再试。{Path.GetFileName(path)}");
+        lock (ImageDigests)
+        {
+            if (ImageDigests.Count >= 16384) ImageDigests.Clear();
+            ImageDigests[path] = (stamp, digest);
+        }
+        return digest;
+    }
+
     private static SortedDictionary<string, string> ImageInputStamps(string game, HashSet<string> explicitNames)
     {
         string bundles = Path.Combine(game, "DNFM_Data", "StreamingAssets", "bundles");
@@ -270,10 +296,8 @@ internal static partial class LocalizationJob
         {
             string name = file.Name;
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                (!explicitNames.Contains(name) && !name.StartsWith("ui_atlas_", StringComparison.Ordinal) &&
-                    !name.StartsWith("sprite_ui_", StringComparison.Ordinal) &&
-                    !name.StartsWith("ui_rawimage_", StringComparison.Ordinal) && !IsUiScene(name))) continue;
-            inputs.Add(name, BuildStamp(file));
+                (!explicitNames.Contains(name) && !IsImageCandidate(name) && !IsUiScene(name))) continue;
+            inputs.Add(name, ImageContentId(file.FullName));
         }
         return inputs;
     }

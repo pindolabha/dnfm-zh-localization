@@ -1,6 +1,7 @@
 """Shared geometry helpers for atlas text replacement."""
 
-from collections import Counter
+from collections import Counter, defaultdict
+import re
 
 from PIL import Image
 
@@ -90,14 +91,55 @@ def sprite_texture(sprite, entries):
     if layout.settingsRaw not in (3, 64, 65, 67, 69) or layout.alphaTexture or not layout.texture or layout.texture.m_FileID:
         return None
     texture = layout.texture.read()
+    return (layout, texture) if supported_texture(texture) else None
+
+
+def supported_texture(texture):
     if texture.m_TextureFormat not in (10, 12) or texture.m_MipCount != 1:
-        return None
+        return False
     stream = texture.m_StreamData
     width, height = texture.m_Width, texture.m_Height
     block_size = 8 if texture.m_TextureFormat == 10 else 16
-    if not stream.path or width % 4 or height % 4 or stream.size != width // 4 * (height // 4) * block_size:
-        return None
-    return layout, texture
+    return bool(stream.path and stream.offset >= 0 and width > 0 and height > 0
+                and not (width % 4 or height % 4) and stream.size == width // 4 * (height // 4) * block_size)
+
+
+def standalone_textures(environment):
+    """Return independent texture images, never atlas pages or frame sequences."""
+    objects = list(environment.objects)
+    if any(obj.type.name not in ("AssetBundle", "Texture2D") for obj in objects):
+        return {}
+    frames = defaultdict(list)
+    textures = {}
+    streams = defaultdict(list)
+    for obj in objects:
+        if obj.type.name != "Texture2D":
+            continue
+        texture = obj.read()
+        key = f"Texture2D@{obj.path_id}"
+        if key in textures:
+            return {}  # Duplicate IDs across several serialized files.
+        stream = texture.m_StreamData
+        if stream.path:
+            streams[stream.path.rsplit("/", 1)[-1]].append((stream.offset, stream.offset+stream.size, key))
+        if supported_texture(texture):
+            textures[key] = obj
+            if match := re.fullmatch(r"(.*?)([0-9]{4,})", texture.m_Name):
+                frames[match[1], texture.m_Width, texture.m_Height].append((int(match[2]), key))
+    for sequence in frames.values():
+        # A run of frames must be translated as a single animation, never
+        # as independent text boxes which might flicker between frames.
+        numbers = sorted(n for n, _ in sequence)
+        if len(sequence) >= 8 and numbers[-1] - numbers[0] + 1 == len(sequence):
+            for _, key in sequence:
+                textures.pop(key, None)
+    for ranges in streams.values():
+        end = 0
+        for left, right, _ in sorted(ranges):
+            if left < end:
+                return {}  # Do not rewrite shared storage.
+            end = right
+    return textures
 
 
 def glyph_bbox(image, tolerance=120):

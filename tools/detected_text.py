@@ -38,7 +38,92 @@ def _main_color(samples):
     return np.median(samples[buckets == np.bincount(buckets).argmax()], axis=0)
 
 
-def _restore(image, box, mode):
+def _plain_background(region, rails):
+    """Check both sides before borrowing pixels from above or below a row."""
+    import numpy as np
+    if np.min(rails[:, :, 3]) < 245 or np.min(region[:, :, 3]) < 240:
+        return False
+    base = np.median(rails[:, :, :3].reshape(-1, 3), axis=0)
+    return (np.mean(np.max(np.abs(rails[:, :, :3]-base), axis=2) < 14) >= .94
+            and np.mean(np.max(np.abs(region[:, :, :3]-base), axis=2) < 20) >= .51)
+
+
+def _translucent_panel(region):
+    """Reconstruct ink over a translucent panel without punching holes in it.
+
+    Only use donors from the line itself. A neighbouring icon or another row
+    can be much brighter than the panel and must never bleed into the fill.
+    """
+    import cv2
+    import numpy as np
+
+    alpha = region[:, :, 3]
+    if min(alpha.shape) < 10 or np.mean(alpha < 32) > .12:
+        return None
+    sides = (alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1])
+    edge = np.concatenate(sides)
+    donors = edge[(edge >= 32) & (edge <= 175)]
+    if len(donors) < len(edge) * .52 or sum(np.mean(s < 176) > .50 for s in sides) < 2:
+        return None
+    low, high = np.percentile(donors, [10, 90])
+    if high - low > 82 or np.mean(alpha > high + 45) < .11:
+        return None
+    # Donor pixels must agree in both opacity and colour. Strong chromatic
+    # variation suggests overlapping artwork, not a uniform translucent UI.
+    panel = (alpha >= low-10) & (alpha <= high+10)
+    # Some backing strips fade out around an opaque middle. Do not
+    # reconstruct that middle from the low-alpha outside border alone.
+    faded = np.mean(alpha < 32) > .015 or panel.mean() < .19
+    if faded:
+        h, w = alpha.shape
+        if (np.mean(edge < 176) < .85 or panel.mean() < .12 or
+                np.mean(alpha[h//6:-h//6, w//10:-w//10] < 32) > .01):
+            return None
+        background = np.median(region[panel, :3], axis=0)
+        similar = np.max(np.abs(region[:, :, :3]-background), axis=2) <= 32
+        panel |= similar | (alpha < 32)
+        if panel.mean() < .28 or np.mean(~panel) < .1:
+            return None
+    if panel.mean() < .19:
+        return None
+    # Colour differences on translucent (BC3) pixels are only visible in
+    # proportion to their alpha. Compare them after compositing on mid-grey.
+    sample = panel & (alpha >= 32)
+    colors = (region[sample, :3].astype(np.float32) - 128) * (alpha[sample, None] / 255.)
+    base = np.median(colors, axis=0)
+    if np.percentile(np.max(np.abs(colors-base), axis=1), 85) > 43:
+        return None
+    mask = np.uint8(~panel) * 255
+    rgb = cv2.inpaint(region[:, :, :3], mask, 3, cv2.INPAINT_NS)
+    opacity = cv2.inpaint(alpha, mask, 3, cv2.INPAINT_NS)
+    return Image.fromarray(np.dstack((rgb, opacity)))
+
+
+def _outlined_text(region):
+    """Find bright faces with a dark outline on small illustrated labels."""
+    import cv2
+    import numpy as np
+    h, w = region.shape[:2]
+    if not (14 <= h <= 48 and w >= 2*h and np.mean(region[:, :, 3] >= 220) >= .97):
+        return None
+    core = (np.min(region[:, :, :3], axis=2) >= 188).astype(np.uint8)
+    if not .055 <= core.mean() <= .36:
+        return None
+    dark = np.max(region[:, :, :3], axis=2) <= 78
+    band = cv2.dilate(core, np.ones((5,5), np.uint8)) > core
+    if not np.any(band) or np.mean(dark[band]) < .36:
+        return None
+    # Keep the edges of the illustration. Letters must occupy most of
+    # the row with a common dark backing, not just a bright corner.
+    y, x = np.nonzero(core)
+    if np.ptp(x) < w*.60 or np.mean(core.max(axis=0)) < .53:
+        return None
+    radius = min(4, max(2, round(h*.11)))
+    mask = cv2.dilate(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*radius+1,)*2))
+    return mask, max(0, int(y.min())-radius), min(h, int(y.max())+radius+1)
+
+
+def _restore(image, box, mode, strokes=None):
     """Replace only pixels in the verified rectangle. The halo supplies donors."""
     import cv2
     import numpy as np
@@ -46,6 +131,8 @@ def _restore(image, box, mode):
     w, h = r-x, b-y
     if mode == "alpha":
         return Image.new("RGBA", (w, h))
+    if mode == "translucent":
+        return _translucent_panel(np.asarray(image.crop(box)))
     if mode.startswith("#"):
         return Image.new("RGBA", (w, h), mode)
     if mode == "rails" and x > 0 and r < image.width:
@@ -58,7 +145,7 @@ def _restore(image, box, mode):
     part = np.array(image.crop((left, top, min(image.width, r+halo), min(image.height, b+halo))))
     mask = np.zeros(part.shape[:2], np.uint8)
     area = np.s_[y-top:b-top, x-left:r-left]
-    mask[area] = 255
+    mask[area] = 255 if strokes is None else strokes*255
     if not np.any(mask == 0):
         return None
     # Fill from the background above/below the line. A button typically
@@ -148,6 +235,8 @@ def render_line(image, proposal, font_path):
     w, h = r-x, b-y
     region = np.array(image.crop(box))
     mode = proposal.get("erase")
+    plain = False
+    outlined = None
     if not mode:
         a = region[:, :, 3]
         edge = np.concatenate((a[0], a[-1], a[:, 0], a[:, -1]))
@@ -159,24 +248,32 @@ def render_line(image, proposal, font_path):
                     np.mean(a[-1] > 195) > .81):
                 mode = "sky"
             elif not isolated and np.mean(a > 170) < .70:
-                return None
+                mode = "translucent"
         if (mode == "inpaint" and h <= 68 and w > h*1.3 and np.mean(a > 180) >= .78
                 and np.mean(edge < 114) >= .08 and np.mean(a[h//2] > 195) > .92):
             mode = "ribbon"
-        if mode == "inpaint" and h >= 58 and w >= 190 and image.height > h*2:
-            mode = "surface"
         if mode == "inpaint" and x > 0 and r < image.width:
             rails = np.array(image.crop((x-1, y, r+1, b)))[:, [0, -1], :]
-            if (np.abs(rails[:, 0].astype(float)-rails[:, 1]).mean() < 22
+            plain = _plain_background(region, rails)
+            if plain:
+                mode = "rails"
+            elif not (h >= 58 and w >= 190 and image.height > h*2) and (
+                    np.abs(rails[:, 0].astype(float)-rails[:, 1]).mean() < 22
                     and np.mean(rails[:, :, 3] >= 105) > .95):
                 mode = "rails"
-    ink = proposal.get("ink") or _ink_color(region, mode == "alpha")
+        if mode == "inpaint" and h >= 58 and w >= 190 and image.height > h*2:
+            mode = "surface"
+        if mode in ("inpaint", "rails") and not plain and "draw" not in proposal:
+            outlined = _outlined_text(region)
+            if outlined:
+                mode = "outlined"
+    ink = proposal.get("ink") or ((255,255,255) if outlined else _ink_color(region, mode in ("alpha", "translucent")))
     if not ink:
         return None
     if isinstance(ink, str):
         ink = ImageColor.getrgb(ink)
     panel = None
-    if mode == "inpaint" and h < 55:
+    if mode == "inpaint" and h < 55 and "erase" not in proposal:
         # Flat speech balloons and circular badges are often narrower
         # at the last row. Avoid pulling dark corners through the lettering.
         rgb = region[:,:, :3].astype(float)
@@ -190,7 +287,8 @@ def render_line(image, proposal, font_path):
             core = cv2.blur((distance < 45).astype(np.float32), (7,7))
             panel = region.copy()
             panel[core >= .07,:3] = np.uint8(base)
-    original = Image.fromarray(panel) if panel is not None else _restore(image, box, mode)
+    original = Image.fromarray(panel) if panel is not None else _restore(
+        image, box, mode, outlined[0] if outlined else None)
     if original is None:
         return None
     # Draw at 3x for clean CJK strokes even at the smallest badge size.
@@ -198,6 +296,8 @@ def render_line(image, proposal, font_path):
     if not text or "\n" in text or len(text) > 100:
         return None
     tx, ty, tr, tb = proposal.get("draw", box)
+    if outlined:
+        ty, tb = y+outlined[1], y+outlined[2]
     if "draw" not in proposal and mode == "ribbon" and h >= 19:
         inset = max(2, h//7)
         ty, tb = y+inset, b-inset
@@ -211,7 +311,7 @@ def render_line(image, proposal, font_path):
     target.paste(original, (x, y))
     for keep in proposal.get("keep", []):
         target.paste(image.crop(keep), keep[:2])
-    if th >= 52 and tw >= 150 and len(text) <= 16 and tw/len(text) >= 22:
+    if not plain and th >= 52 and tw >= 150 and len(text) <= 16 and tw/len(text) >= 22:
         from activity_titles import _palette
         from atlas_lettering import lettering
         palette = _palette(image.crop(box))
@@ -224,11 +324,15 @@ def render_line(image, proposal, font_path):
     bright = sum(ink) > 430
     if "stroke" in proposal:
         stroke = proposal["stroke"]
-    elif mode == "alpha" or th >= 48:
+    elif outlined:
+        stroke = min(2.2, max(1.25, th*.075))
+    elif plain:
+        stroke = 0
+    elif mode in ("alpha", "translucent") or th >= 48:
         stroke = min(2.6, th*.038)
     else:
         stroke = .42 if bright else 0
-    edge = proposal.get("edge", "#45251b" if bright else "#fff2da")
+    edge = proposal.get("edge", "#090609" if outlined else ("#45251b" if bright else "#fff2da"))
     sw = round(stroke*scale)
     margin = min(6, max(0, th//10)) if mode != "alpha" else min(2, th//15)
     max_w, max_h = scale*(tw-margin), scale*(th-margin*2)

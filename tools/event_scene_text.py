@@ -9,6 +9,8 @@ from image_localization import HAN, normalize
 from image_ocr import HANGUL, read_json
 from korean_lines import compact, translate_line
 from smart_image_ocr import ui_phrases
+from offline_translation import lookup_label
+from ui_translation import compositional_label
 
 
 TEXT_LENGTH_OFFSET = 144
@@ -25,14 +27,10 @@ def is_ui_sublayer(name):
 
 
 def is_ui_scene(name):
-    if name in {"ui_scene_townhudbuttonui.npk", "ui_scene_towncustomhudbuttonui.npk",
-                "ui_scene_townhudinfoui.npk", "ui_scene_townpartychatui.npk",
-                "ui_scene_towntitleui.npk", "ui_scene_characterselectui.npk"}:
-        return True
-    if name.startswith("ui_prefab_messagebox") and name.endswith(".npk"):
-        return True
-    return name.startswith("ui_scene_") and not name.endswith(".unity.npk") and (
-        is_ui_sublayer(name) or name.endswith("window.npk") or "popup" in name)
+    # Suffixes like "window", "window2", "ui" and "sublayer" vary by
+    # release. Only text_fields() authorizes a specific component layout.
+    return (name.startswith(("ui_scene_", "ui_prefab_")) and name.endswith(".npk")
+            and not name.endswith(".unity.npk"))
 
 
 def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
@@ -88,6 +86,10 @@ def patch_scene_text(original, translations):
             pair = ui_phrases().get(key) or translate_line(key, ui_phrases())
             if pair:
                 after = pair[1]
+            elif (labels := getattr(translations, "labels", None)) and len(before) <= 48:
+                # Same verified terms and number slots as the image layer.
+                # Never send serialized scene strings to the model.
+                after = lookup_label(before, labels, ui_phrases()) or compositional_label(before, labels)
         if not after or TEXT_TOKENS.findall(before) != TEXT_TOKENS.findall(after):
             pending.setdefault(before, str(obj.path_id))
             continue

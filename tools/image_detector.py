@@ -91,7 +91,10 @@ def find_lines(image, detector, reader, extra=()):
             alpha.histogram()[0] > w*h*.19):
         regions.append(visible)
     result = []
-    for box in regions[:24]:
+    # Detection is in reading order. A per-image cut-off discarded every
+    # label below the first few rows on dense menus and texture sheets.
+    # Decode one crop at a time and discard only duplicate coordinates.
+    for box in dict.fromkeys(map(tuple, regions)):
         x, y, u, v = box
         crop = image.crop(box)
         first = reader.read_text(crop, background)

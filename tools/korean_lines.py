@@ -80,6 +80,13 @@ class Reader:
 
     def read_text(self, image, background):
         """Preserve word boundaries for machine translation and number checks."""
+        return self._decode(image, background, False)[:2]
+
+    def read_options(self, image, background):
+        """Keep runner-up syllables from the same inference on difficult text."""
+        return self._decode(image, background, True)
+
+    def _decode(self, image, background, options):
         import numpy as np
         rgb = Image.new("RGB", image.size, background)
         rgb.paste(image, mask=image.getchannel("A"))
@@ -91,8 +98,22 @@ class Reader:
         # CTC blanks separate repeated characters.
         keep = (sequence != 0) & np.r_[True, sequence[1:] != sequence[:-1]]
         if not keep.any():
-            return "", 0
-        return normalize("".join(self.keys[v] for v in sequence[keep])), float(scores[keep, sequence[keep]].mean())
+            return "", 0, []
+        symbols = [self.keys[v] for v in sequence[keep]]
+        primary = normalize("".join(symbols))
+        score = float(scores[keep, sequence[keep]].mean())
+        choices = []
+        if options and .68 <= score < .995 and 4 <= len(symbols) <= 24:
+            for pos, row in enumerate(scores[keep]):
+                if not re.fullmatch("[가-힣]", symbols[pos]) or row.max() > .98:
+                    continue
+                for index in np.argpartition(row, -4)[-4:]:
+                    alt = self.keys[index]
+                    if row[index] < .025 or alt == symbols[pos] or not re.fullmatch("[가-힣]", alt):
+                        continue
+                    other = "".join([*symbols[:pos], alt, *symbols[pos+1:]])
+                    choices.append((normalize(other), float(row[index])))
+        return primary, score, choices
 
 
 @lru_cache(maxsize=1)
@@ -104,6 +125,8 @@ def local_reader():
     try:
         return Reader(path)
     except Exception as exc:
+        from desktop_batches import raise_on_memory_error
+        raise_on_memory_error(exc)
         # A missing native runtime must not invalidate the existing OCR workflow.
         print(f"Secondary OCR unavailable: {exc}", file=sys.stderr)
         return None

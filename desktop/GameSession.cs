@@ -57,6 +57,7 @@ internal static class GameSession
             static bool IsUi(string name) => name != null &&
                 (name.StartsWith("ui_", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("sprite_ui_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("sprite_ugui_", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("sprite_item_", StringComparison.OrdinalIgnoreCase));
             if (IsUi(change.Name) || change is RenamedEventArgs rename && IsUi(rename.OldName))
                 Interlocked.Increment(ref imageRevision);

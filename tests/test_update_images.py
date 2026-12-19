@@ -1,0 +1,443 @@
+"""Future update regressions. All samples are generated locally."""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace as Obj
+import unittest
+from unittest.mock import Mock, patch
+
+from PIL import Image, ImageDraw
+
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
+sys.path.insert(0, str(TOOLS))
+import desktop_image_ocr as ocr
+import image_checks
+from atlas_discovery import is_search_image
+from atlas_geometry import standalone_textures
+from event_scene_text import is_ui_scene
+from image_detector import find_lines
+from detected_text import _plain_background, _translucent_panel
+from image_patterns import compound, phrase_patterns, productive_parts, templates, fill_pattern
+from image_reuse import evidence, RecipeIndex, reviewed_art
+from offline_translation import complete_line, consistent_terms, lookup_label
+from ocr_consensus import resolve
+from smart_image_ocr import _join, _stacked_phrases, _trailing_symbol, recognize_batch
+from ui_translation import anchors, compositional_label, translate_ui
+
+spec = importlib.util.spec_from_file_location("builder", TOOLS / "Build-ActivityAtlases.py")
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+
+
+def digest(image):
+    return hashlib.sha256(image.tobytes()).hexdigest()
+
+
+def label(name="old", text="领取奖励", box=(24, 20, 119, 41)):
+    return [name, text, "ocr-label", None, "#000000", "#ffffff",
+            dict(source="보상 받기", translation=text, box=list(box), style="detected", engine="detector-terms")]
+
+
+def record(image, rule, unresolved=False):
+    name = rule[0]
+    return dict(outcome={"sprites": {name: [digest(image), [rule]]},
+                         "proofs": {name: evidence(image, [rule])},
+                         "review": [{"sprite": name}] if unresolved else []})
+
+
+class UpdateImagesTest(unittest.TestCase):
+    def test_ui_discovery_is_independent_of_event_or_window_suffix(self):
+        for name in ("ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk"):
+            self.assertTrue(is_ui_scene(name))
+            self.assertFalse(is_search_image(name))
+        for name in ("ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk"):
+            self.assertTrue(is_search_image(name))
+            self.assertFalse(is_ui_scene(name))
+        for name in ("ui_shader_new.npk", "ui_scene_test.unity.npk", "sprite_ugui_spine.npk", "sound.npk"):
+            self.assertFalse(is_ui_scene(name) or is_search_image(name))
+
+    def test_dense_sheet_processes_every_row_including_the_last(self):
+        im = Image.new("RGBA", (240, 800), "#bacdef")
+        reader, detector = Mock(), Mock()
+        regions = [(10,20*i,180,20*i+16) for i in range(40)]
+        detector.regions.return_value = regions + [regions[-1]]
+        reader.read_text.return_value = ("입장 가능", .99)
+        hits = find_lines(im, detector, reader)
+        self.assertEqual(len(hits), len(regions))
+        self.assertEqual(hits[-1][2], list(regions[-1]))
+
+    def test_learned_phrases_keep_word_order_and_require_three_agreeing_examples(self):
+        table = {"장비":"装备", "상점":"商店", "정보":"信息", "보상":"奖励", "마법":"魔法",
+                 "장비보기":"查看装备", "상점보기":"查看商店", "정보보기":"查看信息"}
+        terms = Obj(lines={k: (k,v) for k,v in table.items()})
+        terms.patterns = phrase_patterns(terms.lines)
+        self.assertEqual(terms.patterns["word:#보기"], "查看#")
+        self.assertEqual(compound("보상 보기", terms), "查看奖励")
+        self.assertIsNone(compound("보기 보상", terms))
+        terms.lines["보상보기"] = ("보상 보기", "奖励一览")
+        self.assertNotIn("word:#보기", phrase_patterns(terms.lines))
+        self.assertEqual(compositional_label("장비 구매 가능", terms), None)
+
+    def test_protected_nouns_survive_particles_and_model_reordering_is_rejected(self):
+        source = "오늘 던전에서 획득한 코인"
+        glossary = Obj(lines={"던전": ("던전","地下城"), "던전에서": ("던전에서","在地下城"),
+                              "코인": ("코인","硬币")}, patterns={"$던전":"地下城", "$코인":"硬币"})
+        self.assertEqual([s[2] for s in anchors(source, glossary, {})], ["地下城","硬币"])
+        self.assertFalse(anchors("던전왕과 코인왕", glossary, {}))
+        masked = "오늘 731에서 획득한 842"
+        for translation, accepted in (("今天在731获得的842", True), ("今天在842获得的731", False),
+                                      ("今天在731获得", False), ("731 842 18", False)):
+            translator = Mock()
+            translator.translate.side_effect = [{source: "今天在丹麦获得的硬币"}, {masked: translation}]
+            actual = translate_ui([source,source], translator, glossary, {})
+            self.assertEqual(actual, {source: "今天在地下城获得的硬币"} if accepted else {})
+            self.assertEqual(translator.translate.call_args.args[0], [masked])
+
+    def test_reviewed_content_renames_never_inherit_clear_or_conflicting_rules(self):
+        im = Image.new("RGBA", (180,48), "#204153")
+        digest1 = digest(im)
+        shape = [*im.size, digest1]
+        seed = {"a": {"approved": {"title": shape}}, "b": {"approved": {"other": shape}}}
+        locks = {"a": {"title": digest1}, "b": {"other": digest1}}
+        words = {"a": {"title": [label("title")]}}
+        def lookup():
+            return RecipeIndex(approved=reviewed_art(seed, words, locks, {})).lookup("new", digest1, im)[0]
+        self.assertEqual(lookup(), [label("new")])
+        words["b"] = {"other": [label("other", "另一个译名")]}
+        self.assertFalse(lookup())
+        words.pop("b")
+        words["a"]["title"][0][2] = "clear"
+        self.assertFalse(lookup())
+        words["a"]["title"][0][2] = "panel"
+        locks["a"]["title"] = "changed"
+        self.assertFalse(lookup())
+
+    def test_retry_only_the_untranslated_box_without_running_detection_again(self):
+        model = Obj(failure="mkl_malloc: failed to allocate memory", translate=lambda _: {})
+        im = Image.new("RGBA", (280,80), "#334455")
+        known = label("old")[6]
+        source = "내일 또 만나요"
+        unseen = dict(source=source, translation=None, style="detected", box=[130,18,261,54], engine="detector-model")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache, terms = root/"saved.json", root/"terms.json"
+            name = "ui_atlas_dynamic.npk"
+            (root/name).write_bytes(b"current")
+            terms.write_text("{}", "utf8")
+            obj = Obj(read=lambda: Obj(m_Rect=Obj(width=280, height=80), m_SpriteAtlas=Obj(m_FileID=0)))
+            def run():
+                return ocr.scan_new_images(root, [name], {}, lambda *_: False, None, cache, terms, None,
+                                           serial=True, finish=True, translator=model)
+            with patch.object(ocr, "local_reader", return_value=object()), \
+                    patch.object(ocr, "local_detector", return_value=object()), \
+                    patch.object(ocr.UnityPy, "load"), patch.object(ocr, "sprite_objects", return_value={"old":obj}), \
+                    patch.object(ocr, "sprite_pixels", return_value=im), \
+                    patch("smart_image_ocr.proposals", return_value=([known, unseen], [])) as detect, \
+                    patch("smart_image_ocr.render_checked", return_value=im), \
+                    patch("image_localization.render", return_value=im):
+                original, status = run()
+                self.assertEqual((status["pending"], status["waitingLabels"]), (1, 1))
+                self.assertEqual(len(original[name]["old"][1]), 1)
+                model.failure = ""
+                model.translate = lambda batch: {x:"明天再见" for x in batch}
+                result, status = run()
+                self.assertEqual((status["pending"], status["waitingLabels"]), (0, 0))
+                self.assertEqual([r[1] for r in result[name]["old"][1]], ["领取奖励", "明天再见"])
+                self.assertEqual(run()[0], result)
+                detect.assert_called_once()
+
+    def test_learn_noun_order_only_from_multiple_exact_pairs(self):
+        words = {"특별": "特殊", "선물": "礼物", "상자": "箱子", "보상": "奖励",
+                 "특별선물": "特殊礼物", "특별상자": "特殊箱子", "황금": "黄金"}
+        terms = Obj(lines={k: (k, v) for k, v in words.items()})
+        terms.patterns = productive_parts(terms.lines)
+        self.assertEqual(terms.patterns["^특별"], "特殊")
+        self.assertEqual(compound("‘특별’ 보상", terms), "特殊奖励")
+        self.assertIsNone(compound("황금 상자", terms))
+        self.assertIsNone(compound("보상 특별", terms))
+        self.assertIsNone(compound("특별 보상 123", terms))
+        terms.lines.update({"특별보상": ("특별 보상", "特别奖")})
+        self.assertEqual(compound("특별 보상", terms), "特别奖")
+
+    def test_overlapping_word_boxes_require_evidence_from_the_full_line(self):
+        areas = [("새로운 선물이 드", .83, [3,10,177,50]), ("도착합니다", .99, [155,10,307,50])]
+        read = Mock(return_value=("새로운 선물이 도착합니다", .98))
+        self.assertEqual(_join(areas, reread=read), [("새로운 선물이 도착합니다", .98, [3,10,307,50])])
+        read.return_value = ("새로운 선물이 도착합니다 1", .99)
+        self.assertEqual(len(_join(areas, reread=read)), 2)
+        read.return_value = ("도착합니다", .99)
+        self.assertEqual(len(_join(areas, reread=read)), 2)
+
+    def test_stacked_labels_require_exact_text_and_aligned_geometry(self):
+        terms = ocr.ImageTerms({"새로운 보상 받기": "领取新奖励"}, {})
+        top = ("새로운", .98, [20,10,90,32])
+        bottom = ("보상 받기", .95, [8,36,102,58])
+        self.assertEqual(list(_stacked_phrases([top, bottom], terms)),
+                         [("새로운 보상 받기", .95, [8,10,102,58])])
+        for second in [("미션 보상", .95, bottom[2]), ("보상 받기", .96, [60,36,154,58]),
+                       ("보상 받기", .95, [8,48,102,70]), ("보상 받기", .62, bottom[2])]:
+            self.assertEqual(list(_stacked_phrases([top, second], terms)), [top, second])
+
+    def test_sparse_icon_is_never_in_the_erase_rectangle(self):
+        im = Image.new("RGBA", (140,32), "#352e33")
+        draw = ImageDraw.Draw(im)
+        draw.rectangle((0, 5, 117, 26), fill="white")
+        draw.rectangle((122, 20, 133, 25), fill="yellow")
+        reader = Mock()
+        reader.read_text.return_value = ("보상상자", .95)
+        terms = ocr.ImageTerms({"보상상자":"奖励箱"}, {})
+        args = ("보상상자스", .84, (0,0,*im.size), im, terms, reader)
+        self.assertEqual(_trailing_symbol(*args)[2], [0,0,118,32])
+        reader.read_text.side_effect = [("보상상자", .95), ("보상상자스", .89)]
+        self.assertIsNone(_trailing_symbol(*args))
+        draw.rectangle((122, 4, 137, 21), fill="yellow")
+        self.assertIsNone(_trailing_symbol(*args))
+
+    def test_syllable_runner_up_requires_multiple_independent_votes(self):
+        im = Image.new("RGBA", (125,32), "black")
+        class Alternatives:
+            def __init__(self, votes):
+                self.votes = votes
+            def read_options(self, *_):
+                self.votes -= 1
+                return "뒤틀리결착", .83, [("뒤틀린결착", .10)] if self.votes >= 0 else []
+        def decision(count):
+            return resolve("뒤틀리결착", .83, (0,0,*im.size), im, Alternatives(count),
+                           {"뒤틀린결착": "扭曲联结"}.get, {})
+        self.assertEqual(decision(2), ("뒤틀린결착", "扭曲联结"))
+        self.assertEqual(decision(1), (None, None))
+
+    def test_qualifier_translation_cannot_truncate_the_item_name(self):
+        glossary = ocr.ImageTerms({}, {})
+        model = Mock(failure="")
+        model.translate.return_value = {"단일타입": "单型"}
+        glossary.models = (None, None, model)
+        term = dict(source="화이트 임페리얼오라(단일타입)", noun="白色帝国光环", modifier="단일타입",
+                    translation=None, style="detected", box=[0,0,280,48], engine="detector-model")
+        im = Image.new("RGBA", (280,48), "black")
+        outcome = {"bundle": dict(sprites={}, review=[], errors=0)}
+        with patch("smart_image_ocr.proposals", return_value=([term], [])), \
+                patch("smart_image_ocr.render_checked", return_value=im):
+            recognize_batch([("bundle", "badge", digest(im), im, {})], outcome, glossary, None)
+        model.translate.assert_called_once_with(["단일타입"])
+        self.assertEqual(outcome["bundle"]["sprites"]["badge"][1][0][1], "白色帝国光环（单型）")
+
+    def test_plain_buttons_use_their_own_background_not_the_next_row(self):
+        import numpy as np
+        im = Image.new("RGBA", (170,62), "#24354b")
+        ImageDraw.Draw(im).rectangle((40,12,85,49), fill="white")
+        rgba = np.asarray(im)
+        rails = rgba[:,[0,-1],:].copy()
+        self.assertTrue(_plain_background(rgba, rails))
+        rails[:30,0,:3] = 255
+        self.assertFalse(_plain_background(rgba, rails))
+        self.assertFalse(_plain_background(rgba, np.zeros_like(rails)))
+
+    def test_learn_only_unambiguous_whole_numeric_lines(self):
+        patterns = templates([
+            ("{0}단계 목표", "{0}阶段目标"),
+            ("{0}분 {1}초", "{0}分{1}秒"),
+            ("1번 칸", "第1栏"), ("2번 칸", "第2栏"),
+            ("제1회", "第1届"), ("{0}번 {1}개", "{1}个{0}次"),
+            ("{0}개 남음", "剩余{0}个"), ("{0}개남음", "还剩{0}件"),
+            ("{0}일 남음", "未填写天数"), ("{0}회 완료", "完成{0}次<color>")])
+        self.assertEqual(fill_pattern("51단계목표", patterns), "51阶段目标")
+        self.assertEqual(fill_pattern("15분 02초", patterns), "15分02秒")
+        self.assertEqual(fill_pattern("27번 칸", patterns), "第27栏")
+        for unknown in ("제4회", "6번 2개", "3개 남음", "5일 남음", "1회 완료", "새 1단계 목표", "5 1단계 목표"):
+            self.assertIsNone(fill_pattern(unknown, patterns), unknown)
+        glossary = ocr.ImageTerms({}, {})
+        glossary.patterns = patterns
+        self.assertEqual(lookup_label("51단계 목표", glossary), "51阶段目标")
+        glossary["51단계 목표"] = "第51阶段"
+        self.assertEqual(lookup_label("51단계 목표", glossary), "第51阶段")
+        self.assertEqual(lookup_label("제37회", glossary), "第37届")
+
+    def test_independent_controls_are_never_one_sentence(self):
+        words = ["특별 보상", "공략 가이드", "보상 상세", "레이드 상점"]
+        hits = [(word, .98, [i*36, 6, i*36+32, 18]) for i, word in enumerate(words)]
+        self.assertEqual([text for text, *_ in _join(hits[::-1], set(words).__contains__)], words)
+        self.assertEqual(len(_join(hits[:2], set(words + [" ".join(words[:2])]).__contains__)), 1)
+
+    def test_multiview_logo_is_unique_and_never_changes_numbers(self):
+        image = Image.new("RGBA", (160, 46), "black")
+        phrases = {"마일리지샵": ("마일리지 샵", "积分商城")}
+        reader = Mock()
+        reader.read_text.side_effect = [("M일리지샵", .94), ("M일리지샴", .9), ("사일리지샴", .93)] * 2
+        self.assertEqual(resolve("사일리지샴", .93, (0, 0, *image.size), image, reader,
+                                 lambda _: None, phrases)[1], "积分商城")
+        reader.read_text.side_effect = None
+        reader.read_text.return_value = ("9단계 목표", .99)
+        self.assertEqual(resolve("8단계 목표", .87, (0, 0, *image.size), image, reader,
+                                 {"9단계 목표": "9阶段目标"}.get, {}), (None, None))
+
+    def test_no_blind_machine_translation_of_partial_names(self):
+        for phrase in ("사일리지샴", "증명의", "돌아 온", "법부이 지원4", "보상근배로!", "화이트임페리얼오라(단일타입)"):
+            self.assertFalse(complete_line(phrase), phrase)
+        for phrase in ("지금 바로 참여하세요", "내일 또 만나요", "오늘도 좋은 하루", "친구를 초대하세요!"):
+            self.assertTrue(complete_line(phrase), phrase)
+        terms = {"아바타": ("아바타", "装扮")}
+        self.assertFalse(consistent_terms("아바타 선택하기", "选择阿瓦塔", terms))
+        self.assertTrue(consistent_terms("아바타 선택하기", "选择装扮", terms))
+
+    def test_reuse_follows_pixels_not_sprite_name_and_detects_conflicts(self):
+        original = Image.new("RGBA", (280, 98), "#d3be47")
+        item = record(original, label())
+        index = RecipeIndex({"atlasA": item})
+        same, retained = index.lookup("renamed", digest(original), original)
+        self.assertEqual(same, [label("renamed")])
+        self.assertFalse(retained)
+        same[0][6]["box"][0] = 0
+        self.assertEqual(index.lookup("renamed", digest(original), original)[0][0][6]["box"][0], 24)
+        reshaped = Image.frombytes("RGBA", (140,196), original.tobytes())
+        self.assertEqual(index.lookup("renamed", digest(reshaped), reshaped), ([], []))
+        contradictory = RecipeIndex({"a": item, "b": record(original, label(text="其他"))})
+        self.assertEqual(contradictory.lookup("renamed", digest(original), original), ([], []))
+        partial = RecipeIndex({"a": record(original, label(), unresolved=True)})
+        self.assertFalse(partial.lookup("other", digest(original), original)[0])
+
+    def test_changing_the_background_keeps_the_line_but_one_extra_digit_invalidates_it(self):
+        original = Image.new("RGBA", (280, 98), "#d3be47")
+        index = RecipeIndex({"a": record(original, label())})
+        changed = original.copy()
+        changed.putpixel((240, 74), (255, 90, 20, 255))
+        self.assertEqual(index.lookup("old", digest(changed), changed), ([], [label()[6]]))
+        changed.putpixel((122, 27), (255, 0, 40, 255))
+        self.assertEqual(index.lookup("old", digest(changed), changed), ([], []))
+
+    def test_reusing_a_line_does_not_suppress_detection_of_new_labels(self):
+        img = Image.new("RGBA", (280, 98), "#d3be47")
+        term = label()[6]
+        other = label(text="完成", box=(145, 20, 214, 41))[6]
+        result = {"file": {"sprites": {}, "errors": 0, "review": []}}
+        glossary = ocr.ImageTerms({}, {})
+        glossary.models = (None, None, Obj(translate=lambda batch: {}))
+        with patch("smart_image_ocr.proposals", return_value=([other], [])) as propose, \
+                patch("smart_image_ocr.render_checked", return_value=img):
+            recognize_batch([("file", "old", digest(img), img, {"retained": [term]})], result, glossary, None)
+        self.assertEqual(propose.call_args.kwargs["previous"], [term])
+        self.assertEqual(len(result["file"]["sprites"]["old"][1]), 2)
+        self.assertEqual(result["file"]["reusedRegions"], 1)
+
+    def test_content_change_with_same_size_and_times_bypasses_local_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = "ui_atlas_hotfix.npk"
+            path, cache, terms = root/name, root/"cache.json", root/"terms.json"
+            path.write_bytes(b"same1")
+            when = path.stat().st_mtime_ns
+            terms.write_text("{}", "utf8")
+            def run():
+                return ocr.scan_new_images(root, [name], {}, lambda *_: False, None, cache, terms, None,
+                                           serial=True, finish=True)
+            with patch.object(ocr, "scan_batch", return_value={name: {"sprites": {}, "review": [], "errors": 0}}) as scan:
+                run()
+                path.write_bytes(b"same2")
+                os.utime(path, ns=(when, when))
+                run()
+                self.assertEqual(scan.call_count, 2)
+                os.utime(path, ns=(when, when+5_000_000))
+                run()
+                self.assertEqual(scan.call_count, 2)
+
+    def test_bad_records_are_isolated_and_a_temporary_error_is_not_cached_forever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache, terms = root/"state.json", root/"terms.json"
+            terms.write_text("{}", "utf8")
+            a, b = "ui_atlas_fresh.npk", "ui_atlas_ready.npk"
+            for name in [a, b]:
+                (root/name).write_bytes(name.encode())
+            good = {b: {"stamp": [4, 0, ocr._file_hash(root/b)], "outcome": {"sprites": {}}}}
+            cache.write_text(json.dumps({**good, a: {"stamp": None}}), "utf8")
+            cache.with_suffix(".progress.jsonl").write_text('{"'+b+'":null}\n{"unfinished":', "utf8")
+            def run():
+                return ocr.scan_new_images(root, [a,b], {}, lambda *_: False, None, cache, terms, None,
+                                           serial=True, finish=True)
+            with patch.object(ocr, "scan_batch", side_effect=[{a: {"errors": 1}}, {a: {"errors": 0}}]) as scan:
+                self.assertEqual(run()[1]["pending"], 1)
+                self.assertEqual(scan.call_args.args[1], [a])
+                self.assertEqual(run()[1]["pending"], 0)
+                self.assertEqual(run()[1]["pending"], 0)
+                self.assertEqual(scan.call_count, 2)
+
+    def test_permanent_read_error_does_not_loop_or_remove_successful_sprites(self):
+        data = dict(errors=1, sprites={"one": ["digest", []]})
+        ocr._finish_scan(data, {})
+        self.assertTrue(ocr._needs_retry(data))
+        next_pass = dict(errors=1, sprites={"two": ["digest", []]})
+        ocr._finish_scan(next_pass, data)
+        self.assertFalse(ocr._needs_retry(next_pass))
+        self.assertEqual(set(next_pass["sprites"]), {"one", "two"})
+
+    def test_translucent_inpainting_preserves_the_background_alpha(self):
+        import numpy as np
+        im = Image.new("RGBA", (110, 30), (95, 65, 35, 88))
+        ImageDraw.Draw(im).rectangle((8, 5, 97, 23), fill="white")
+        repaired = _translucent_panel(np.asarray(im))
+        self.assertIsNotNone(repaired)
+        self.assertEqual(repaired.getchannel("A").getextrema(), (88, 88))
+        im.putalpha(Image.new("L", im.size))
+        self.assertIsNone(_translucent_panel(np.asarray(im)))
+
+    def test_residual_retries_same_area_and_never_caches_an_unchanged_crop(self):
+        im = Image.new("RGBA", (280, 98), "white")
+        changed = im.copy()
+        ImageDraw.Draw(changed).rectangle((55, 23, 110, 40), fill="black")
+        reader = Mock()
+        reader.read_text.side_effect = [("보상 받기", .98), ("보상받기", .98), ("", 0)]
+        status, p = {}, label()[6]
+        with patch("image_checks.render", return_value=changed) as attempt:
+            self.assertIsNotNone(image_checks.render_checked(im, p, None, reader, status))
+            self.assertEqual(attempt.call_count, 2)
+        self.assertEqual(p["box"], [24, 20, 119, 41])
+        self.assertEqual(p["erase"], "inpaint")
+        self.assertEqual(status["redrawnLabels"], 1)
+        with patch("image_checks.render", return_value=im):
+            self.assertIsNone(image_checks.render_checked(im, label()[6], None, None, status))
+        self.assertEqual(status["residualLabels"], 1)
+        self.assertFalse(image_checks._matches("특별 보상", "보상 채널"))
+
+    def test_bad_sprite_is_skipped_without_losing_the_rest_or_unprotecting_its_pixels(self):
+        source = Image.new("RGBA", (128, 32), "#345678")
+        texture = Obj(image=source)
+        def entry(x):
+            sprite = Obj(image=source.crop((x, 0, x+64, 32)))
+            rect = Obj(x=x, y=0, width=64, height=32)
+            return sprite, Obj(textureRect=rect, settingsRaw=64), [label(text="ok" if not x else "too long")]
+        edits = {"a": entry(0), "b": entry(64)}
+        def write(_, __, original, after, allowed, *args):
+            self.assertEqual(set(allowed), {"a"})
+            self.assertEqual(after.getpixel((18, 16)), (255, 255, 255, 255))
+            self.assertEqual(original.getpixel((84, 10)), after.getpixel((84, 10)))
+        def draw(im, rule, font):
+            if rule[1] == "too long":
+                raise ValueError("text does not fit")
+            return Image.new("RGBA", im.size, "white")
+        reject = Mock()
+        with patch.object(builder, "draw_label", side_effect=draw), patch.object(builder, "write_texture", side_effect=write):
+            kept = builder.patch_texture(None, texture, edits, None, {}, {}, reject)
+        self.assertEqual(set(kept), {"a"})
+        self.assertEqual(reject.call_args.args[0], "b")
+        with patch.object(builder, "draw_label", side_effect=RuntimeError("bad allocation")):
+            with self.assertRaises(MemoryError):
+                builder.patch_texture(None, texture, edits, None, {}, {}, reject)
+
+    def test_static_textures_exclude_atlas_pages_frames_and_shared_streams(self):
+        def texture(n, name="label", offset=None):
+            item = Obj(m_Name=name, m_TextureFormat=12, m_MipCount=1, m_Width=60, m_Height=60,
+                       m_StreamData=Obj(path="x.resS", offset=n*3600 if offset is None else offset, size=3600))
+            return Obj(type=Obj(name="Texture2D"), path_id=n, read=lambda: item)
+        frames = [texture(n, f"effect{n:04d}") for n in range(10)]
+        still = texture(11)
+        self.assertEqual(standalone_textures(Obj(objects=frames + [still])), {"Texture2D@11": still})
+        self.assertFalse(standalone_textures(Obj(objects=[still, texture(12, offset=11*3600)])))
+        self.assertFalse(standalone_textures(Obj(objects=[still, Obj(type=Obj(name="SpriteAtlas"))])))
+
+
+if __name__ == "__main__":
+    unittest.main()

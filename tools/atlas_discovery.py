@@ -5,8 +5,7 @@ from pathlib import PurePosixPath
 import re
 
 
-ATLAS_PREFIXES = ("ui_atlas_", "sprite_item_", "sprite_ui_", "ui_rawimage_")
-SEARCH_PREFIXES = ("ui_atlas_", "sprite_ui_", "ui_rawimage_")
+NON_IMAGE_UI = ("ui_scene_", "ui_prefab_", "ui_material_", "ui_mesh_", "ui_shader_", "ui_font_")
 PAGE_TYPES = re.compile(
     r"event|attendance|pass|shop|pkg|charge|premium|vending|magicallock|"
     r"armory|dungeon|quest|request|commission|mission|proofarena|schedul|calendar|"
@@ -15,7 +14,17 @@ PAGE_TYPES = re.compile(
 
 
 def is_search_image(name):
-    return name.startswith(SEARCH_PREFIXES)
+    """Let the Unity layout, not a list of individual event names, decide."""
+    return (name.endswith(".npk") and not name.endswith(".unity.npk") and (
+        name.startswith("ui_") and not name.startswith(NON_IMAGE_UI)
+        or name.startswith("sprite_ui_")
+        or name.startswith("sprite_ugui_") and "spine" not in name))
+
+
+def is_image_resource(name):
+    """Item atlases participate by explicit selection only."""
+    return (is_search_image(name) or name.startswith("sprite_item_") and
+            name.endswith(".npk") and not name.endswith(".unity.npk"))
 
 
 def discover_ui_images(root, load_bundle):
@@ -35,7 +44,7 @@ def discover_ui_images(root, load_bundle):
                     continue
                 for dependency in obj.read().m_Dependencies or []:
                     asset = PurePosixPath(dependency.lower()).as_posix().replace("/", "_")
-                    if asset in resources and asset.startswith(ATLAS_PREFIXES + ("ui_rawimage_",)):
+                    if asset in resources and is_image_resource(asset):
                         candidates[asset].add(name)
         except (OSError, ValueError, RuntimeError, NotImplementedError, IndexError):
             continue

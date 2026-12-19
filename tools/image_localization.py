@@ -12,7 +12,7 @@ from atlas_lettering import retouch
 from image_gradient import gradient_ink
 
 from atlas_geometry import bind_local, edit_area, local_packing, sprite_texture
-from atlas_discovery import ATLAS_PREFIXES
+from atlas_discovery import is_image_resource
 
 
 ARTWORK = re.compile(r"banner|(?:^|_)bg(?:\d|_|$)|background|title|logo|emblem|badge|glow", re.I)
@@ -79,8 +79,7 @@ def approved_rules(report_path, selectors, rules, baseline, *, automatic=False):
         matched.add(key)
         if row.get("decision") != "preview" or row.get("kind") != "Sprite":
             raise ValueError(f"Only rendered Sprite previews can be packed: {key}")
-        if (Path(atlas).name != atlas or not atlas.startswith(ATLAS_PREFIXES)
-                or not atlas.endswith(".npk")):
+        if Path(atlas).name != atlas or not is_image_resource(atlas):
             raise ValueError(f"Unsupported atlas: {atlas}")
         prefix, entries = rules.setdefault(atlas, ["", []])
         if any(prefix + rule[0] == sprite for rule in entries):

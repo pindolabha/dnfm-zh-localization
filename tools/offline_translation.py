@@ -8,6 +8,7 @@ import re
 from threading import Lock
 
 from image_localization import HAN, normalize
+from image_patterns import fill_pattern
 from korean_lines import compact, translate_line
 
 
@@ -46,6 +47,41 @@ def safe_translation(source, result):
                 and not re.search(r"(.{1,8})\1\1", result))
 
 
+def complete_line(source):
+    """Machine translation needs more context than an exact dictionary match.
+
+    Unspaced short fragments are frequently names, part of a logo, an
+    onomatopoeia or a label split at an icon. Korean requests with a
+    recognizable predicate are still useful on their own.
+    """
+    value = source.rstrip(" !?.~")
+    if not eligible(source) or not value:
+        return False
+    if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는)$", value):
+        return False
+    if re.search(r"(?:세요|해요|아요|어요|나요|와요|합니다|입니다|하세요|하기|받기|보기|자|습니다)$", value):
+        return True
+    if len(HANGUL.findall(value)) < 4 or len(value.split()) < 2:
+        return False
+    if NUMERIC.search(value) and len(HANGUL.findall(value)) < 7:
+        return False
+    return not re.fullmatch(r"[가-힣]\s+.*", value)
+
+
+def consistent_terms(source, result, phrases):
+    """Reject a fluent transliteration if it loses a known game term."""
+    key = compact(source)
+    for word, (_, target) in phrases.items():
+        if (len(word) < 2 or len(word) > 12 or word not in key or
+                not re.fullmatch("[가-힣]+", word) or not re.fullmatch("[㐀-鿿]{2,10}", target)):
+            continue
+        # Require boundaries, so a shared syllable inside a proper name
+        # does not become a constraint on unrelated prose.
+        if word in source.split() and target not in result:
+            return False
+    return True
+
+
 def verify_model(path):
     spec = json.loads(MODEL_MANIFEST.read_text("utf-8"))
     for name, sha in spec["files"].items():
@@ -64,6 +100,7 @@ class OfflineTranslator:
         self.cache = {}
         self.titles = set()
         self.failure = ""
+        self.failed_requests = 0
         self.lock = Lock()
 
     def _start(self):
@@ -94,13 +131,15 @@ class OfflineTranslator:
                         for source, result in zip(batch, outputs):
                             translated = simplified(self.vocab.decode(result.hypotheses[0][1:]).strip())
                             translated = re.sub(r"(?<=[㐀-鿿]) +(?=[㐀-鿿])", "", translated)
-                            self.cache[source] = (translated if result.scores[0] > -2.5 and
+                            self.cache[source] = (translated if result.scores[0] > -1.05 and
                                                   safe_translation(source, translated) else None)
                 except Exception as exc:
                     # A missing dependency or commit pressure should only delay
                     # previously unknown strings. Verified labels still render.
                     self.failure = str(exc) or type(exc).__name__
                     self.model = self.vocab = None
+            if self.failure and missing:
+                self.failed_requests += 1
             return {s: self.cache[s] for s in texts if self.cache.get(s)}
 
     def close(self):
@@ -138,6 +177,7 @@ def lookup_label(source, glossary, phrases=None):
                 (r"피로도(\d{1,3})충전준비중", "正在恢复{}点疲劳值"),
                 (r"(\d{1,3})레벨달성보상", "达到{}级奖励"),
                 (r"시즌(\d{1,3})", "第{}季"),
+                (r"제(\d{1,4})회", "第{}届"),
                 (r"(\d{1,2})주년패스", "{}周年通行证"),
                 (r"(\d{1,4})회차", "第{}次"),
                 (r"(\d{1,4})시간", "{}小时"),
@@ -147,6 +187,8 @@ def lookup_label(source, glossary, phrases=None):
             if m := re.fullmatch(pattern, key):
                 target = template.format(*m.groups())
                 break
+    if not target:
+        target = fill_pattern(source, getattr(glossary, "patterns", None))
     if target and not HANGUL.search(target) and HAN.search(target) and NUMERIC.findall(source) == NUMERIC.findall(target):
         return target
     return None

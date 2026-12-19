@@ -112,6 +112,22 @@ try
             "Incremental memory lookup lost a table across a buffer boundary");
     }
     var guard = new GuardSchedule();
+    Directory.CreateDirectory(root);
+    foreach (string name in new[] { "ui_scene_futurewindow2.npk", "ui_scene_new_sublayer.npk", "ui_prefab_newdialog.npk" })
+        Require(LocalizationJob.IsUiScene(name) && !LocalizationJob.IsImageCandidate(name), "UI text discovery missed " + name);
+    foreach (string name in new[] { "ui_futuregallery_card.npk", "ui_freetypeimage_event.npk", "sprite_ugui_button.npk" })
+        Require(LocalizationJob.IsImageCandidate(name) && !LocalizationJob.IsUiScene(name), "Image discovery missed " + name);
+    foreach (string name in new[] { "ui_shader_new.npk", "ui_scene_unknown.unity.npk", "sprite_ugui_spine_new.npk", "sound.npk" })
+        Require(!LocalizationJob.IsUiScene(name) && !LocalizationJob.IsImageCandidate(name), "Non-image queued " + name);
+    string sameStamp = Path.Combine(root, "ui_atlas_hotfix.npk");
+    File.WriteAllText(sameStamp, "first");
+    DateTime initialTime = File.GetLastWriteTimeUtc(sameStamp);
+    string firstImage = LocalizationJob.ImageContentId(sameStamp);
+    File.WriteAllText(sameStamp, "other");
+    File.SetLastWriteTimeUtc(sameStamp, initialTime);
+    Require(LocalizationJob.ImageContentId(sameStamp) != firstImage, "A same-size, same-time image update was missed");
+    File.WriteAllText(sameStamp, "first");
+    Require(LocalizationJob.ImageContentId(sameStamp) == firstImage, "Identical art failed to reuse its content key");
     using (var reuse = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, Dictionary<string, string[]>>
     {
         ["17095413980721061292"] = new()

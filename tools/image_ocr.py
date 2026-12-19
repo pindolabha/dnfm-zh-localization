@@ -14,7 +14,7 @@ from PIL import Image, ImageChops, ImageOps
 import UnityPy
 
 from image_localization import export_previews, memory_labels, normalize, translations
-from atlas_discovery import ATLAS_PREFIXES, discover_ui_images
+from atlas_discovery import discover_ui_images, is_image_resource
 
 
 FORMAT = "dnfm-activity-sprite-baseline-v1"
@@ -45,8 +45,7 @@ def sources(args, discovered):
         names.update(read_json(Path(__file__).parent / "config/atlas/activity-atlas-labels.json"))
     pattern = re.compile(args.match, re.IGNORECASE) if args.match else None
     names.update(name for name in discovered if pattern is None or pattern.search(name))
-    if any(Path(name).name != name or not name.startswith(ATLAS_PREFIXES + ("ui_rawimage_",))
-           or not name.endswith(".npk") for name in names):
+    if any(Path(name).name != name or not is_image_resource(name) for name in names):
         raise ValueError("Expected file names of Windows UI atlases or raw images")
     return sorted(names)
 
@@ -233,7 +232,7 @@ def export_rules(report, output):
     rules, pixels = {}, {}
     for row in report["images"]:
         name, sprite = row["atlas"], row["sprite"]
-        if row["decision"] != "preview" or row["kind"] != "Sprite" or not name.startswith(ATLAS_PREFIXES):
+        if row["decision"] != "preview" or row["kind"] != "Sprite" or not is_image_resource(name):
             continue
         prefix, existing = built_in.get(name, ("", []))
         if any(prefix + rule[0] == sprite for rule in existing):

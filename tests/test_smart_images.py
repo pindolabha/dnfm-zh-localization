@@ -51,7 +51,7 @@ class SmartImageTest(unittest.TestCase):
             src = root/name
             src.write_bytes(b"atlas")
             stat = src.stat()
-            stamp = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+            stamp = [stat.st_size, stat.st_mtime_ns, ocr._file_hash(src)]
             cache = root/"cache.json"
             saved = {"sprites": {"first": ["f", [["first", "完成", "clear", None, None, "#fff"]]]},
                      "modelRetry": True}

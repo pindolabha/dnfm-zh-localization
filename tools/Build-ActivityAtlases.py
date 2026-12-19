@@ -14,8 +14,9 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import bind_local, edit_area, local_packing, same_visible_art, sprite_objects, sprite_texture
-from atlas_discovery import ATLAS_PREFIXES, is_search_image
+from atlas_geometry import (bind_local, edit_area, local_packing, same_visible_art, sprite_objects,
+                            sprite_texture, standalone_textures, supported_texture)
+from atlas_discovery import is_image_resource, is_search_image
 from atlas_lettering import lettering, retouch
 from desktop_image_ocr import scan_new_images
 from desktop_batches import atomic_bytes, raise_on_memory_error, render_workers, run_batches
@@ -23,6 +24,7 @@ from desktop_lookup import Lookup, verify_index
 from event_scene_text import is_ui_scene, patch_scene_text, scene_translations
 from image_localization import render as render_ocr_label, replace_approved_image, translations
 from image_ocr import read_json
+from image_reuse import reviewed_art
 from offline_translation import OfflineTranslator
 
 
@@ -221,36 +223,55 @@ def clear_shared_alpha(block, x, y, original, edited, protected):
     return block[:2] + indices.to_bytes(6, "little") + block[8:]
 
 
-def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
+RECOVERABLE = (OSError, ValueError, KeyError, IndexError, AttributeError, RuntimeError, NotImplementedError)
+
+
+def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries, reject=None):
+    source = texture.image.convert("RGBA")
+    h = source.height
+    edited = source.copy()
+    approved = {}
+    for sprite_name, (sprite, layout, rules) in edits.items():
+        try:
+            box = image_box(layout.textureRect, h)
+            crop = source.crop(box)
+            flipped = layout.settingsRaw == 69  # Packed with horizontal flip.
+            if flipped:
+                crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            expected = sprite.image.convert("RGBA")
+            if crop.size != expected.size:
+                raise ValueError(f"Sprite crop does not match Unity export: {sprite_name}")
+            difference = ImageChops.difference(expected, crop)
+            visible = expected.getchannel("A").point(lambda value: 255 if value else 0)
+            if any(ImageChops.multiply(channel, visible).getbbox() for channel in difference.split()):
+                raise ValueError(f"Visible sprite crop does not match Unity export: {sprite_name}")
+            for rule in rules:
+                crop = draw_label(crop, rule, font_file)
+            if flipped:
+                crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            edited.paste(crop, box)
+            approved[sprite_name] = sha(expected.tobytes())
+        except RECOVERABLE as error:
+            raise_on_memory_error(error)
+            if reject is None:
+                raise
+            reject(sprite_name, error)
+    if approved:
+        # A rejected neighbour must be protected even if it was in the
+        # initial edit list. Shared compression blocks include both sprites.
+        write_texture(bundle, texture, source, edited, approved, sprites, atlas_entries)
+    return approved
+
+
+def write_texture(bundle, texture, source, edited, protected_edits, sprites, atlas_entries):
     stream = texture.m_StreamData
     name = stream.path.rsplit("/", 1)[-1]
     w, h = texture.m_Width, texture.m_Height
     block_bytes = 8 if texture.m_TextureFormat == 10 else 16
-    if w % 4 or h % 4 or stream.size != (w // 4) * (h // 4) * block_bytes or name not in bundle.files:
+    if (not supported_texture(texture) or name not in bundle.files
+            or source.size != (w, h) or edited.size != source.size):
         raise ValueError(f"Unexpected compressed resource: {texture.m_Name}")
     binary = bundle.files[name].bytes
-    source = texture.image.convert("RGBA")
-    edited = source.copy()
-    approved = {}
-    for sprite_name, (sprite, layout, rules) in edits.items():
-        box = image_box(layout.textureRect, h)
-        crop = source.crop(box)
-        flipped = layout.settingsRaw == 69  # Packed with horizontal flip.
-        if flipped:
-            crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        expected = sprite.image.convert("RGBA")
-        if crop.size != expected.size:
-            raise ValueError(f"Sprite crop does not match Unity export: {sprite_name}")
-        difference = ImageChops.difference(expected, crop)
-        visible = expected.getchannel("A").point(lambda value: 255 if value else 0)
-        if any(ImageChops.multiply(channel, visible).getbbox() for channel in difference.split()):
-            raise ValueError(f"Visible sprite crop does not match Unity export: {sprite_name}")
-        approved[sprite_name] = sha(expected.tobytes())
-        for rule in rules:
-            crop = draw_label(crop, rule, font_file)
-        if flipped:
-            crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        edited.paste(crop, box)
     difference = ImageChops.difference(source, edited)
     dirty = difference.getbbox(alpha_only=False)
     if dirty is None:
@@ -260,7 +281,7 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     if len(encoded) != stream.size or len(binary) < stream.offset + stream.size:
         raise ValueError("Texture stream size mismatch")
     output = bytearray(binary)
-    block_mask, pixel_mask = shared_blocks(texture, edits, sprites, atlas_entries)
+    block_mask, pixel_mask = shared_blocks(texture, protected_edits, sprites, atlas_entries)
     protected_blocks = block_mask.load()
     protected_pixels = pixel_mask.load()
     original_alpha = source.getchannel("A").load()
@@ -287,7 +308,39 @@ def patch_texture(bundle, texture, edits, font_file, sprites, atlas_entries):
     resource = EndianBinaryReader(bytes(output))
     resource.flags = bundle.files[name].flags
     bundle.files[name] = resource
-    return approved
+
+
+def build_standalone(env, name, candidates, font, skipped):
+    objects = standalone_textures(env)
+    originals = {}
+    for key, (digest, rules) in candidates.items():
+        if key not in objects:
+            continue
+        try:
+            texture = objects[key].read()
+            if max(texture.m_Width, texture.m_Height) > 2048:
+                continue
+            before = texture.image.convert("RGBA")
+            if sha(before.tobytes()) != digest:
+                continue
+            after = before
+            for rule in rules:
+                if rule[0] != key or rule[2] != "ocr-label":
+                    raise ValueError("Unsupported standalone texture recipe")
+                after = draw_label(after, rule, font)
+            write_texture(env.file, texture, before, after, {}, {}, {})
+            originals[key] = digest
+        except RECOVERABLE as error:
+            raise_on_memory_error(error)
+            skipped.append(f"{name}: {key}: {error}")
+    if not originals:
+        return None
+    result = env.file.save(packer="lz4")
+    rebuilt = standalone_textures(UnityPy.Environment(result, path=env.path))
+    for key, digest in originals.items():
+        if sha(rebuilt[key].read().image.convert("RGBA").tobytes()) == digest:
+            raise ValueError(f"Texture changes did not survive round trip: {key}")
+    return result
 
 
 def build(args):
@@ -305,7 +358,7 @@ def build(args):
     actual_lock = {}
     output_bundles = {}
     for name, (prefix, rules) in config.items():
-        if not name.startswith(ATLAS_PREFIXES) or Path(name).name != name or not name.endswith(".npk"):
+        if not is_image_resource(name) or Path(name).name != name:
             raise ValueError(f"Invalid atlas name: {name}")
         original = (original_root / name).read_bytes()
         bundle, sprites, entries = read_atlas(original)
@@ -363,24 +416,42 @@ def choose_sprite_rules(name, fingerprint, assigned, baseline, reusable):
 
 def build_atlas_result(original, env, approved, automatic, font, skipped, name):
     bundle, sprites, entries = read_atlas(original, env)
-    edits = sprite_edits(sprites, entries, "", approved)
+    edits = {}
+    groups = defaultdict(list)
+    for rule in approved:
+        groups[rule[0]].append(rule)
     for sprite, rules in automatic.items():
+        groups.setdefault(sprite, rules)
+
+    def reject(sprite, error):
+        skipped.append(f"{name}: {sprite}: {error}")
+
+    for sprite, rules in groups.items():
         try:
             for texture_name, (texture, changes) in sprite_edits(sprites, entries, "", rules).items():
-                edits.setdefault(texture_name, (texture, {}))[1].update(changes)
-        except (ValueError, KeyError, RuntimeError, NotImplementedError) as error:
-            skipped.append(f"{name}: OCR {sprite}: {error}")
-    if not edits:
-        return None
+                key = (texture_name, texture.object_reader.path_id)
+                edits.setdefault(key, (texture, {}))[1].update(changes)
+        except RECOVERABLE as error:
+            raise_on_memory_error(error)
+            reject(sprite, error)
     originals = {}
     for texture, changes in edits.values():
-        originals.update(patch_texture(bundle, texture, changes, font, sprites, entries))
+        try:
+            originals.update(patch_texture(bundle, texture, changes, font, sprites, entries, reject))
+        except RECOVERABLE as error:
+            raise_on_memory_error(error)
+            reject(texture.m_Name, error)
+    if not originals:
+        return None
     result = bundle.save(packer="lz4")
     _, rebuilt_sprites, _ = read_atlas(result, UnityPy.Environment(result, path=env.path))
+    survived = 0
     for sprite, before in originals.items():
         if sha(rebuilt_sprites[sprite].image.convert("RGBA").tobytes()) == before:
-            raise ValueError(f"Texture changes did not survive round trip: {sprite}")
-    return result
+            reject(sprite, "No visible replacement survived compression")
+        else:
+            survived += 1
+    return result if survived else None
 
 
 def build_partition(names, original_root, destination, font, base_scenes, scene_terms,
@@ -437,6 +508,11 @@ def build_partition(names, original_root, destination, font, base_scenes, scene_
             matched = {key: obj for key, obj in sprite_objects(env).items()
                        if key in reusable or key in auto_recipes}
             if not matched:
+                if any(key.startswith("Texture2D@") for key in auto_recipes):
+                    result = build_standalone(env, name, auto_recipes, font, skipped)
+                    if result is not None:
+                        atomic_bytes(destination / name, result)
+                        return {"originalSha256": sha(original), "patchedSha256": sha(result)}, skipped
                 return None, skipped
             approved = []
             verified_auto = {}
@@ -529,7 +605,7 @@ def build_for_desktop(args):
         names = sorted({*config, *(path.name for path in original_root.glob("*.npk")
                                   if is_search_image(path.name) or is_ui_scene(path.name))})
     for name in names:
-        if Path(name).name != name or not name.endswith(".npk") or not (name.startswith(ATLAS_PREFIXES) or is_ui_scene(name)):
+        if Path(name).name != name or not (is_image_resource(name) or is_ui_scene(name)):
             raise ValueError(f"Invalid atlas name: {name}")
     try:
         extra_terms = translations(read_json(args.user_terms)) if args.user_terms else {}
@@ -546,6 +622,8 @@ def build_for_desktop(args):
     if memory and Path(memory).suffix == ".sqlite":
         scene_terms = Lookup(memory, "scene")
         scene_terms.update(extra_terms)
+        scene_terms.labels = Lookup(memory, "image")
+        scene_terms.labels.update(extra_terms)
     else:
         scene_terms = scene_translations(args.event_text, args.ocr_glossary, memory, extra_terms) if scene_names else {}
     workers = 1 if args.serial else render_workers()
@@ -572,6 +650,7 @@ def build_for_desktop(args):
                                               args.ocr_glossary, memory, extra_terms, rendering=lambda: True,
                                               serial=workers == 1, finish=args.finish_ocr,
                                               translator=translator, snapshot=snapshot,
+                                              approved=reviewed_art(snapshot, rules_by_atlas, baseline, reviewed),
                                               defer=bool(args.serial and not args.finish_ocr and args.resume_key and
                                                          (destination / "render-progress.jsonl").exists()))
         except (OSError, ValueError, RuntimeError, MemoryError) as error:

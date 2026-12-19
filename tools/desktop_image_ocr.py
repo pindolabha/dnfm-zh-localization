@@ -17,13 +17,15 @@ import time
 
 import UnityPy
 
-from atlas_geometry import bind_local, local_packing, LocalAtlas as _ParsedAtlas, sprite_objects
+from atlas_geometry import bind_local, local_packing, LocalAtlas as _ParsedAtlas, sprite_objects, standalone_textures
 from atlas_discovery import PAGE_TYPES, is_search_image
 from desktop_batches import memory_error, raise_on_memory_error
 from desktop_lookup import Lookup
 from image_localization import HAN, normalize, plan_isolated_text, plan_regions, render, translations
 from image_ocr import ART_NAME, HANGUL_WORD, queue_image, read_json, recognize, write_json
 from image_detector import local_detector
+from image_patterns import phrase_patterns, productive_parts, templates
+from image_reuse import RecipeIndex, evidence
 from korean_lines import index_terms, local_reader, plan_lines
 from smart_image_ocr import recognize_batch
 
@@ -83,14 +85,15 @@ class ImageTerms(dict):
         self.lines.update(index_terms(curated))
 
 
-def load_glossary(path, translation_memory):
+def load_glossary(path, translation_memory, *, learn=True):
     if translation_memory and Path(translation_memory).suffix == ".sqlite":
         return Lookup(translation_memory, "image")
     base = translations(read_json(path))
     if not translation_memory:
         return ImageTerms({}, base)
     memory = {}
-    for table in read_json(translation_memory).values():
+    tables = read_json(translation_memory)
+    for table in tables.values():
         for pair in table.values():
             if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(v, str) for v in pair):
                 continue
@@ -102,7 +105,14 @@ def load_glossary(path, translation_memory):
                 continue
             memory[source] = target if source not in memory or memory[source] == target else None
     memory = {key: value for key, value in memory.items() if value}
-    return ImageTerms(memory, base)
+    terms = ImageTerms(memory, base)
+    if not learn:
+        return terms
+    terms.patterns = templates(pair for table in tables.values() for pair in table.values()
+                               if isinstance(pair, list) and len(pair) == 2 and all(isinstance(t, str) for t in pair))
+    terms.patterns.update(productive_parts(terms.lines))
+    terms.patterns.update(phrase_patterns(terms.lines))
+    return terms
 
 
 def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR_WORKERS,
@@ -145,10 +155,16 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
         for name in names:
             saved = deepcopy(partials.get(name, {}))
             outcome = outcomes[name] = saved.get("data", {"sprites": {}, "review": [], "errors": 0})
+            retry_only = outcome.get("retryOnly")
+            if retry_only and not getattr(glossary, "models", None):
+                continue
             atlases = {}
             try:
                 env = UnityPy.load(str(root / name))
                 objects = sprite_objects(env)
+                standalone = not objects
+                if standalone:
+                    objects = standalone_textures(env)
                 packing = None
             except (ValueError, RuntimeError, OSError, AttributeError, IndexError, NotImplementedError) as error:
                 raise_on_memory_error(error)
@@ -157,6 +173,8 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
             for index, (sprite, obj) in enumerate(objects.items()):
                 if index < saved.get("next", 0):
                     continue
+                if retry_only and sprite not in outcome.get("waiting", {}):
+                    continue
                 try:
                     definition = obj.read()
                     if hasattr(definition, "m_Rect"):
@@ -164,12 +182,14 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
                         if (rect.width < 22 or rect.height < 11 or rect.width > 2048 or
                                 rect.height > 2048 or rect.width < rect.height * .45):
                             continue
-                    if definition.m_SpriteAtlas.m_FileID:
+                    if standalone and max(definition.m_Width, definition.m_Height) > 2048:
+                        continue
+                    if not standalone and definition.m_SpriteAtlas.m_FileID:
                         if packing is None:
                             packing = local_packing(env)
                         if not bind_local(definition, packing):
                             continue
-                    image = sprite_pixels(definition, atlases)
+                    image = definition.image.convert("RGBA") if standalone else sprite_pixels(definition, atlases)
                     w, h = image.size
                     if w < 22 or h < 11 or w > 2048 or h > 2048 or w < h * .45:
                         continue
@@ -177,6 +197,23 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
                     if assigned(name, sprite, fingerprint):
                         continue
                     row = {"size": [w, h], "reviewPriority": bool(ART_NAME.search(sprite))}
+                    if retry_only:
+                        digest, items = outcome["waiting"][sprite]
+                        if digest != fingerprint:
+                            raise ValueError("Source changed during a model retry")
+                        row["waiting"] = items
+                    elif getattr(glossary, "reuse", None):
+                        exact, retained = glossary.reuse.lookup(sprite, fingerprint, image)
+                        if standalone and any(rule[2] != "ocr-label" for rule in exact):
+                            exact = []
+                        if exact:
+                            outcome["sprites"][sprite] = [fingerprint, exact]
+                            if proof := evidence(image, exact):
+                                outcome.setdefault("proofs", {})[sprite] = proof
+                            outcome["reusedSprites"] = outcome.get("reusedSprites", 0) + 1
+                            continue
+                        if retained:
+                            row["retained"] = retained
                     prefix = f"{len(outcomes)}-{index}-"
                     future = workers.submit(prepare_image, image, row, prefix)
                     queued.append((name, future, sprite, fingerprint, image, row))
@@ -193,6 +230,10 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
             if len(queued) >= max(1, cap // 2) or len(outcomes) >= 24:
                 break
         flush()
+    for outcome in outcomes.values():
+        if outcome.pop("retryOnly", False) and not outcome.get("waiting"):
+            outcome.pop("waiting", None)
+            outcome.pop("modelRetry", None)
     return outcomes
 
 
@@ -282,9 +323,72 @@ def _recognize_batch(jobs, pending, directory, outcomes, glossary, font, deadlin
             outcome["review"].append({"sprite": sprite, "reason": "unresolved-korean", "regions": unresolved})
 
 
+def _valid_record(record):
+    """Drop only an interrupted or malformed cache entry, never adjacent work."""
+    if not isinstance(record, dict) or not isinstance(record.get("stamp"), list) or len(record["stamp"]) != 3:
+        return False
+    value = record.get("outcome")
+    if value is None:
+        if "resume" not in record:
+            return True
+        resume = record["resume"]
+        if (not isinstance(resume, dict) or type(resume.get("next")) is not int or
+                resume["next"] < 0):
+            return False
+        value = resume.get("data")
+    if not isinstance(value, dict):
+        return False
+    if not all(isinstance(value.get(k, {}), dict) for k in ("sprites", "proofs", "waiting")):
+        return False
+    for pending in value.get("waiting", {}).values():
+        if (not isinstance(pending, list) or len(pending) != 2 or not isinstance(pending[0], str)
+                or not isinstance(pending[1], list) or not pending[1]):
+            return False
+        for plan in pending[1]:
+            if (not isinstance(plan, dict) or not isinstance(plan.get("source"), str)
+                    or not isinstance(plan.get("box"), list) or len(plan["box"]) != 4
+                    or plan.get("translation", "") is not None):
+                return False
+    if (not isinstance(value.get("review", []), list)
+            or not all(isinstance(row, dict) for row in value.get("review", []))
+            or not isinstance(value.get("missingTerms", []), list)
+            or not all(isinstance(word, str) for word in value.get("missingTerms", []))):
+        return False
+    for field in ("errors", "reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels"):
+        if type(value.get(field, 0)) is not int:
+            return False
+    for pair in value.get("sprites", {}).values():
+        if (not isinstance(pair, list) or len(pair) != 2 or not isinstance(pair[0], str)
+                or not isinstance(pair[1], list)):
+            return False
+        for rule in pair[1]:
+            if (not isinstance(rule, list) or len(rule) < 6
+                    or (len(rule) > 6 and not isinstance(rule[6], dict))):
+                return False
+    return True
+
+
+def _needs_retry(data):
+    return bool(data and (data.get("modelRetry") or data.get("scanRetry")))
+
+
+def _finish_scan(data, previous):
+    """Retry a failed read once. Stable unsupported formats remain in the audit."""
+    if data.get("errors"):
+        if not previous.get("scanRetry"):
+            data["scanRetry"] = True
+        # A second failure on a different sprite must not drop earlier
+        # successful work. The caller has already compared the file digest.
+        for key, pair in previous.get("sprites", {}).items():
+            if key not in data.get("sprites", {}):
+                data.setdefault("sprites", {})[key] = pair
+                if key in previous.get("proofs", {}):
+                    data.setdefault("proofs", {})[key] = previous["proofs"][key]
+
+
 def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glossary_path, memory_path,
                     extra_terms=None, rendering=None, serial=False, finish=False, defer=False,
-                    translator=None, snapshot=None):
+                    translator=None, snapshot=None, approved=None):
     """Return per-atlas rules and an OCR status suitable for the build manifest."""
     try:
         old = read_json(cache_path)
@@ -302,15 +406,18 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
                 try:
                     rows = json.loads(line)
                     if isinstance(rows, dict):
-                        old.update(rows)
+                        old.update({k: v for k, v in rows.items() if _valid_record(v)})
                 except ValueError:
                     continue
+    old = {k: v for k, v in old.items() if _valid_record(v)}
     stamps = {}
     for name in names:
         if not is_search_image(name):
             continue
         stat = (root / name).stat()
-        stamps[name] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+        # On Windows an updater can preserve creation time, last-write time
+        # and byte count while replacing a label. Check the actual file once.
+        stamps[name] = [stat.st_size, stat.st_mtime_ns, _file_hash(root / name)]
     latest = max((stamp[1] for stamp in stamps.values()), default=0)
     records = {}
     partials = {}
@@ -320,17 +427,17 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     for name, stamp in stamps.items():
         previous = old.get(name, {})
         recent = latest - stamp[1] <= RECENT_SECONDS * 10**9
-        if (previous.get("stamp") == stamp and previous.get("outcome") is not None
-                and not previous["outcome"].get("modelRetry")):
-            records[name] = previous
+        same = previous.get("stamp", [None])[-1:] == stamp[-1:]
+        if same and previous.get("outcome") is not None and not _needs_retry(previous["outcome"]):
+            records[name] = {**previous, "stamp": stamp}
         elif snapshot and (prebuilt := snapshot.get(name)) and prebuilt["size"] == stamp[0] and (
-                _file_hash(root / name) == prebuilt["sha256"]):
+                stamp[-1] == prebuilt["sha256"]):
             records[name] = {"stamp": stamp, "outcome": prebuilt["outcome"]}
         elif translator or old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
             pending.append(name)
-            if previous.get("stamp") == stamp and previous.get("resume"):
+            if same and previous.get("outcome") is None and previous.get("resume"):
                 partials[name] = previous["resume"]
-            changed = bool(old or snapshot) and previous.get("stamp") != stamp
+            changed = bool(old or snapshot) and not same
             if changed:
                 changed_inputs.add(name)
             if rendering is None or changed or previous.get("priority") or (not old and (known_atlases.get(name) or recent)):
@@ -348,13 +455,24 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         if not hasattr(glossary, "overrides"):
             glossary.overrides = extra_terms or {}
         glossary.lines.update(index_terms(extra_terms or {}))
+        glossary.reuse = RecipeIndex(snapshot, old, approved=approved)
         if translator:
             try:
                 reader = local_reader()
                 detector = local_detector()
                 if reader and detector:
                     glossary.models = (detector, reader, translator)
+                    for name in pending:
+                        previous = old.get(name, {})
+                        data = previous.get("outcome") or {}
+                        if (name not in partials and data.get("waiting") and data.get("modelRetry")
+                                and not data.get("errors") and not data.get("retryDetection")
+                                and previous["stamp"][-1] == stamps[name][-1]):
+                            # Recover only the already read boxes in the same
+                            # source. Other sprites do not need another OCR pass.
+                            partials[name] = {"next": 0, "data": {**data, "retryOnly": True}}
             except Exception as exc:
+                raise_on_memory_error(exc)
                 print(f"Local detector unavailable, using Windows OCR: {exc}", file=sys.stderr)
 
         def save_partial(name, index, outcome):
@@ -404,6 +522,10 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
                 if not scanned:
                     break
                 blocked = 0
+                for name, data in scanned.items():
+                    previous = old.get(name, {})
+                    prior = previous.get("outcome") if previous.get("stamp", [])[-1:] == stamps[name][-1:] else None
+                    _finish_scan(data, prior or {})
                 checkpoint = {name: {"stamp": stamps[name], "outcome": data} for name, data in scanned.items()}
                 with progress_lock, progress.open("ab") as output:
                     output.write(b"\n" + json.dumps(checkpoint, ensure_ascii=False).encode("utf-8"))
@@ -438,7 +560,7 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         records[name] = {"stamp": stamps[name], "outcome": None, "priority": name in priority}
         if name in partials:
             records[name]["resume"] = partials[name]
-        elif old.get(name, {}).get("stamp") == stamps[name] and (old[name].get("outcome") or {}).get("modelRetry"):
+        elif old.get(name, {}).get("stamp", [])[-1:] == stamps[name][-1:] and _needs_retry(old[name].get("outcome")):
             # A deferred retry must keep translations that already succeeded.
             records[name] = old[name]
     with tempfile.NamedTemporaryFile(dir=cache_path.parent, suffix=".json", delete=False) as temporary:
@@ -457,6 +579,9 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     for name, outcome in outcomes.items():
         missing_terms.update(outcome.get("missingTerms", []))
         counts["sprites"] += len(outcome.get("sprites", {}))
+        for metric in ("reusedSprites", "reusedRegions", "verifiedLabels", "redrawnLabels", "residualLabels"):
+            counts[metric] += outcome.get(metric, 0)
+        counts["waitingLabels"] += sum(len(plans) for _, plans in outcome.get("waiting", {}).values())
         counts["secondarySprites"] += sum(
             any(len(rule)>6 and rule[6].get("engine") == "korean-line" for rule in rules)
             for _, rules in outcome.get("sprites", {}).values())
@@ -466,7 +591,7 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         counts["review"] += len(review)
         counts["errors"] += outcome.get("errors", 0)
     waiting = set(pending)
-    retry = sum(bool(outcome.get("modelRetry")) for name, outcome in outcomes.items() if name not in waiting)
+    retry = sum(_needs_retry(outcome) for name, outcome in outcomes.items() if name not in waiting)
     counts["modelLabels"] = sum(len(rule)>6 and rule[6].get("engine") == "detector-model"
                                  for value in outcomes.values() for _, rules in value.get("sprites", {}).values()
                                  for rule in rules)

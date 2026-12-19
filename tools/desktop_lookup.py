@@ -22,13 +22,16 @@ def _connection(path):
 
 class Lookup:
     def __init__(self, path, table):
-        if table not in ("scene", "image", "line"):
+        if table not in ("scene", "image", "line", "pattern"):
             raise ValueError(table)
         self.path = Path(path)
         self.table = table
         self.overrides = {}
         if table == "image":
             self.lines = Lookup(path, "line")
+            # Older development indexes omit the optional pattern table.
+            if _connection(self.path).execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern'").fetchone():
+                self.patterns = Lookup(path, "pattern")
 
     def update(self, values):
         self.overrides.update(values)
