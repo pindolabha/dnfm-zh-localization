@@ -1,6 +1,6 @@
 """Build and preview Chinese activity atlas patches from a Windows resource snapshot."""
 import argparse
-from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 import hashlib
 import json
 import multiprocessing
@@ -14,13 +14,16 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 import UnityPy
 from UnityPy.streams import EndianBinaryReader
 
-from atlas_geometry import edit_area, sprite_objects
+from atlas_geometry import bind_local, edit_area, local_packing, same_visible_art, sprite_objects
 from atlas_discovery import ATLAS_PREFIXES, is_search_image
 from atlas_lettering import lettering, retouch
 from desktop_image_ocr import scan_new_images
-from event_scene_text import is_ui_scene, is_ui_sublayer, patch_scene_text, scene_translations
+from desktop_batches import atomic_bytes, raise_on_memory_error, render_workers, run_batches
+from desktop_lookup import Lookup, verify_index
+from event_scene_text import is_ui_scene, patch_scene_text, scene_translations
 from image_localization import render as render_ocr_label, translations
 from image_ocr import read_json
+from offline_translation import OfflineTranslator
 
 
 def sha(data):
@@ -42,7 +45,7 @@ def draw_label(image, rule, font_file):
         if rendered is None:
             raise ValueError(f"OCR label does not fit sprite {rule[0]}")
         return rendered
-    if options.get("serif"):
+    if options.get("serif") and font_file.with_name("simsun.ttc").is_file():
         display_font = str(font_file.with_name("simsun.ttc"))
     if style == "lettering":
         return lettering(image, options, display_font)
@@ -152,10 +155,10 @@ def read_atlas(data, env=None):
         env = UnityPy.load(data)
     bundle = env.file
     sprites = {key: obj.read() for key, obj in sprite_objects(env).items()}
-    atlas_entries = {}
-    for obj in env.objects:
-        if obj.type.name == "SpriteAtlas":
-            atlas_entries.update(obj.read().m_RenderDataMap)
+    packing = local_packing(env)
+    atlas_entries = {key: item[1] for key, item in packing.items()}
+    for sprite in sprites.values():
+        bind_local(sprite, packing)
     return bundle, sprites, atlas_entries
 
 
@@ -185,7 +188,7 @@ def shared_blocks(texture, edits, sprites, atlas_entries):
         if name in edits:
             continue
         layout = atlas_entries.get(sprite.m_RenderDataKey, sprite.m_RD)
-        if not layout.texture or layout.texture.read().m_Name != texture.m_Name:
+        if not layout.texture or layout.texture.m_FileID or layout.texture.m_PathID != texture.object_reader.path_id:
             continue
         x0, y0, x1, y1 = image_box(layout.textureRect, height)
         if x1 > x0 and y1 > y0:
@@ -324,7 +327,7 @@ def build(args):
                           "spriteCount": len(actual_lock[name])}
         print(name, manifest[name]["spriteCount"], flush=True)
     for name, result in output_bundles.items():
-        (destination / name).write_bytes(result)
+        atomic_bytes(destination / name, result)
     (destination / "activity-atlases.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     if args.review:
         (destination / "reviewed-pixels.json").write_text(
@@ -378,9 +381,32 @@ def build_atlas_result(original, env, approved, automatic, font, skipped, name):
     return result
 
 
-def build_partition(names, original_root, destination, font, base_scenes, scene_terms, window_terms,
+def build_partition(names, original_root, destination, font, base_scenes, scene_terms,
                     rules_by_atlas, baseline, reusable, automatic):
     """Worker processes own disjoint bundles; only manifests cross process boundaries."""
+    def repacked_rules(atlas, sprite_name, image, cache):
+        # Compare against the actual verified original, never a name or a
+        # thumbnail alone. Keep the reader local to this one atlas job.
+        matches = {}
+        for source, known in rules_by_atlas.items():
+            if source == atlas or sprite_name not in known or not (original_root/source).is_file():
+                continue
+            if source not in cache:
+                env = UnityPy.load((original_root/source).read_bytes())
+                cache[source] = (sprite_objects(env), local_packing(env))
+            objects, packing = cache[source]
+            if sprite_name not in objects:
+                continue
+            candidate = objects[sprite_name].read()
+            if not bind_local(candidate, packing):
+                continue
+            template = candidate.image.convert("RGBA")
+            if (sha(template.tobytes()) == baseline.get(source, {}).get(sprite_name)
+                    and same_visible_art(template, image)):
+                rule = known[sprite_name]
+                matches[json.dumps(rule, sort_keys=True)] = rule
+        return next(iter(matches.values())) if len(matches) == 1 else []
+
     def build_scene(name):
         path = original_root / name
         if not path.is_file():
@@ -389,12 +415,15 @@ def build_partition(names, original_root, destination, font, base_scenes, scene_
             original = path.read_bytes()
             base = base_scenes / name if base_scenes else None
             source = base.read_bytes() if base and base.is_file() else original
-            result, translated, pending = patch_scene_text(source, scene_terms if is_ui_sublayer(name) else window_terms)
+            # Windows, popups and sublayers share the same verified text
+            # layout. Keep ambiguity and placeholder checks for all of them.
+            result, translated, pending = patch_scene_text(source, scene_terms)
             if result is None:
                 return name, None, translated, pending, None
-            (destination / name).write_bytes(result)
+            atomic_bytes(destination / name, result)
             return name, {"originalSha256": sha(original), "patchedSha256": sha(result)}, translated, pending, None
         except (OSError, ValueError, RuntimeError, AttributeError) as error:
+            raise_on_memory_error(error)
             return name, None, 0, {}, str(error)
 
     def build_image(name, auto_recipes):
@@ -403,21 +432,34 @@ def build_partition(names, original_root, destination, font, base_scenes, scene_
             original = (original_root / name).read_bytes()
             env = UnityPy.Environment(original, path=str(original_root))
 
-            # A sprite whose atlas is external is an alias. Its owning bundle is built separately.
             matched = {key: obj for key, obj in sprite_objects(env).items()
-                       if (key in reusable or key in auto_recipes) and not obj.read().m_SpriteAtlas.m_FileID}
+                       if key in reusable or key in auto_recipes}
             if not matched:
                 return None, skipped
             approved = []
             verified_auto = {}
             assigned = rules_by_atlas.get(name, {})
+            packing = None
+            templates = {}
             for sprite_name in dict.fromkeys((*assigned, *matched)):
                 obj = matched.get(sprite_name)
                 if obj is None:
                     continue
                 try:
-                    fingerprint = sha(obj.read().image.convert("RGBA").tobytes())
+                    sprite = obj.read()
+                    if sprite.m_SpriteAtlas.m_FileID:
+                        if packing is None:
+                            packing = local_packing(env)
+                        if not bind_local(sprite, packing):
+                            continue
+                    image = sprite.image.convert("RGBA")
+                    fingerprint = sha(image.tobytes())
                     rules = choose_sprite_rules(sprite_name, fingerprint, assigned, baseline.get(name, {}), reusable)
+                    if not rules and sprite_name in reusable and sprite_name not in assigned:
+                        try:
+                            rules = repacked_rules(name, sprite_name, image, templates)
+                        except (OSError, RuntimeError, ValueError, KeyError, AttributeError, NotImplementedError) as error:
+                            raise_on_memory_error(error)
                     approved.extend(rule for rule in rules if rule[2] != "preserve")
                     candidate = auto_recipes.get(sprite_name)
                     if not rules and candidate and candidate[0] == fingerprint:
@@ -425,12 +467,14 @@ def build_partition(names, original_root, destination, font, base_scenes, scene_
                     elif not rules and sprite_name in assigned:
                         skipped.append(f"{name}: {sprite_name}")
                 except (ValueError, RuntimeError, OSError, AttributeError) as error:
+                    raise_on_memory_error(error)
                     skipped.append(f"{name}: {sprite_name}: {error}")
             if not approved and not verified_auto:
                 return None, skipped
             try:
                 result = build_atlas_result(original, env, approved, verified_auto, font, skipped, name)
             except (ValueError, RuntimeError, OSError, KeyError, AttributeError, NotImplementedError) as error:
+                raise_on_memory_error(error)
                 if not verified_auto:
                     raise
                 skipped.append(f"{name}: OCR changes rejected: {error}")
@@ -438,10 +482,13 @@ def build_partition(names, original_root, destination, font, base_scenes, scene_
                                             skipped, name) if approved else None
             if result is None:
                 return None, skipped
+        except MemoryError:
+            raise
         except Exception as error:
+            raise_on_memory_error(error)
             skipped.append(f"{name}: {error}")
             return None, skipped
-        (destination / name).write_bytes(result)
+        atomic_bytes(destination / name, result)
         return {"originalSha256": sha(original), "patchedSha256": sha(result)}, skipped
 
     scenes = []
@@ -467,7 +514,7 @@ def build_for_desktop(args):
         raise ValueError("Output directory must be outside the game directory")
     if not args.font.is_file():
         raise FileNotFoundError(args.font)
-    destination.mkdir()
+    destination.mkdir(exist_ok=bool(args.resume_key))
     manifest = {}
     skipped = []
     rules_by_atlas, reusable = reusable_sprites(config, baseline)
@@ -480,61 +527,69 @@ def build_for_desktop(args):
     for name in names:
         if Path(name).name != name or not name.endswith(".npk") or not (name.startswith(ATLAS_PREFIXES) or is_ui_scene(name)):
             raise ValueError(f"Invalid atlas name: {name}")
-    names = [name for name in names if not name.startswith("ui_rawimage_") or name in config or is_search_image(name)]
     try:
         extra_terms = translations(read_json(args.user_terms)) if args.user_terms else {}
     except (OSError, ValueError) as error:
         skipped.append(f"localization-terms.json: {error}")
         extra_terms = {}
     scene_names = {name for name in names if is_ui_scene(name)}
-    scene_terms = scene_translations(args.event_text, args.ocr_glossary, args.translation_memory, extra_terms) if scene_names else {}
-    window_terms = scene_translations(args.event_text, args.ocr_glossary, None, extra_terms) if scene_names else {}
-    def scan_images(render_jobs):
-        if not args.ocr_cache:
-            return {}, {}
+    # Deliver the menus and known event pages before the long OCR backlog.
+    names.sort(key=lambda n: (n not in scene_names, n not in config, n))
+    memory = args.translation_memory
+    if args.memory_sha256:
+        memory = args.event_text.parent.parent / "text" / "image-terms.sqlite"
+        verify_index(memory, args.memory_sha256)
+    if memory and Path(memory).suffix == ".sqlite":
+        scene_terms = Lookup(memory, "scene")
+        scene_terms.update(extra_terms)
+    else:
+        scene_terms = scene_translations(args.event_text, args.ocr_glossary, memory, extra_terms) if scene_names else {}
+    workers = 1 if args.serial else render_workers()
+    reviewed = json.loads(args.reviewed_sprites.read_text(encoding="utf-8"))
 
-        def assigned(name, sprite, fingerprint):
-            return bool(choose_sprite_rules(sprite, fingerprint, rules_by_atlas.get(name, {}),
-                                            baseline.get(name, {}), reusable))
+    def assigned(name, sprite, fingerprint):
+        known = reviewed.get(name, {}).get(sprite)
+        return bool(known and known[0] == fingerprint or
+                    choose_sprite_rules(sprite, fingerprint, rules_by_atlas.get(name, {}),
+                                        baseline.get(name, {}), reusable))
+
+    # Resolve OCR first. Each output then has a single writer, and one atomic
+    # checkpoint covers both verified recipes and any OCR additions.
+    automatic, ocr = {}, {}
+    if args.ocr_cache:
+        translator = OfflineTranslator(args.translation_model)
         try:
-            return scan_new_images(original_root, [name for name in names if name not in scene_names],
-                                   rules_by_atlas, assigned, args.font, args.ocr_cache,
-                                   args.ocr_glossary, args.translation_memory, extra_terms,
-                                   rendering=lambda: any(not job.done() for job in render_jobs))
-        except (OSError, ValueError, RuntimeError) as error:
-            return {}, {"failure": str(error), "pending": 1}
+            if args.title_sources:
+                translator.titles = {title.replace(r"\n", " ") for title in read_json(args.title_sources)
+                                     if isinstance(title, str) and len(title) <= 80}
+            snapshot = read_json(args.snapshot) if args.snapshot.is_file() and not extra_terms else None
+            automatic, ocr = scan_new_images(original_root, [name for name in names if name not in scene_names],
+                                              rules_by_atlas, assigned, args.font, args.ocr_cache,
+                                              args.ocr_glossary, memory, extra_terms, rendering=lambda: True,
+                                              serial=workers == 1, finish=args.finish_ocr,
+                                              translator=translator, snapshot=snapshot,
+                                              defer=bool(args.serial and not args.finish_ocr and args.resume_key and
+                                                         (destination / "render-progress.jsonl").exists()))
+        except (OSError, ValueError, RuntimeError, MemoryError) as error:
+            ocr = {"failure": str(error) or type(error).__name__, "pending": 1}
+        finally:
+            translator.close()
+
+    # Keep reviewed translations available on the first run, even on PCs
+    # without a Korean OCR language pack. Pixel verification in build_image
+    # still applies, and a fresh scan of changed pixels takes precedence.
+    for name, sprites in reviewed.items():
+        if name in names:
+            for sprite, recipe in sprites.items():
+                automatic.setdefault(name, {}).setdefault(sprite, recipe)
 
     scene_status = {"translated": 0, "reviewItems": {}}
-    count = min(4, os.cpu_count() or 1, max(1, len(names)))
-    with ProcessPoolExecutor(max_workers=count) as pool:
-        def submit(partition, scene_dictionary, window_dictionary, recipes):
-            return pool.submit(build_partition, partition, original_root, destination, args.font, args.base_scenes,
-                               scene_dictionary, window_dictionary, rules_by_atlas, baseline, reusable, recipes)
-
-        # Render verified recipes while the parent runs OCR on the originals.
-        jobs = [submit(names[i::count], scene_terms, window_terms, {}) for i in range(min(count, len(names)))]
-        automatic, ocr = scan_images(jobs)
-        image_results = {}
-        scene_results = []
-        for job in jobs:
-            scenes, images = job.result()
-            image_results.update(images)
-            scene_results.extend(scenes)
-        # OCR additions have to be composed with the existing recipes from the
-        # original pixels. Start these only after the first writers are finished.
-        updates = sorted(name for name, recipes in automatic.items() if recipes and name in image_results)
-        jobs = []
-        for i in range(min(count, len(updates))):
-            part = updates[i::count]
-            jobs.append(submit(part, {}, {}, {name: automatic[name] for name in part}))
-        for job in jobs:
-            _, images = job.result()
-            for name, (entry, warnings) in images.items():
-                # An unsuccessful second pass leaves the first file intact.
-                if entry is None and image_results[name][0]:
-                    warnings.append(f"{name}: kept verified patch after unsuccessful OCR rebuild")
-                    entry = image_results[name][0]
-                image_results[name] = entry, warnings
+    render = partial(build_partition, original_root=original_root, destination=destination, font=args.font,
+                     base_scenes=args.base_scenes, scene_terms=scene_terms,
+                     rules_by_atlas=rules_by_atlas, baseline=baseline, reusable=reusable, automatic=automatic)
+    # Account for memory committed by OCR since the initial estimate.
+    scene_results, image_results, stats = run_batches(
+        names, render, original_root, destination, args.resume_key, min(workers, render_workers()), automatic)
 
     for name, entry, translated, pending, error in sorted(scene_results, key=lambda item: item[0]):
         scene_status["translated"] += translated
@@ -550,7 +605,8 @@ def build_for_desktop(args):
             manifest[name] = entry
 
     document = {"patches": manifest, "skipped": skipped, "ocr": ocr, "sceneText": scene_status}
-    (destination / "activity-atlases.json").write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
+    document["batches"] = stats
+    atomic_bytes(destination / "activity-atlases.json", json.dumps(document, indent=2, ensure_ascii=False).encode("utf-8"))
 
 
 if __name__ == "__main__":
@@ -561,6 +617,7 @@ if __name__ == "__main__":
     config_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "config/atlas"
     parser.add_argument("--rules", type=Path, default=config_dir / "activity-atlas-labels.json")
     parser.add_argument("--baseline", type=Path, default=config_dir / "activity-atlas-pixels.json")
+    parser.add_argument("--reviewed-sprites", type=Path, default=config_dir / "reviewed-sprites.json")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/msyhbd.ttc"))
     parser.add_argument("--review", action="store_true", help="Write previews and proposed pixel hashes for review")
     parser.add_argument("--desktop", action="store_true", help="Build only matching sprites for the desktop assistant")
@@ -568,11 +625,19 @@ if __name__ == "__main__":
     parser.add_argument("--extra-baseline", type=Path, help="Pixel fingerprints for the replacement rules")
     parser.add_argument("--input-list", type=Path, help="JSON list of local bundles selected by the desktop assistant")
     parser.add_argument("--ocr-cache", type=Path, help="Enable local OCR and cache scanned atlases")
+    parser.add_argument("--translation-model", type=Path, help="Optional pinned offline translation model directory")
+    parser.add_argument("--title-sources", type=Path, help="New Korean captions discovered in the current script")
+    parser.add_argument("--snapshot", type=Path, default=config_dir / "image-snapshot.json",
+                        help="Precomputed label proposals for identical bundles")
     parser.add_argument("--ocr-glossary", type=Path, default=config_dir.parent / "text/image-ui-glossary.json")
     parser.add_argument("--translation-memory", type=Path, help="Optional existing Korean to Chinese translations")
     parser.add_argument("--event-text", type=Path, default=config_dir.parent / "scene/event-window-text.json")
     parser.add_argument("--base-scenes", type=Path, help="Compatible bundled scene patches to extend")
     parser.add_argument("--user-terms", type=Path, help="Optional local Korean-to-Chinese terminology")
+    parser.add_argument("--memory-sha256", help="Verify the published, disk-backed dictionary")
+    parser.add_argument("--resume-key", help="Versioned input key for verified render checkpoints")
+    parser.add_argument("--serial", action="store_true", help="Process batches without child rendering processes")
+    parser.add_argument("--finish-ocr", action="store_true", help="Continue unscanned OCR batches while the game is idle")
     args = parser.parse_args()
     if args.desktop:
         build_for_desktop(args)

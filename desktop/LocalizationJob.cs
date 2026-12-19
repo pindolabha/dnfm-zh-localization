@@ -21,10 +21,10 @@ internal static partial class LocalizationJob
 
     internal sealed record Summary(int ChangedRows, int ChangedTables, int UnmatchedRows,
         int ChangedSourceRows, int PreservedRows, int FallbackRows);
-    internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false);
+    internal sealed record Outcome(Summary Summary, string Report, bool AlreadyApplied = false, bool ImagesPending = false);
     internal sealed record PreparedBuild(string Root, string[] Stamps, string[] Hashes);
     private sealed record CachedPack(string GroupHash, string IndexHash, Summary Summary);
-    private const string ScriptFormatRevision = "script-pack-v1";
+    private const string ScriptFormatRevision = "script-pack-v2";
 
     private static readonly Dictionary<string, string> ResourceHashes = typeof(LocalizationJob).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -47,7 +47,6 @@ internal static partial class LocalizationJob
         try { locked = mutex.WaitOne(0); }
         catch (AbandonedMutexException) { locked = true; }
         if (!locked) throw new IOException("当前目录已有汉化任务在运行。");
-        Task<(List<UiPatch> Patches, string FontHash)> uiTask = null;
         try
         {
             if (!verifyOnly) CheckCanWrite();
@@ -58,6 +57,7 @@ internal static partial class LocalizationJob
                     ?? throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。")
                 : openMemory();
             using var fallback = typeof(LocalizationJob).Assembly.GetManifestResourceStream("FontFallback");
+            using var reviewed = openMemory == null ? typeof(LocalizationJob).Assembly.GetManifestResourceStream("ReviewedUi") : null;
             string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
             // Check the parent chain before inspecting or replacing any installed resources.
             for (var directory = new DirectoryInfo(scripts); directory != null; directory = directory.Parent)
@@ -69,7 +69,18 @@ internal static partial class LocalizationJob
             string metadata = Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat");
             string[] buildFiles = [exe, assembly, metadata];
             string[] buildStamps = buildFiles.Select(BuildStamp).ToArray();
-            ImageInputs imageInputs = sessionMode && !verifyOnly ? GetImageInputs(game) : null;
+            bool imagesPending = false;
+            ImageInputs imageInputs = null;
+            if (sessionMode && !verifyOnly)
+            {
+                try { imageInputs = GetImageInputs(game); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException ||
+                    LocalizationWorker.IsMemoryPressure(ex))
+                {
+                    DebugDiagnostics.Log($"IMAGE inputs unavailable: {ex}");
+                    imagesPending = true;
+                }
+            }
             string memoryHash;
             if (openMemory == null) memoryHash = ResourceHash("BundledTranslationMemory");
             else if (memory.CanSeek)
@@ -79,14 +90,21 @@ internal static partial class LocalizationJob
                 memory.Position = position;
             }
             else memoryHash = Guid.NewGuid().ToString("N");
-            string generatorId = Digest(Encoding.UTF8.GetBytes(ScriptFormatRevision + memoryHash + ResourceHash("FontFallback")));
+            string generatorId = Digest(Encoding.UTF8.GetBytes(ScriptFormatRevision + memoryHash + ResourceHash("FontFallback") +
+                (reviewed == null ? "-" : ResourceHash("ReviewedUi"))));
+            string fontPath = UiPath(game, EquipmentName);
+            string fontStamp = sessionMode && File.Exists(fontPath) ? BuildStamp(fontPath) : "-";
             string preparedKey = Digest(Encoding.UTF8.GetBytes(generatorId + (imageInputs?.Key ?? "-") +
-                ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog")));
-            if (prepareOnly && sessionMode && TryReusePreparedLaunch(game, reports, preparedKey, buildStamps) is { } ready)
+                ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog") + ResourceHash("ResourceLabels") +
+                ResourceHash("ExpandedHudFont") + fontStamp));
+            bool allowPartial = imageInputs != null && !File.Exists(Path.Combine(reports, gameId, "images",
+                imageInputs.Key, "activity-atlases.json"));
+            if (prepareOnly && sessionMode && !imagesPending &&
+                TryReusePreparedLaunch(game, reports, preparedKey, buildStamps, allowPartial) is { } ready)
             {
                 progress("正在复用已验证的汉化资源…");
                 onBuildVerified?.Invoke(ready.Build);
-                return new Outcome(ready.Summary, ready.Report);
+                return new Outcome(ready.Summary, ready.Report, ImagesPending: ready.PreparedKey != preparedKey);
             }
             bool samePreparedRoot = preparedBuild != null &&
                 string.Equals(game, preparedBuild.Root, StringComparison.OrdinalIgnoreCase);
@@ -138,13 +156,14 @@ internal static partial class LocalizationJob
             RejectKnownPatched(groupHash, indexHash);
             bool usePreparedOnly = beforeGame || afterUpdater;
             string installedFontHash = null;
+            UiPatch fontPatch = null;
             List<UiPatch> ui = [];
             bool translatedFont = false;
             if (sessionMode)
             {
-                progress("正在并行准备文本和图片汉化…");
-                translatedFont = HasTranslatedFontForBuild(game);
-                uiTask = Task.Run(LoadUi);
+                progress("正在准备字体和文字汉化…");
+                fontPatch = PrepareFont(game, out installedFontHash);
+                translatedFont = installedFontHash != null || fontPatch != null;
             }
             string fontProfile = translatedFont ? "translated-font" : "original-font";
             string cache = Path.Combine(currentReportDir, $"cache-{generatorId}-{fontProfile}");
@@ -155,7 +174,7 @@ internal static partial class LocalizationJob
                 FinishUi();
                 if (prepareOnly) PrepareOriginals(cached.Info, cached.Group, cached.Index, Path.Combine(cache, "pending-translations.json"));
                 else Install(cached.Group, cached.Index, cached.Info);
-                return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"));
+                return new Outcome(cached.Info.Summary, Path.Combine(cache, "pending-translations.json"), ImagesPending: imagesPending);
             }
 
             if (usePreparedOnly)
@@ -165,9 +184,9 @@ internal static partial class LocalizationJob
             }
 
             DebugDiagnostics.Log("PACK cache miss; building");
-            if (uiTask == null) progress("正在生成汉化资源…");
+            if (!sessionMode) progress("正在生成汉化资源…");
             var pack = WindowsLocalizationPack.BuildFromMemory(sourceGroup, sourceIndex,
-                (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, translatedFont ? null : fallback);
+                (readMask ?? WindowsLocalizationPack.ReadGameMask)(game), memory, translatedFont ? null : fallback, reviewed);
             var summary = new Summary(pack.ChangedRows, pack.ChangedTables, pack.UnmatchedRows,
                 pack.ChangedSourceRows, pack.PreservedRows, pack.FallbackRows);
             string outputGroupHash = Digest(pack.Group), outputIndexHash = Digest(pack.Index);
@@ -177,31 +196,41 @@ internal static partial class LocalizationJob
             File.WriteAllText(report, JsonSerializer.Serialize(pack.PendingTranslations, Json));
             if (pack.ChangedRows > 0)
             {
-                FinishUi();
                 Directory.CreateDirectory(cache);
                 WriteAtomic(Path.Combine(cache, WindowsLocalizationPack.GroupName), pack.Group);
                 WriteAtomic(Path.Combine(cache, WindowsLocalizationPack.IndexName), pack.Index);
                 File.Copy(report, Path.Combine(cache, "pending-translations.json"), overwrite: true);
                 var info = new CachedPack(outputGroupHash, outputIndexHash, summary);
                 WriteAtomic(Path.Combine(cache, "pack.json"), JsonSerializer.SerializeToUtf8Bytes(info, Json));
+                // Commit the independently verified text before launching image
+                // processes, so retries and restarts never have to rebuild it.
+                FinishUi();
                 if (prepareOnly) PrepareOriginals(info, pack.Group, pack.Index, report);
                 else Install(pack.Group, pack.Index, info);
             }
-            return new Outcome(summary, report);
-
-            (List<UiPatch>, string) LoadUi()
-            {
-                // Keep progress on the calling thread while the independent workloads overlap.
-                var images = GetImagePatches(game, Path.Combine(reports, gameId), imageInputs);
-                var patches = ReadUiPatches(game, images, out var fontHash);
-                return (patches, fontHash);
-            }
+            return new Outcome(summary, report, ImagesPending: imagesPending);
 
             void FinishUi()
             {
-                if (uiTask == null) return;
-                (ui, installedFontHash) = uiTask.GetAwaiter().GetResult();
-                if (UsesTranslatedFont(ui, installedFontHash) != translatedFont)
+                if (!sessionMode) return;
+                List<UiPatch> images = [];
+                if (imageInputs != null)
+                {
+                    progress("文字已保存，正在分批处理界面和图片…");
+                    try
+                    {
+                        var context = imageInputs with { PendingText = Path.Combine(cache, "pending-translations.json") };
+                        images = GetImagePatches(game, Path.Combine(reports, gameId), context, progress, out imagesPending);
+                    }
+                    catch (Exception ex) when (ex is ImagePreparationException || LocalizationWorker.IsMemoryPressure(ex))
+                    {
+                        DebugDiagnostics.Log($"IMAGE deferred: {ex}");
+                        imagesPending = true;
+                    }
+                }
+                ui = ReadUiPatches(game, images, fontPatch);
+                if (imagesPending) preparedKey += PendingImagesSuffix;
+                if ((File.Exists(fontPath) ? BuildStamp(fontPath) : "-") != fontStamp)
                     throw new IOException("游戏字体资源在准备期间发生变化，请重试。");
             }
 
@@ -292,13 +321,7 @@ internal static partial class LocalizationJob
                     throw new IOException("请等待官方更新器退出；首次准备汉化时也需先关闭游戏。");
             }
         }
-        finally
-        {
-            // The read-only UI branch may still be finishing if text preparation failed.
-            try { uiTask?.GetAwaiter().GetResult(); }
-            catch (Exception ex) { DebugDiagnostics.Log($"UI prepare failed: {ex}"); }
-            finally { mutex.ReleaseMutex(); }
-        }
+        finally { mutex.ReleaseMutex(); }
     }
 
     private static (CachedPack Info, byte[] Group, byte[] Index)? ReadCache(string cache)
@@ -381,7 +404,23 @@ internal static partial class LocalizationJob
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 
-    internal sealed record Payload(string Path, string Before, byte[] Bytes, string After, ResourceTimes Times = null);
+    internal sealed record Payload(string Path, string Before, byte[] Bytes, string After,
+        ResourceTimes Times = null, string CachedFile = null)
+    {
+        // Image batches can contain hundreds of bundles. Copy one file at a
+        // time, then verify its digest again before committing the generation.
+        public void WriteNew(string destination)
+        {
+            if (CachedFile != null)
+            {
+                RequireRegular(CachedFile, 0);
+                File.Copy(CachedFile, destination);
+                return;
+            }
+            using var stream = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(Bytes ?? throw new InvalidDataException("缺少汉化资源。"));
+        }
+    }
 
     internal static void ApplyPair(Payload[] files, Action checkBuild, Action beforeWrite = null, bool fastLaunch = false)
     {
@@ -393,8 +432,7 @@ internal static partial class LocalizationJob
             void Stage((Payload File, string Stage) entry)
             {
                 var (file, stage) = entry;
-                using (var stream = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    stream.Write(file.Bytes);
+                file.WriteNew(stage);
                 if (FileDigest(stage) != file.After) throw new IOException("暂存文件校验失败。");
             }
             if (fastLaunch)

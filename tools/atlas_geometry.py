@@ -5,6 +5,73 @@ from collections import Counter
 from PIL import Image
 
 
+class LocalAtlas:
+    """Use a parsed Unity atlas while keeping the serialized pointer intact."""
+    m_FileID = 0
+
+    def __init__(self, atlas):
+        self.atlas = atlas
+
+    def deref_parse_as_object(self):
+        return self.atlas
+
+
+def local_packing(env):
+    """A shared Sprite can be packed in several bundles under the same render key.
+
+    Resolve only unambiguous, locally backed layouts. Never follow a foreign
+    pointer or route a write to an unrelated texture with the same name.
+    """
+    result = {}
+    for obj in env.objects:
+        if obj.type.name != "SpriteAtlas":
+            continue
+        holder = LocalAtlas(obj.read())
+        for key, layout in holder.atlas.m_RenderDataMap:
+            if not layout.texture or layout.texture.m_FileID:
+                continue
+            result[key] = None if key in result else (holder, layout)
+    return {key: item for key, item in result.items() if item}
+
+
+def bind_local(sprite, packing):
+    if sprite.m_SpriteAtlas.m_FileID:
+        match = packing.get(sprite.m_RenderDataKey)
+        if not match:
+            return False
+        sprite.m_SpriteAtlas = match[0]
+    return True
+
+
+def same_visible_art(left, right):
+    """Ignore invisible RGB garbage and small BC block quantization differences.
+
+    A single changed digit must veto a match, even on a large background.
+    """
+    import numpy as np
+    if left.size != right.size:
+        return False
+
+    def premultiplied(image):
+        raw = np.array(image, dtype=np.float32)
+        raw[:, :, :3] *= raw[:, :, 3:] / 255
+        return raw
+
+    delta = np.abs(premultiplied(left)-premultiplied(right))
+    if not delta.any():
+        return True
+    if delta.mean() > 4 or delta.max() > 94 or (delta.max(axis=2) > 40).mean() > .008:
+        return False
+    # Check local contrast in addition to the global average.
+    worst = delta.max(axis=2)
+    for offset in (0, 4):
+        values = np.pad(worst, ((offset, (-left.height-offset) % 8),
+                                (offset, (-left.width-offset) % 8)))
+        if values.reshape(values.shape[0]//8, 8, -1, 8).mean(axis=(1, 3)).max() > 24:
+            return False
+    return True
+
+
 def sprite_objects(environment):
     """Keep unrelated same-name sprites visible to the neighboring-sprite checks."""
     objects = [(obj.peek_name(), obj) for obj in environment.objects if obj.type.name == "Sprite"]

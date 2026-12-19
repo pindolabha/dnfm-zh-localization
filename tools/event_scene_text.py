@@ -7,6 +7,8 @@ import UnityPy
 
 from image_localization import HAN, normalize
 from image_ocr import HANGUL, read_json
+from korean_lines import compact, translate_line
+from smart_image_ocr import ui_phrases
 
 
 TEXT_LENGTH_OFFSET = 144
@@ -23,6 +25,10 @@ def is_ui_sublayer(name):
 
 
 def is_ui_scene(name):
+    if name in {"ui_scene_townhudbuttonui.npk", "ui_scene_towncustomhudbuttonui.npk",
+                "ui_scene_townhudinfoui.npk", "ui_scene_townpartychatui.npk",
+                "ui_scene_towntitleui.npk", "ui_scene_characterselectui.npk"}:
+        return True
     if name.startswith("ui_prefab_messagebox") and name.endswith(".npk"):
         return True
     return name.startswith("ui_scene_") and not name.endswith(".unity.npk") and (
@@ -50,40 +56,44 @@ def scene_translations(scene_path, glossary_path, memory_path, extra_terms):
     return translations
 
 
-def patch_scene_text(original, translations):
-    def text_field(raw):
-        if len(raw) < TEXT_LENGTH_OFFSET + 4:
-            return None
-        size, = struct.unpack_from("<I", raw, TEXT_LENGTH_OFFSET)
-        start = TEXT_LENGTH_OFFSET + 4
-        end = start + ((size + 3) & ~3)
-        if size == 0 or end + 4 > len(raw) or any(raw[start + size:end]):
-            return None
-        return raw[start:start + size], end
-
-    env = UnityPy.load(original)
-    changed = {}
-    pending = {}
+def text_fields(env):
     for obj in env.objects:
         if obj.type.name != "MonoBehaviour" or obj.serialized_type.old_type_hash not in TEXT_LAYOUTS:
             continue
         raw = obj.get_raw_data()
-        field = text_field(raw)
-        if field is None:
+        if len(raw) < TEXT_LENGTH_OFFSET + 4:
+            continue
+        size, = struct.unpack_from("<I", raw, TEXT_LENGTH_OFFSET)
+        start = TEXT_LENGTH_OFFSET + 4
+        end = start + ((size + 3) & ~3)
+        if size == 0 or end + 4 > len(raw) or any(raw[start + size:end]):
             continue
         try:
-            before = field[0].decode("utf-8")
+            before = raw[start:start + size].decode("utf-8")
         except UnicodeDecodeError:
             continue
         if not HANGUL.search(before):
             continue
+        yield obj, raw, end, before
+
+
+def patch_scene_text(original, translations):
+    env = UnityPy.load(original)
+    changed = {}
+    pending = {}
+    for obj, raw, end, before in text_fields(env):
         after = translations.get(normalize(before))
+        if not after and re.fullmatch(r"[가-힣0-9 !?,.]+", before):
+            key = compact(before)
+            pair = ui_phrases().get(key) or translate_line(key, ui_phrases())
+            if pair:
+                after = pair[1]
         if not after or TEXT_TOKENS.findall(before) != TEXT_TOKENS.findall(after):
             pending.setdefault(before, str(obj.path_id))
             continue
         replacement = after.encode("utf-8")
         padded = replacement + b"\0" * (-len(replacement) % 4)
-        updated = raw[:TEXT_LENGTH_OFFSET] + struct.pack("<I", len(replacement)) + padded + raw[field[1]:]
+        updated = raw[:TEXT_LENGTH_OFFSET] + struct.pack("<I", len(replacement)) + padded + raw[end:]
         obj.set_raw_data(updated)
         changed[obj.path_id] = updated
     if not changed:

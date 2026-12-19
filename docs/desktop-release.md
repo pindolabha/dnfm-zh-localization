@@ -1,8 +1,8 @@
 # 桌面助手发布
 
-发布版把脚本文字译文库、已验收的场景和字体资源、图片构建程序和绘制规则，以及 Windows x64 .NET 运行时打进一个 EXE。
+主程序内含脚本译文库、场景和字体资源、图片构建程序、文字检测和韩语识别模型，以及 Windows x64 .NET 运行时。完整发布包还包含与 EXE 同级的 `translation-model` 文件夹。离线翻译模型由 CPU 按需加载，工作进程退出后释放。分发时保留模型目录内的许可证和说明文件。
 
-点击「开启汉化」后，助手优先复用有效的暂存包。需要重新构建时，脚本文字、图片和其他界面资源并行准备。看到「汉化已准备」后再从官方启动器进游戏。更新窗口关闭后，助手核对当前原版并写入已准备的版本。游戏退出后自动还原，助手继续常驻。
+点击「开启汉化」后，助手先检查暂存包是否与当前助手版本、游戏和规则相符。需要重建时，先校验字体、生成并保存脚本文字，再分批处理界面和图片。看到「汉化已准备」或「文字已就绪，可以启动游戏」后，可从官方启动器进入游戏。更新窗口关闭后，助手核对当前原版并写入已准备的版本。游戏退出后自动还原，助手继续常驻。
 
 每个目标文件旁边都会提前准备两份独立副本，汉化 Temp 为 `.dnfm-<批次ID>-<原文件名>.tmp`，原版 Original Temp 为 `.dnfm-<批次ID>-<原文件名>.original.tmp`。原版 Temp 额外占用的磁盘空间等于本批原版资源的总大小。请保留两套文件，旧版清单会在首次准备时重建。
 
@@ -12,17 +12,27 @@
 
 测速时，从助手发起应用任务到任务返回计时，包含整批校验、会话记录、替换和完成记录。单独记录更新器退出到助手发现状态变化的时间。还原计时从发起还原任务开始，分别记录收到「原版已还原」和工作进程返回的时间，后者包含补齐两套 Temp 的耗时。验证连续启动时，每轮核对应用后的文件、还原后的原版和重新生成的两套暂存文件。
 
-图片构建最多使用 4 个进程，各自负责不同的资源文件。识别与重绘同时进行。逻辑处理器达到 8 个且有至少 3 个优先图集时，最大图集单独识别，避免其他图集排在它后面。带有新增识别结果的图集会从原始像素合并已有规则和新规则，再校验生成结果。处理结束后，工作进程退出。
+发布时将译文库编成只读 SQLite 索引。玩家端按需查询，根据可用物理内存、Windows 可提交内存和处理器数选取 1 到 4 路重绘。识别和重绘分阶段执行。内存申请失败或重绘子进程退出时，程序缩小批次，必要时单路处理。整张图集中的识别批次最小可缩到单个精灵图。原图和补丁按文件校验、复制，不需要同时把所有图集读进内存。
 
-第一次构建优先识别有绘制规则的图集及距最新资源时间不超过 14 天的候选图集。更新后优先识别新增、变化及上次未完成的优先图集。较早的页面可在重绘期间继续扫描。OCR 有 65 秒的调度预算，未完成项会保留为待处理，下一次需要构建图片时才会继续。可在 `activity-atlases.json` 中查看识别结果、待处理数和跳过原因。验证速度时，分别记录空缓存和复用缓存从点击到出现「汉化已准备」的耗时，同时核对补丁清单、识别结果和暂存文件的 SHA-256。
+若 Windows 暂时无法分配内存或启动工作进程，助手保持守护并自动重试。单个图集无法分配内存时，先完成后续资源，再重试该图集。缺失、损坏或规则已变更的输出会重建，其他校验通过的文件会继续复用。暂时无法完成的图集保持待处理状态。清单里的 `batches.completed` 是本轮已处理的资源包数，`ocr.pending` 是仍待识别的图集数，`sceneText.reviewItems` 是需人工核对的场景文字。
+
+助手会监听界面资源目录。即使只换图片，守护也会重新比对候选文件。首次准备时，对大小和 SHA-256 均与内置快照匹配的原始图集复用识别结果。其余候选图集进入识别队列，优先处理更新内容和活动图。首轮 OCR 调度预算约为 65 秒，其余工作在助手空闲时继续。启动更新器或停止守护时会中断后台识别。新结果在正常准备流程校验后用于后续启动。若图片工作进程仍无法运行，已校验的文字仍可单独使用。
+
+图片缓存保存在 `%LOCALAPPDATA%\DNFM-Localization\reports\<游戏路径摘要>\images`。通过 `ocr-*.progress.jsonl` 和 `.partial-*/render-progress.jsonl` 恢复未完成批次，通过 `activity-atlases.json` 核对识别结果、待处理数和跳过原因。恢复时核对输入版本、识别规则和补丁摘要。工作进程持续有进度时不设总时长上限，连续 5 分钟无进展才触发超时。连续中断后，`last-failure.txt` 保存最近一次退出原因，`partial-atlases.json` 记录可再次校验的已完成部分。直接替换助手版本前，应先正常退出游戏，等待旧助手还原原版后退出旧助手。
+
+城镇和弹窗场景的固定译文在 `tools/config/scene/event-window-text.json`。脚本和内置文本的复核条目分别在 `tools/config/text/reviewed-ui.json` 和 `tools/config/text/resource-labels.json`，只有键和韩文原文一致才套用。更新后按对象类型和名称定位字体和 dnf.str，校验字体内容后保留当前版本的对象引用。复核过的图片文字在 `tools/config/atlas/reviewed-sprites.json`，只匹配同名、像素摘要一致的精灵图。
+
+城镇界面、窗口、弹窗和活动子界面共用场景译文索引。固定译文优先。自动复用时，原文规范化后须唯一对应一个译文，且格式标记和占位符须一致。更新后可检查 `activity-atlases.json` 中的 `sceneText.reviewItems`，按场景名定位仍待复核的文字。
 
 1. 准备当前版本的原始资源备份和本地译文库。
 2. 按《汉化技术手册》运行 tools/Update-LocalizationPack.ps1 构建组合包，核对图集审核结果。
 3. 用 tools/Publish-Desktop.ps1 生成 output/release/DnfmLocalization.exe。脚本会逐项比对组合包和共享资源清单。
-4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，再把 EXE 作为 GitHub Release 附件发布。
+4. 用离线测试核对准备、写入、回滚和还原。在游戏内复测装备面板与活动图集后，打包 EXE、`translation-model`、随附规则和许可文件，分发完整压缩包。
 
-修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家运行 EXE 无需安装 Python。自动识别新图片依赖 Windows 韩语 OCR 组件。识别不可用或无法确认译文时，助手仍会使用像素匹配成功的规则，其余内容保留原图。
+修改脚本文字继续用 local/translation-memory.json。修改装备标签用 tools/config/text/dnf-str-labels.json。已验收的图集规则用 tools/config/atlas/activity-atlas-labels.json。玩家无需安装 Python、韩语语言包或独立显卡。内置检测器不可用时尝试系统 OCR。缺少外置模型时仍能识别和查词。数字或版面无法校验的图片可能保留原文。
 
 发布新图片规则时，可以在 EXE 同目录分发 `image-rules/activity-atlas-labels.json` 和 `image-rules/activity-atlas-pixels.json`。这两个文件一起提供。每个列出的图集使用新版完整规则和像素基线，其余图集继续用内置规则。同一套 EXE 下次点「开启汉化」时会读取新文件并重新为匹配的素材生成补丁。
 
-维护者可用 -TranslationMemory、-PackPath 和 -OutputDirectory 指定本地输入与发布目录。构建需要 PowerShell 7、支持 net8.0-windows 的 .NET SDK 和 uv。发布脚本用固定版本的 Python 依赖打包图片构建程序。
+维护者可用 -TranslationMemory、-PackPath 和 -OutputDirectory 指定本地输入与发布目录。构建需要 PowerShell 7、支持 net8.0-windows 的 .NET SDK 和 uv。发布脚本用固定版本的 Python 依赖打包图片构建程序。构建机可用 -FallbackFont 指定已校验的 Noto Sans SC Medium 字体，或使用同版本系统字体。若未找到补字字体，脚本会警告并使用旧字库，发布前请检查缺字。补字在发布时完成，玩家无需安装字体。可通过 DNFM_TEST_UPDATED_RESOURCES 和 DNFM_TEST_UPDATED_BUNDLES 指向更新后原版 resources.assets 和 bundles 副本，验证应用与还原。
+
+首次发布从 [RapidOCR 模型清单](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml)对应的地址获取 PP-OCRv5 检测和行识别模型，按 `tools/config/text/image-model.json` 的固定版本获取 [M2M-100 离线翻译模型](https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8)，逐项校验 SHA-256。离线构建可提前放好 `output/models/ch_PP-OCRv5_det_mobile.onnx`、`output/models/korean_PP-OCRv5_rec_mobile.onnx` 和 `output/models/translation-model/`。玩家运行时不下载模型，不上传图片。更换图片构建程序后首次准备会刷新图片缓存。

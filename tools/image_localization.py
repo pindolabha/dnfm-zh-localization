@@ -345,10 +345,32 @@ def render_cover(image, proposal, font_path):
 
 
 def render(image, proposal, font_path):
+    if proposal["style"] == "heading":
+        from activity_titles import paint_heading
+        return paint_heading(image, proposal, font_path)
+    if proposal["style"] == "detected":
+        from detected_text import render_line
+        return render_line(image, proposal, font_path)
     if proposal["style"] == "cover":
         return render_cover(image, proposal, font_path)
     before = image.crop(proposal["box"])
-    if proposal["style"] == "gradient":
+    if proposal["style"] == "side-rails":
+        foreground = proposal["foreground"]
+        left, top, right, bottom = proposal["box"]
+        after = Image.new("RGBA", (2, before.height))
+        for i, x in enumerate((left-1, right)):
+            after.paste(image.crop((x, top, x+1, bottom)), (i, 0))
+        after = after.resize(before.size, Image.Resampling.BILINEAR)
+    elif proposal["style"] == "dark-strip":
+        foreground = proposal["foreground"]
+        after = before.copy()
+        # Reconstruct from the two verified dark rails without crossing the strip.
+        for x in range(before.width):
+            top, bottom = before.getpixel((x, 0)), before.getpixel((x, before.height - 1))
+            for y in range(1, before.height-1):
+                f = y/(before.height-1)
+                after.putpixel((x, y), tuple(round(a*(1-f)+b*f) for a,b in zip(top,bottom)))
+    elif proposal["style"] == "gradient":
         separated = gradient_ink(image, proposal["box"], proposal["textBox"])
         if separated is None:
             return None
@@ -367,12 +389,14 @@ def render(image, proposal, font_path):
     color = (*foreground, 255)
     draw = ImageDraw.Draw(after)
     text = proposal["translation"]
+    stroke = max(1, after.height // 26) if proposal.get("outline") else 0
     for size in range(after.height - 2, 9, -1):
         font = ImageFont.truetype(str(font_path), size)
-        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
         w, h = right - left, bottom - top
         if 0 < w <= after.width - 4 and 0 < h <= after.height - 4:
-            draw.text(((after.width - w) // 2 - left, (after.height - h) // 2 - top), text, font=font, fill=color)
+            draw.text(((after.width - w) // 2 - left, (after.height - h) // 2 - top), text, font=font, fill=color,
+                      stroke_width=stroke, stroke_fill=tuple(proposal.get("outline", foreground)))
             if ImageChops.difference(before, after).getbbox(alpha_only=False) is None:
                 return None
             output = image.copy()

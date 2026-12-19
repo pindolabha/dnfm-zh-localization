@@ -7,6 +7,61 @@ using Microsoft.Win32.SafeHandles;
 internal static class GameSession
 {
     internal static Func<string, Process[]> FindProcesses = Process.GetProcessesByName;
+    private static readonly object ImageWatchLock = new();
+    private static FileSystemWatcher imageWatch;
+    private static long imageRevision;
+
+    // UI-only hotfixes can leave the scripts, executable and resources.assets
+    // untouched. An event only invalidates the observation. The normal guard
+    // still waits for the updater and checks the complete file list and stamps.
+    private static long ObserveImages(string directory)
+    {
+        lock (ImageWatchLock)
+        {
+            if (imageWatch != null && (!Directory.Exists(directory) ||
+                !string.Equals(imageWatch.Path, directory, StringComparison.OrdinalIgnoreCase)))
+            {
+                imageWatch.Dispose();
+                imageWatch = null;
+                Interlocked.Increment(ref imageRevision);
+            }
+            if (!Directory.Exists(directory)) return -1;
+            if (imageWatch == null)
+            {
+                try
+                {
+                    var watcher = new FileSystemWatcher(directory, "*.npk")
+                    {
+                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+                    };
+                    watcher.Changed += ImageChanged;
+                    watcher.Created += ImageChanged;
+                    watcher.Deleted += ImageChanged;
+                    watcher.Renamed += ImageChanged;
+                    watcher.Error += (_, _) => Interlocked.Increment(ref imageRevision);
+                    imageWatch = watcher;
+                    watcher.EnableRaisingEvents = true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    imageWatch?.Dispose();
+                    imageWatch = null;
+                    return Directory.GetLastWriteTimeUtc(directory).Ticks;
+                }
+            }
+            return Interlocked.Read(ref imageRevision);
+        }
+
+        static void ImageChanged(object sender, FileSystemEventArgs change)
+        {
+            static bool IsUi(string name) => name != null &&
+                (name.StartsWith("ui_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("sprite_ui_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("sprite_item_", StringComparison.OrdinalIgnoreCase));
+            if (IsUi(change.Name) || change is RenamedEventArgs rename && IsUi(rename.OldName))
+                Interlocked.Increment(ref imageRevision);
+        }
+    }
 
     internal static bool IsRunning(string name)
     {
@@ -124,6 +179,6 @@ internal static class GameSession
         {
             var info = new FileInfo(path);
             return info.Exists ? $"{info.Length}:{info.LastWriteTimeUtc.Ticks}:{info.CreationTimeUtc.Ticks}" : "missing";
-        }));
+        })) + "|" + ObserveImages(Path.Combine(game, "DNFM_Data", "StreamingAssets", "bundles"));
     }
 }

@@ -8,7 +8,10 @@ internal static partial class LocalizationJob
     private sealed record LaunchFile(string Name, string Original, string Patched, string Stamp,
         string OriginalStamp = null, string RestoreStamp = null);
     private sealed record LaunchPlan(string Id, PreparedBuild Build, SessionRecord Session,
-        LaunchFile[] Files, Summary Summary, string Report, string PreparedKey = null, bool SiblingStaging = false);
+        LaunchFile[] Files, Summary Summary, string Report, string PreparedKey = null, bool SiblingStaging = false,
+        string Release = null);
+    private static readonly string CurrentRelease = typeof(LocalizationJob).Module.ModuleVersionId.ToString("N");
+    private const string PendingImagesSuffix = "-images-pending";
 
     private static string LaunchRoot(string game) => Path.Combine(game, "DNFM_Data", ".dnfm-prepared");
 
@@ -73,10 +76,12 @@ internal static partial class LocalizationJob
         return plan;
     }
 
-    private static LaunchPlan TryReusePreparedLaunch(string game, string reports, string key, string[] buildStamps)
+    private static LaunchPlan TryReusePreparedLaunch(string game, string reports, string key, string[] buildStamps, bool allowPartial)
     {
         var plan = ReadLaunchPlan(game);
-        if (plan?.SiblingStaging != true || plan.PreparedKey != key || !buildStamps.SequenceEqual(plan.Build.Stamps)) return null;
+        if (plan?.SiblingStaging != true || plan.Release != CurrentRelease ||
+            (plan.PreparedKey != key && (!allowPartial || plan.PreparedKey != key + PendingImagesSuffix)) ||
+            !buildStamps.SequenceEqual(plan.Build.Stamps)) return null;
         string session = SessionDirectory(game, reports);
         var reportRoot = Path.GetDirectoryName(Path.GetDirectoryName(plan.Report));
         if (!string.Equals(reportRoot, Path.GetFullPath(Path.GetDirectoryName(session)), StringComparison.OrdinalIgnoreCase) ||
@@ -146,7 +151,7 @@ internal static partial class LocalizationJob
                 var payload = payloads[i];
                 string name = Path.GetFileName(payload.Path);
                 string saved = Path.Combine(source, name);
-                File.WriteAllBytes(saved, payload.Bytes);
+                payload.WriteNew(saved);
                 if (FileDigest(saved) != payload.After) throw new IOException("预备资源校验失败。");
                 string originalStamp = VerifiedOriginalStamp(payload.Path, payload.Before);
                 string ready = ReadyPath(payload.Path, id);
@@ -157,7 +162,7 @@ internal static partial class LocalizationJob
                 files[i] = files[i] with { RestoreStamp = restoreStamp };
             });
             WriteAtomic(Path.Combine(root, "plan.json"), JsonSerializer.SerializeToUtf8Bytes(
-                new LaunchPlan(id, build, session, files, summary, report, preparedKey, SiblingStaging: true), Json));
+                new LaunchPlan(id, build, session, files, summary, report, preparedKey, SiblingStaging: true, Release: CurrentRelease), Json));
         }
         catch
         {
@@ -189,7 +194,7 @@ internal static partial class LocalizationJob
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         var plan = ReadLaunchPlan(game);
-        if (plan?.SiblingStaging != true) return null;
+        if (plan?.SiblingStaging != true || plan.Release != CurrentRelease) return null;
         string directory = Path.Combine(LaunchRoot(game), plan.Id);
         RequireRegular(directory, FileAttributes.Directory);
         string[] buildFiles = [Path.Combine(game, "DNFM.exe"), Path.Combine(game, "GameAssembly.dll"),
@@ -254,7 +259,7 @@ internal static partial class LocalizationJob
         WriteAtomic(Path.Combine(Path.GetDirectoryName(plan.Report)!, "applied.json"),
             JsonSerializer.SerializeToUtf8Bytes(plan.Summary, Json));
         DebugDiagnostics.Log($"LAUNCH {files.Length} files: validation={validatedAt}ms total={elapsed.ElapsedMilliseconds}ms");
-        return new Outcome(plan.Summary, plan.Report);
+        return new Outcome(plan.Summary, plan.Report, ImagesPending: plan.PreparedKey?.EndsWith(PendingImagesSuffix, StringComparison.Ordinal) == true);
 
         void Replace((LaunchFile File, string Live, string Ready) file)
         {

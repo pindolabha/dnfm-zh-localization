@@ -6,7 +6,7 @@ import re
 
 
 ATLAS_PREFIXES = ("ui_atlas_", "sprite_item_", "sprite_ui_", "ui_rawimage_")
-SEARCH_PREFIXES = ("ui_atlas_", "sprite_ui_")
+SEARCH_PREFIXES = ("ui_atlas_", "sprite_ui_", "ui_rawimage_")
 PAGE_TYPES = re.compile(
     r"event|attendance|pass|shop|pkg|charge|premium|vending|magicallock|"
     r"armory|dungeon|quest|request|commission|mission|proofarena|schedul|calendar|"
@@ -15,7 +15,7 @@ PAGE_TYPES = re.compile(
 
 
 def is_search_image(name):
-    return name.startswith(SEARCH_PREFIXES) or name.startswith("ui_rawimage_") and PAGE_TYPES.search(name) is not None
+    return name.startswith(SEARCH_PREFIXES)
 
 
 def discover_ui_images(root, load_bundle):

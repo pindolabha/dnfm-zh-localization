@@ -61,6 +61,9 @@ internal sealed class MainForm : Form
     private DateTime retryAfter;
     private DateTime sessionLaunchDeadline;
     private bool sessionSawGame;
+    private bool imagesPending;
+    private DateTime retryImagesAfter;
+    private CancellationTokenSource imagePass;
     private LocalizationJob.PreparedBuild preparedBuild;
     private const string ReadyMessage = "汉化完成。现在可以正常启动游戏。";
     private readonly string Reports;
@@ -288,6 +291,14 @@ internal sealed class MainForm : Form
             Trace.TraceWarning("Game close failed: {0}", ex);
             SetStatus(ex.Message, Warning);
         }
+        catch (Exception ex) when (LocalizationWorker.IsMemoryPressure(ex))
+        {
+            // Verification can fail before the worker starts. Leave the client
+            // alone and let the guard prepare when the directory is idle.
+            StartGuard();
+            retryAfter = DateTime.UtcNow.AddSeconds(10);
+            SetStatus("系统暂时无法分配内存，助手会在空闲时自动重试。", Warning);
+        }
         catch (Exception ex)
         {
             DebugDiagnostics.Log($"ENABLE failed: {ex}");
@@ -304,6 +315,8 @@ internal sealed class MainForm : Form
 
     private void StartGuard()
     {
+        imagePass?.Cancel();
+        imagesPending = false;
         enabled = true;
         prepared = false;
         guard.Reset();
@@ -322,6 +335,7 @@ internal sealed class MainForm : Form
         if (applying) return;
         if (LocalizationJob.HasSession(game, Reports))
         {
+            imagePass?.Cancel();
             using var running = GameSession.FindRunningProcess("DNFM");
             if (running != null)
             {
@@ -353,7 +367,14 @@ internal sealed class MainForm : Form
         bool updating = updater.Running;
         guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
         var observed = updating ? null : GameSession.ObserveResources(game);
-        if (!updating && guard.IsSettled(observed)) return;
+        if (!updating && guard.IsSettled(observed))
+        {
+            if (imagesPending && imagePass == null && DateTime.UtcNow >= retryImagesAfter &&
+                !GameSession.IsRunning("DNFM"))
+                _ = ContinueImagesAsync(game, observed);
+            return;
+        }
+        imagePass?.Cancel();
         bool playing = GameSession.IsRunning("DNFM");
         var decision = guard.Observe(updating, playing, observed, updater.HasWindow);
         DebugDiagnostics.Decision(decision, updating, playing);
@@ -392,11 +413,14 @@ internal sealed class MainForm : Form
             {
                 if (afterUpdater)
                 {
+                    // The updater can legitimately replace a stamped file.
+                    // Never apply an obsolete batch. Stay armed and rebuild
+                    // after both the client and the updater are idle.
                     guard.Reset();
-                    enabled = prepared = false;
-                    guardTimer.Stop();
-                    ShowWindow();
-                    SetStatus("预备资源与当前游戏不一致，整批未应用。退出游戏后请重新开启汉化。", Warning);
+                    prepared = false;
+                    preparedBuild = null;
+                    retryAfter = DateTime.UtcNow.AddSeconds(1);
+                    SetStatus("预备资源已失效。游戏和更新器退出后会自动重新准备。", Warning);
                 }
                 else
                 {
@@ -406,6 +430,11 @@ internal sealed class MainForm : Form
                 return;
             }
             prepared = outcome.Summary.ChangedRows > 0;
+            if (!beforeGame && !afterUpdater)
+            {
+                imagesPending = outcome.ImagesPending;
+                retryImagesAfter = DateTime.UtcNow.AddSeconds(5);
+            }
             DebugDiagnostics.Log($"REFRESH complete alreadyApplied={outcome.AlreadyApplied} translated={outcome.Summary.ChangedRows}");
             if (beforeGame) guard.AppliedBeforeGame();
             else guard.Settle(snapshot);
@@ -429,7 +458,12 @@ internal sealed class MainForm : Form
                     ? "检测到上次留下的汉化。请正常启动一次，让更新器恢复原版以建立备份。"
                     : "汉化已准备，原版未改动。请从官方启动器正常启动游戏。"
                 : gameSeen ? "已写回汉化。本局已加载的文字不会立即切换。" : ReadyMessage;
-            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared ? Accent : Warning);
+            bool missingFont = prepared && outcome.Summary.FallbackRows > 0;
+            if (prepared && outcome.ImagesPending)
+                readyMessage = "可启动游戏。还有图集待识别，启动后暂停，退出后自动继续。";
+            if (missingFont)
+                readyMessage = $"中文字体未匹配，{outcome.Summary.FallbackRows} 条城镇文字保留韩文。其他汉化可正常使用。";
+            SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared && !missingFont ? Accent : Warning);
             if (prepared && !Visible)
                 tray.ShowBalloonTip(3000, "DNFM 汉化助手", readyMessage, ToolTipIcon.Info);
         }
@@ -453,12 +487,20 @@ internal sealed class MainForm : Form
             {
                 SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", Warning);
             }
+            else if (LocalizationWorker.IsMemoryPressure(ex))
+            {
+                retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
+                SetStatus("系统暂时无法分配内存，将自动重试并复用已保存的进度。", Warning);
+            }
             else if (ex is LocalizationJob.ImagePreparationException)
             {
                 guard.Reset();
-                enabled = false;
-                guardTimer.Stop();
-                ShowWindow();
+                retryAfter = DateTime.UtcNow.AddSeconds(10);
+                SetStatus("图片暂未处理完，已保存进度，将自动重试。", Warning);
+            }
+            else if (ex is InvalidDataException)
+            {
+                guard.Settle(GameSession.ObserveResources(game));
                 SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], Warning);
             }
             else if (ex is IOException)
@@ -478,6 +520,38 @@ internal sealed class MainForm : Form
             UpdateButtons();
         }
         if (prepared) ReleaseIdleMemory();
+    }
+
+    private async Task ContinueImagesAsync(string game, string snapshot)
+    {
+        using var pass = new CancellationTokenSource();
+        imagePass = pass;
+        SetStatus("正在后台识别新图片，可随时启动游戏。", Accent);
+        try
+        {
+            bool complete = await Task.Run(() => LocalizationJob.FinishImageCache(game, Reports, pass.Token));
+            if (pass.IsCancellationRequested || IsDisposed || !enabled || game != gamePath) return;
+            if (!complete)
+            {
+                SetStatus("图片识别进度已保存，稍后自动继续。可以启动游戏。", Accent);
+                return;
+            }
+            if (guard.IsSettled(snapshot) && !LocalizationJob.HasSession(game, Reports) &&
+                !GameSession.IsRunning("NGM64") && !GameSession.IsRunning("DNFM"))
+                guard.Reset(); // Replay the verified cache through the normal preparation checks.
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            DebugDiagnostics.Log($"IMAGE idle pass deferred: {error}");
+            if (!pass.IsCancellationRequested && !IsDisposed && enabled && game == gamePath)
+                SetStatus("部分图片暂时无法处理，助手会自动重试。可以启动游戏。", Warning);
+        }
+        finally
+        {
+            imagePass = null;
+            retryImagesAfter = DateTime.UtcNow.AddMinutes(1);
+        }
     }
 
     private async Task RestoreAfterSessionAsync(string game)
@@ -547,6 +621,7 @@ internal sealed class MainForm : Form
             return;
         }
         enabled = prepared = false;
+        imagePass?.Cancel();
         guardTimer.Stop();
         DebugDiagnostics.Log("GUARD stopped");
         SetStatus("已停止后台守护。", Muted);
@@ -566,6 +641,7 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
+            imagePass?.Cancel();
             guardTimer.Dispose();
             tray.Dispose();
             trayMenu.Dispose();

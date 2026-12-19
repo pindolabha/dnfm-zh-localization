@@ -1,21 +1,31 @@
 """Incremental, offline OCR for the desktop image builder."""
 
 from collections import Counter
+from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
+import gc
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
+import sys
 from subprocess import CalledProcessError, SubprocessError, TimeoutExpired
 import tempfile
+from threading import Lock
 import time
 
 import UnityPy
 
-from atlas_geometry import sprite_objects
+from atlas_geometry import bind_local, local_packing, LocalAtlas as _ParsedAtlas, sprite_objects
 from atlas_discovery import PAGE_TYPES, is_search_image
+from desktop_batches import memory_error, raise_on_memory_error
+from desktop_lookup import Lookup
 from image_localization import HAN, normalize, plan_isolated_text, plan_regions, render, translations
 from image_ocr import ART_NAME, HANGUL_WORD, queue_image, read_json, recognize, write_json
+from image_detector import local_detector
+from korean_lines import index_terms, local_reader, plan_lines
+from smart_image_ocr import recognize_batch
 
 
 RECENT_SECONDS = 14 * 86400
@@ -24,17 +34,19 @@ RETRY_JOBS = 48
 OCR_WORKERS = min(4, os.cpu_count() or 1)
 
 
-class _ParsedAtlas:
-    """Local, read-only stand-in for UnityPy's repeatedly parsed atlas pointer."""
-    def __init__(self, atlas):
-        self.atlas = atlas
-
-    def deref_parse_as_object(self):
-        return self.atlas
-
-
 def sprite_pixels(sprite, atlases):
+    # UnityPy keeps every decompressed texture in the serialized file until
+    # the entire bundle is freed. A RawImage bundle may hold 1,000+ separate
+    # textures, only one of which is needed for this crop. Keep atlas pages
+    # shared, and discard old decoded pictures without discarding metadata.
+    cache = getattr(getattr(sprite, "assets_file", None), "_cache", None)
+    if cache and len(cache) > 6:
+        pages = [key for key, value in cache.items() if hasattr(value, "getchannel")]
+        for key in pages[:-5]:
+            cache.pop(key, None)
     pointer = sprite.m_SpriteAtlas
+    if isinstance(pointer, _ParsedAtlas):
+        return sprite.image.convert("RGBA")
     # Unity also stores tag-only links. Follow UnityPy's first matching local
     # SpriteAtlas in that case, once per serialized file and tag.
     if pointer:
@@ -60,10 +72,23 @@ def sprite_pixels(sprite, atlases):
     return sprite.image.convert("RGBA")
 
 
+class ImageTerms(dict):
+    def __init__(self, memory, curated):
+        super().__init__(memory)
+        self.update(curated)
+        self.lines = index_terms(memory)
+        # Image-only terminology never changes scene text or the original OCR pass.
+        terms_file = Path(__file__).with_name("config") / "text/image-line-terms.json"
+        self.lines.update(index_terms(translations(read_json(terms_file))))
+        self.lines.update(index_terms(curated))
+
+
 def load_glossary(path, translation_memory):
+    if translation_memory and Path(translation_memory).suffix == ".sqlite":
+        return Lookup(translation_memory, "image")
     base = translations(read_json(path))
     if not translation_memory:
-        return base
+        return ImageTerms({}, base)
     memory = {}
     for table in read_json(translation_memory).values():
         for pair in table.values():
@@ -77,120 +102,189 @@ def load_glossary(path, translation_memory):
                 continue
             memory[source] = target if source not in memory or memory[source] == target else None
     memory = {key: value for key, value in memory.items() if value}
-    memory.update(base)
-    return memory
+    return ImageTerms(memory, base)
 
 
-def scan_batch(root, names, assigned, glossary, font, timeout):
+def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR_WORKERS,
+               finish=False, partials=None, checkpoint=None, chunk_limit=None):
+    """Limit live pixels even when one atlas alone has thousands of sprites."""
     deadline = time.monotonic() + timeout
     outcomes = {}
-    with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary, ThreadPoolExecutor(max_workers=OCR_WORKERS) as workers:
+    partials = partials or {}
+    cap = max(1, BATCH_SIZE // (4 if workers_limit == 1 else 2))
+    if chunk_limit:
+        cap = min(cap, chunk_limit)
+    with tempfile.TemporaryDirectory(prefix="dnfm-ocr-") as temporary, ThreadPoolExecutor(max_workers=workers_limit) as workers:
         directory = Path(temporary)
-        jobs, pending = [], []
+        queued = []
+        pixels = 0
 
         def prepare_image(image, row, prefix):
+            if getattr(glossary, "models", None):
+                return []
             variants = []
             queue_image(image, row, variants, directory, id_prefix=prefix)
             return variants
 
-        for name in names:
-            outcome = outcomes[name] = {"sprites": {}, "review": [], "errors": 0}
-            queued = []
-            try:
-                atlases = {}
-                objects = sprite_objects(UnityPy.load(str(root / name)))
-                for sprite, obj in objects.items():
-                    try:
-                        definition = obj.read()
-                        # Unity objects share the bundle reader. Decode on this thread;
-                        # each task receives independent pixels for resizing and PNG encoding.
-                        if definition.m_SpriteAtlas.m_FileID:
-                            continue
-                        image = sprite_pixels(definition, atlases)
-                        w, h = image.size
-                        if w < 28 or h < 14 or w > 2048 or h > 1200 or w < h * .8:
-                            continue
-                        fingerprint = hashlib.sha256(image.tobytes()).hexdigest()
-                        if assigned(name, sprite, fingerprint):
-                            continue
-                        row = {"size": [w, h], "reviewPriority": bool(ART_NAME.search(sprite))}
-                        prefix = f"{len(outcomes)}-{len(queued)}-"
-                        future = workers.submit(prepare_image, image, row, prefix)
-                        queued.append((future, sprite, fingerprint, image, row))
-                    except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError):
-                        outcome["errors"] += 1
-            except (ValueError, RuntimeError, OSError, AttributeError, IndexError, NotImplementedError):
-                outcome["errors"] += 1
-            for future, sprite, fingerprint, image, row in queued:
+        def flush():
+            nonlocal pixels
+            jobs, pending = [], []
+            for name, future, sprite, fingerprint, image, row in queued:
                 try:
                     jobs.extend(future.result())
                     pending.append((name, sprite, fingerprint, image, row))
-                except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError):
-                    outcome["errors"] += 1
-            if len(jobs) >= BATCH_SIZE:
-                break
-        if jobs:
-            recognize(jobs, directory, timeout=max(1, deadline - time.monotonic()), workers=OCR_WORKERS)
+                except (ValueError, RuntimeError, OSError, AttributeError, NotImplementedError) as error:
+                    raise_on_memory_error(error)
+                    outcomes[name]["errors"] += 1
+            queued.clear()
+            pixels = 0
+            if pending:
+                end = time.monotonic() + timeout if finish else deadline
+                _recognize_batch(jobs, pending, directory, outcomes, glossary, font, end, workers_limit)
 
-        additional = []
-        for _, _, _, image, row in sorted(pending, key=lambda item: not item[4]["reviewPriority"]):
-            w, h = row["size"]
-            if len(additional) >= RETRY_JOBS or deadline - time.monotonic() <= 4:
+        for name in names:
+            saved = deepcopy(partials.get(name, {}))
+            outcome = outcomes[name] = saved.get("data", {"sprites": {}, "review": [], "errors": 0})
+            atlases = {}
+            try:
+                env = UnityPy.load(str(root / name))
+                objects = sprite_objects(env)
+                packing = None
+            except (ValueError, RuntimeError, OSError, AttributeError, IndexError, NotImplementedError) as error:
+                raise_on_memory_error(error)
+                outcome["errors"] += 1
+                continue
+            for index, (sprite, obj) in enumerate(objects.items()):
+                if index < saved.get("next", 0):
+                    continue
+                try:
+                    definition = obj.read()
+                    if hasattr(definition, "m_Rect"):
+                        rect = definition.m_Rect
+                        if (rect.width < 22 or rect.height < 11 or rect.width > 2048 or
+                                rect.height > 2048 or rect.width < rect.height * .45):
+                            continue
+                    if definition.m_SpriteAtlas.m_FileID:
+                        if packing is None:
+                            packing = local_packing(env)
+                        if not bind_local(definition, packing):
+                            continue
+                    image = sprite_pixels(definition, atlases)
+                    w, h = image.size
+                    if w < 22 or h < 11 or w > 2048 or h > 2048 or w < h * .45:
+                        continue
+                    fingerprint = hashlib.sha256(image.tobytes()).hexdigest()
+                    if assigned(name, sprite, fingerprint):
+                        continue
+                    row = {"size": [w, h], "reviewPriority": bool(ART_NAME.search(sprite))}
+                    prefix = f"{len(outcomes)}-{index}-"
+                    future = workers.submit(prepare_image, image, row, prefix)
+                    queued.append((name, future, sprite, fingerprint, image, row))
+                    pixels += w * h
+                except (ValueError, RuntimeError, OSError, AttributeError, IndexError, NotImplementedError) as error:
+                    raise_on_memory_error(error)
+                    outcome["errors"] += 1
+                if len(queued) >= cap or pixels >= (1_500_000 if workers_limit == 1 else 4_000_000):
+                    flush()
+                    if checkpoint:
+                        checkpoint(name, index + 1, outcome)
+                    if not finish and time.monotonic() >= deadline:
+                        raise TimeoutExpired("OCR time slice", timeout)
+            if len(queued) >= max(1, cap // 2) or len(outcomes) >= 24:
                 break
-            if w < 240 or h < 90 or any(normalize(hit["text"]) in glossary for hit in row.get("hits", [])):
-                continue
-            retry = {"size": row["size"], "primary": row}
-            for box in ((0, 11 * h // 20, w, 9 * h // 10), (0, 0, w, 3 * h // 5), (0, 2 * h // 5, w, h)):
-                queue_image(image, retry, additional, directory, region=box)
-        if additional:
-            try:
-                recognize(additional, directory, timeout=max(1, deadline - time.monotonic()), workers=OCR_WORKERS)
-            except (SubprocessError, OSError, ValueError):
-                pass  # Use the full-image results if the optional second pass runs out of time.
-            else:
-                for job in additional:
-                    retry = job["row"]
-                    primary = retry.pop("primary", None)
-                    if primary is not None and retry.get("ocrSucceeded"):
-                        for key in ("hits", "regions"):
-                            primary.setdefault(key, []).extend(retry.get(key, []))
-        for name, sprite, fingerprint, original, row in pending:
-            outcome = outcomes[name]
-            if not row.get("ocrSucceeded") or row.get("ocrErrors"):
-                outcome["errors"] += 1
-                continue
-            if not row.get("hits"):
-                if row["reviewPriority"] and row["size"][0] >= 240:
-                    outcome["review"].append({"sprite": sprite, "reason": "no-korean-detected", "regions": []})
-                continue
-            try:
-                current = original
-                rules = []
-                proposals = plan_regions(row, original, glossary)
-                if not proposals:
-                    isolated = plan_isolated_text(row, original, glossary)
-                    if isolated is not None:
-                        proposals = [isolated]
-                for proposal in proposals:
-                    updated = render(current, proposal, font)
-                    if updated is not None:
-                        current = updated
-                        rules.append([sprite, proposal["translation"], "ocr-label", None, "#000000", "#ffffff", proposal])
-            except (OSError, ValueError, RuntimeError, AttributeError, NotImplementedError):
-                outcome["errors"] += 1
-                continue
-            if rules:
-                outcome["sprites"][sprite] = [fingerprint, rules]
-            applied = {rule[6]["source"] for rule in rules}
-            unresolved = [{"text": hit["text"], "box": hit["box"]} for hit in row["hits"]
-                          if normalize(hit["text"]) not in applied]
-            if unresolved:
-                outcome["review"].append({"sprite": sprite, "reason": "unresolved-korean", "regions": unresolved})
+        flush()
     return outcomes
 
 
+def _recognize_batch(jobs, pending, directory, outcomes, glossary, font, deadline, workers_limit):
+    if getattr(glossary, "models", None):
+        recognize_batch(pending, outcomes, glossary, font)
+        return
+    if jobs:
+        recognize(jobs, directory, timeout=max(1, deadline - time.monotonic()), workers=workers_limit)
+
+    additional = []
+    for _, _, _, image, row in sorted(pending, key=lambda item: not item[4]["reviewPriority"]):
+        w, h = row["size"]
+        if len(additional) >= RETRY_JOBS or deadline - time.monotonic() <= 4:
+            break
+        if w < 240 or h < 90 or any(normalize(hit["text"]) in glossary for hit in row.get("hits", [])):
+            continue
+        retry = {"size": row["size"], "primary": row}
+        for box in ((0, 11 * h // 20, w, 9 * h // 10), (0, 0, w, 3 * h // 5), (0, 2 * h // 5, w, h)):
+            queue_image(image, retry, additional, directory, region=box)
+    if additional:
+        try:
+            recognize(additional, directory, timeout=max(1, deadline - time.monotonic()), workers=workers_limit)
+        except (SubprocessError, OSError, ValueError):
+            pass  # Use the full-image results if the optional second pass runs out of time.
+        else:
+            for job in additional:
+                retry = job["row"]
+                primary = retry.pop("primary", None)
+                if primary is not None and retry.get("ocrSucceeded"):
+                    for key in ("hits", "regions"):
+                        primary.setdefault(key, []).extend(retry.get(key, []))
+    secondary = local_reader() if pending and hasattr(glossary, "lines") else None
+    for name, sprite, fingerprint, original, row in pending:
+        outcome = outcomes[name]
+        if not row.get("ocrSucceeded") or row.get("ocrErrors"):
+            outcome["errors"] += 1
+            continue
+        if not row.get("hits") and not row["reviewPriority"]:
+            continue
+        try:
+            current = original
+            rules = []
+            proposals = plan_regions(row, original, glossary) if row.get("hits") else []
+            if not proposals and row.get("hits"):
+                isolated = plan_isolated_text(row, original, glossary)
+                if isolated is not None:
+                    proposals = [isolated]
+            if not proposals and secondary is not None:
+                try:
+                    missing = set()
+                    proposals = plan_lines(row, original, glossary.lines, secondary, deadline, missing)
+                    if missing and not proposals:
+                        outcome.setdefault("missingTerms", []).extend(sorted(missing))
+                except Exception as exc:
+                    raise_on_memory_error(exc)
+                    outcome["errors"] += 1
+                    print(f"Secondary OCR failed: {exc}", file=sys.stderr)
+                    secondary = None
+                for proposal in proposals:
+                    proposal["engine"] = "korean-line"
+            for proposal in proposals:
+                updated = render(current, proposal, font)
+                if updated is None:
+                    if proposal.get("stacked"):
+                        rules.clear()  # Do not mix Chinese and Korean on a two-row label.
+                        break
+                    continue
+                current = updated
+                rules.append([sprite, proposal["translation"], "ocr-label", None, "#000000", "#ffffff", proposal])
+        except (OSError, ValueError, RuntimeError, AttributeError, NotImplementedError) as error:
+            raise_on_memory_error(error)
+            outcome["errors"] += 1
+            continue
+        if rules:
+            outcome["sprites"][sprite] = [fingerprint, rules]
+        elif not row.get("hits") and row["reviewPriority"] and row["size"][0] >= 240:
+            outcome["review"].append({"sprite": sprite, "reason": "no-korean-detected", "regions": []})
+        applied = {rule[6]["source"] for rule in rules}
+        corrected = [rule[6]["box"] for rule in rules if rule[6].get("engine") == "korean-line"]
+        unresolved = [{"text": hit["text"], "box": hit["box"]} for hit in row.get("hits", [])
+                      if normalize(hit["text"]) not in applied and
+                      not any(left <= hit["box"][0] and top <= hit["box"][1] and
+                              right >= hit["box"][2] and bottom >= hit["box"][3]
+                              for left, top, right, bottom in corrected)]
+        if unresolved:
+            outcome["review"].append({"sprite": sprite, "reason": "unresolved-korean", "regions": unresolved})
+
+
 def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glossary_path, memory_path,
-                    extra_terms=None, rendering=None):
+                    extra_terms=None, rendering=None, serial=False, finish=False, defer=False,
+                    translator=None, snapshot=None):
     """Return per-atlas rules and an OCR status suitable for the build manifest."""
     try:
         old = read_json(cache_path)
@@ -198,6 +292,19 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
             old = {}
     except (ValueError, OSError):
         old = {}
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    progress = cache_path.with_suffix(".progress.jsonl")
+    if progress.is_symlink():
+        raise ValueError("Unexpected OCR checkpoint link")
+    if progress.is_file():
+        with progress.open("rb") as stream:
+            for line in stream:
+                try:
+                    rows = json.loads(line)
+                    if isinstance(rows, dict):
+                        old.update(rows)
+                except ValueError:
+                    continue
     stamps = {}
     for name in names:
         if not is_search_image(name):
@@ -206,49 +313,111 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         stamps[name] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
     latest = max((stamp[1] for stamp in stamps.values()), default=0)
     records = {}
+    partials = {}
     pending = []
     priority = set()
+    changed_inputs = set()
     for name, stamp in stamps.items():
         previous = old.get(name, {})
         recent = latest - stamp[1] <= RECENT_SECONDS * 10**9
-        if previous.get("stamp") == stamp and previous.get("outcome") is not None:
+        if (previous.get("stamp") == stamp and previous.get("outcome") is not None
+                and not previous["outcome"].get("modelRetry")):
             records[name] = previous
-        elif old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
+        elif snapshot and (prebuilt := snapshot.get(name)) and prebuilt["size"] == stamp[0] and (
+                _file_hash(root / name) == prebuilt["sha256"]):
+            records[name] = {"stamp": stamp, "outcome": prebuilt["outcome"]}
+        elif translator or old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
             pending.append(name)
-            changed = old and previous.get("stamp") != stamp
+            if previous.get("stamp") == stamp and previous.get("resume"):
+                partials[name] = previous["resume"]
+            changed = bool(old or snapshot) and previous.get("stamp") != stamp
+            if changed:
+                changed_inputs.add(name)
             if rendering is None or changed or previous.get("priority") or (not old and (known_atlases.get(name) or recent)):
                 priority.add(name)
         else:
             records[name] = {"stamp": stamp, "outcome": {}}
-    pending.sort(key=lambda name: (not (known_atlases.get(name) or PAGE_TYPES.search(name)), -stamps[name][1], name))
+    pending.sort(key=lambda name: (name not in changed_inputs, "event" not in name,
+                                  not (known_atlases.get(name) or PAGE_TYPES.search(name)), -stamps[name][1], name))
     deadline = time.monotonic() + 65
     failure = ""
-    if pending:
+    progress_lock = Lock()
+    if pending and not defer:
         glossary = load_glossary(glossary_path, memory_path)
         glossary.update(extra_terms or {})
+        if not hasattr(glossary, "overrides"):
+            glossary.overrides = extra_terms or {}
+        glossary.lines.update(index_terms(extra_terms or {}))
+        if translator:
+            try:
+                reader = local_reader()
+                detector = local_detector()
+                if reader and detector:
+                    glossary.models = (detector, reader, translator)
+            except Exception as exc:
+                print(f"Local detector unavailable, using Windows OCR: {exc}", file=sys.stderr)
+
+        def save_partial(name, index, outcome):
+            saved = {"next": index, "data": deepcopy(outcome)}
+            record = {name: {"stamp": stamps[name], "outcome": None, "priority": True, "resume": saved}}
+            with progress_lock, progress.open("ab") as output:
+                output.write(b"\n" + json.dumps(record, ensure_ascii=False).encode("utf-8"))
+                partials[name] = saved
 
         def scan_queue(queue, *, backfill=False):
             found = {}
-            while queue and deadline - time.monotonic() > 10:
+            # scan_batch processes at most 24 atlases. Back off from the
+            # actual batch size, not the number of entries left on disk.
+            limit = min(8 if serial else 24, len(queue))
+            lanes = 1 if serial else OCR_WORKERS
+            chunk = max(1, BATCH_SIZE // (4 if serial else 2))
+            blocked = 0
+            while queue and (finish or deadline - time.monotonic() > 10):
                 if backfill and not rendering():
                     break
                 try:
-                    scanned = scan_batch(root, queue, assigned, glossary, font, deadline - time.monotonic())
-                except CalledProcessError as error:
-                    return found, (error.stderr or b"").decode("utf-8", "replace").strip() or str(error)
+                    budget = 90 if finish else deadline - time.monotonic()
+                    scanned = scan_batch(root, queue[:limit], assigned, glossary, font, budget, lanes,
+                                         finish, partials, save_partial, chunk)
+                except (MemoryError, OSError, CalledProcessError) as error:
+                    if not memory_error(error):
+                        if isinstance(error, CalledProcessError):
+                            return found, (error.stderr or b"").decode("utf-8", "replace").strip() or str(error)
+                        return found, str(error)
+                    if chunk == 1 and limit == 1 and lanes == 1:
+                        # Retain this atlas and its sprite cursor for a later
+                        # pass, but still scan smaller atlases in this pass.
+                        blocked += 1
+                        if blocked >= 3 or len(queue) == 1:
+                            return found, "OCR memory exhausted; batch saved for retry"
+                        queue = queue[1:]
+                    limit, lanes, chunk = max(1, limit // 2), 1, max(1, chunk // 2)
+                    gc.collect()
+                    continue
                 except TimeoutExpired:
+                    if finish and (limit > 1 or chunk > 1):
+                        limit, lanes, chunk = max(1, limit // 2), 1, max(1, chunk // 2)
+                        continue
                     break
-                except (SubprocessError, OSError, ValueError) as error:
+                except (SubprocessError, ValueError) as error:
                     return found, str(error)
+                if not scanned:
+                    break
+                blocked = 0
+                checkpoint = {name: {"stamp": stamps[name], "outcome": data} for name, data in scanned.items()}
+                with progress_lock, progress.open("ab") as output:
+                    output.write(b"\n" + json.dumps(checkpoint, ensure_ascii=False).encode("utf-8"))
                 found.update(scanned)
                 queue = queue[len(scanned):]
+                if serial:
+                    gc.collect()
             return found, ""
 
         # A large atlas can contain thousands of variants. Give the largest
         # its own lane so it cannot block all the smaller event atlases.
         current = [name for name in pending if name in priority]
         backlog = [name for name in pending if name not in priority]
-        if len(current) > 2 and (os.cpu_count() or 1) >= 8:
+        if not serial and len(current) > 2 and (os.cpu_count() or 1) >= 8:
             largest = max(current, key=lambda name: stamps[name][0])
             current.remove(largest)
             with ThreadPoolExecutor(max_workers=1) as worker:
@@ -267,24 +436,47 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
         pending = [name for name in pending if name not in records]
     for name in pending:
         records[name] = {"stamp": stamps[name], "outcome": None, "priority": name in priority}
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
+        if name in partials:
+            records[name]["resume"] = partials[name]
+        elif old.get(name, {}).get("stamp") == stamps[name] and (old[name].get("outcome") or {}).get("modelRetry"):
+            # A deferred retry must keep translations that already succeeded.
+            records[name] = old[name]
     with tempfile.NamedTemporaryFile(dir=cache_path.parent, suffix=".json", delete=False) as temporary:
         staged = Path(temporary.name)
     try:
         write_json(staged, records)
         staged.replace(cache_path)
+        progress.unlink(missing_ok=True)
     finally:
         staged.unlink(missing_ok=True)
-    outcomes = {name: record["outcome"] or {} for name, record in records.items()}
+    outcomes = {name: record["outcome"] or record.get("resume", {}).get("data", {})
+                for name, record in records.items()}
     counts = Counter()
     review_items = {}
+    missing_terms = set()
     for name, outcome in outcomes.items():
+        missing_terms.update(outcome.get("missingTerms", []))
         counts["sprites"] += len(outcome.get("sprites", {}))
+        counts["secondarySprites"] += sum(
+            any(len(rule)>6 and rule[6].get("engine") == "korean-line" for rule in rules)
+            for _, rules in outcome.get("sprites", {}).values())
         review = outcome.get("review", [])
         if review:
             review_items[name] = review
         counts["review"] += len(review)
         counts["errors"] += outcome.get("errors", 0)
+    waiting = set(pending)
+    retry = sum(bool(outcome.get("modelRetry")) for name, outcome in outcomes.items() if name not in waiting)
+    counts["modelLabels"] = sum(len(rule)>6 and rule[6].get("engine") == "detector-model"
+                                 for value in outcomes.values() for _, rules in value.get("sprites", {}).values()
+                                 for rule in rules)
     return {name: value["sprites"] for name, value in outcomes.items() if value.get("sprites")}, {
-        **counts, "pending": len(pending), "failure": failure, "reviewItems": review_items,
+        **counts, "pending": len(pending)+retry, "failure": failure or (translator.failure if translator else ""),
+        "reviewItems": review_items,
+        "missingTerms": sorted(missing_terms),
     }
+
+
+def _file_hash(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()

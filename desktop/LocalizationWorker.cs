@@ -9,8 +9,24 @@ internal static class LocalizationWorker
         bool AfterUpdater = false, bool BeforeGame = false, LocalizationJob.PreparedBuild Prepared = null,
         bool PrepareOnly = false, bool Restore = false);
     internal sealed record Result(LocalizationJob.Outcome Outcome = null, LocalizationJob.PreparedBuild Prepared = null,
-        LocalizationJob.RestoreResult? Restored = null, string Error = null, bool ImagePreparationFailed = false);
+        LocalizationJob.RestoreResult? Restored = null, string Error = null, bool ImagePreparationFailed = false,
+        bool InvalidData = false, bool MemoryUnavailable = false);
     private sealed record Message(string Progress = null, Result Result = null);
+
+    // Windows can refuse to start a process before it can send a result.
+    // Treat this the same as a managed allocation failure, even across IPC.
+    private sealed class MemoryUnavailableException() : IOException("系统暂时无法分配内存。");
+
+    internal static bool IsMemoryStatus(int status) => unchecked((uint)status) is
+        0xC0000017 or 0xC000009A or 0xC000012D or 0x80070008 or 0x8007000E or 0x800705AA or 0x800705AF;
+
+    internal static bool IsMemoryPressure(Exception error) => error switch
+    {
+        OutOfMemoryException or MemoryUnavailableException => true,
+        System.ComponentModel.Win32Exception { NativeErrorCode: 8 or 14 or 1450 or 1455 } => true,
+        AggregateException batch => batch.InnerExceptions.Count > 0 && batch.InnerExceptions.All(IsMemoryPressure),
+        _ => IsMemoryStatus(error.HResult) || error.InnerException is { } cause && IsMemoryPressure(cause)
+    };
 
     internal static void Serve()
     {
@@ -40,7 +56,8 @@ internal static class LocalizationWorker
         {
             DebugDiagnostics.Log($"WORKER failed: {error}");
             Send(new Message(Result: new Result(Error: error.Message,
-                ImagePreparationFailed: error is LocalizationJob.ImagePreparationException)));
+                ImagePreparationFailed: error is LocalizationJob.ImagePreparationException,
+                InvalidData: error is InvalidDataException, MemoryUnavailable: IsMemoryPressure(error))));
         }
     }
 
@@ -81,9 +98,12 @@ internal static class LocalizationWorker
         }
         await process.WaitForExitAsync().ConfigureAwait(false);
         string diagnostics = await errors.ConfigureAwait(false);
+        if (IsMemoryStatus(process.ExitCode) || result?.MemoryUnavailable == true)
+            throw new MemoryUnavailableException();
         if (process.ExitCode != 0 || result == null)
             throw new IOException("汉化工作进程未正常完成。" + diagnostics.Trim());
         if (result.ImagePreparationFailed) throw new LocalizationJob.ImagePreparationException(result.Error, null);
+        if (result.InvalidData) throw new InvalidDataException(result.Error);
         if (result.Error != null) throw new IOException(result.Error);
         return result;
     }

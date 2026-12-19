@@ -1,0 +1,12 @@
+{
+  "revision": "71ff251591f41fa743595db5577a144460d77296",
+  "url": "https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8/resolve/",
+  "files": {
+    "config.json": "72901fbd8abd89fb5cf4a388f26fc681f5c4c58a1e1a88b30b879f107270e7ee",
+    "model.bin": "590e9c7e229e84de8affe7b15487660a286d3d76e44a4ca10e33099b198d9a76",
+    "shared_vocabulary.json": "18916ac68f9ac8fbd5250ca603dcb3861aac8672924d93a8dadc82eb3147f941",
+    "sentencepiece.bpe.model": "d8f7c76ed2a5e0822be39f0a4f95a55eb19c78f4593ce609e2edbc2aea4d380a",
+    "LICENSE": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85",
+    "README.md": "78aa7ed6bdca754bd597c0dbfac42c15dc0ed590286c9efeA0a646541fd11175"
+  }
+}

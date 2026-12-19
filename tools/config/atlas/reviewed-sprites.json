@@ -1,0 +1,1418 @@
+{
+  "ui_atlas_contents_event_fortunaevent.npk": {
+    "KMDFUI_FortunaEvent_Red_Btn00": [
+      "f15c2c1d9c3920d86589ebef935fe9c5154f74400511925707a9fc30c7a2e6f5",
+      [
+        [
+          "KMDFUI_FortunaEvent_Red_Btn00",
+          "进入",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              21,
+              14,
+              66,
+              38
+            ],
+            "source": "입장",
+            "translation": "进入",
+            "foreground": [
+              57,
+              0,
+              16
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_FortunaEvent_Blue_Btn00": [
+      "9706447a1c87bf9257158d9ff9050f6da39e0f59eacc6e65ee9bcb17f5ee4512",
+      [
+        [
+          "KMDFUI_FortunaEvent_Blue_Btn00",
+          "进入",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              22,
+              14,
+              67,
+              38
+            ],
+            "source": "입장",
+            "translation": "进入",
+            "foreground": [
+              0,
+              28,
+              66
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_FortunaEvent_SlotBtn_Enter": [
+      "c08aeab2b57aa1d00dbf28854075be76403f83e4de5edb2f2bdb1052eb240e60",
+      [
+        [
+          "KMDFUI_FortunaEvent_SlotBtn_Enter",
+          "进入",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              47,
+              23
+            ],
+            "source": "입장",
+            "translation": "进入",
+            "foreground": [
+              255,
+              255,
+              255
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  "ui_atlas_contents_pvpshowdownfighterpass.npk": {
+    "M6UI_PVPShowdownFighterPass_SubText_00": [
+      "3e8b08d1f3874c67944185046540aea61458cc634bf9eabbef945eb8dcabc89b",
+      [
+        [
+          "M6UI_PVPShowdownFighterPass_SubText_00",
+          "一键领取",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              89,
+              25
+            ],
+            "source": "일괄받기",
+            "translation": "一键领取",
+            "foreground": [
+              255,
+              255,
+              255
+            ],
+            "outline": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6UI_PVPShowdownFighterPass_SubText_01": [
+      "b55cf6e4ee636af9998acb5e4da03827a3272c87531943eaf9468b4824b9d40c",
+      [
+        [
+          "M6UI_PVPShowdownFighterPass_SubText_01",
+          "领取",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              23,
+              0,
+              64,
+              25
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "领取",
+            "source": "받기"
+          }
+        ]
+      ]
+    ],
+    "M6UI_PVPShowdownFighterPass_SubText_02": [
+      "f78c55ec1f74db38ca08ac1d6937b5f691558acf998490114bd336c13384c00c",
+      [
+        [
+          "M6UI_PVPShowdownFighterPass_SubText_02",
+          "前往",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              23,
+              0,
+              66,
+              25
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "前往",
+            "source": "이동"
+          }
+        ]
+      ]
+    ]
+  },
+  "ui_atlas_contents_shopads.npk": {
+    "KMDFUI_PKGRareAvatarCollection_Title": [
+      "5371ee71558cc4b8cbcf922b1c834507fcceac04a653dd34124a254fb12c012e",
+      [
+        [
+          "KMDFUI_PKGRareAvatarCollection_Title",
+          "稀有装扮收藏",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              1,
+              292,
+              64
+            ],
+            "source": "레어 아바타 컬렉션",
+            "translation": "稀有装扮收藏",
+            "foreground": [
+              255,
+              255,
+              239
+            ],
+            "outline": [
+              173,
+              119,
+              74
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_PKGChocolate_SmallAds_Tile": [
+      "347f8918169dc44fd1628eceb68df7d7e2513c309d02480ec543da4b3840e145",
+      [
+        [
+          "KMDFUI_PKGChocolate_SmallAds_Tile",
+          "巧克力礼包",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              252,
+              55
+            ],
+            "source": "쇼콜라 패키지",
+            "translation": "巧克力礼包",
+            "foreground": [
+              189,
+              243,
+              247
+            ],
+            "outline": [
+              99,
+              28,
+              16
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6UI_2ndRareAvatarPromotion_MainBtn01": [
+      "a3d5bf29544e269e85dc2e4805606cb225d6a09234429c09c2e01d8d0b3d01f4",
+      [
+        [
+          "M6UI_2ndRareAvatarPromotion_MainBtn01",
+          "购买装扮",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "아바타 구매",
+            "translation": "购买装扮",
+            "box": [
+              55,
+              16,
+              181,
+              43
+            ],
+            "style": "regional-ink",
+            "foreground": [
+              255,
+              251,
+              231
+            ],
+            "tolerance": 162
+          }
+        ]
+      ]
+    ]
+  },
+  "ui_atlas_contents_event_aradadvacademywinter.npk": {
+    "KMDFUI_AradAdvAcademyWinter_TabA2": [
+      "9634e6bd7939d6aa236622043f883a0bb9febfa267bfdcbb9cecc8f26e743a4b",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_TabA2",
+          "核心课程",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              59,
+              24,
+              145,
+              49
+            ],
+            "source": "핵심 강의",
+            "translation": "核心课程",
+            "foreground": [
+              214,
+              52,
+              8
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview07": [
+      "4c3d6de55be330238254d3d099c3a26d6365ae6af06d71a2c058ffd38edd194c",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview07",
+          "铁匠铺",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "대장간",
+            "translation": "铁匠铺",
+            "box": [
+              111,
+              18,
+              172,
+              44
+            ],
+            "style": "gradient",
+            "textBox": [
+              113,
+              20,
+              170,
+              42
+            ],
+            "foreground": [
+              247,
+              211,
+              123
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview03": [
+      "08827e69fb639f354c3e4b98b8559e70fd5a1f0b2774f63055c16cb31be8c869",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview03",
+          "可获得",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "획득 가능",
+            "translation": "可获得",
+            "box": [
+              41,
+              76,
+              109,
+              96
+            ],
+            "style": "regional-ink",
+            "foreground": [
+              239,
+              239,
+              231
+            ],
+            "tolerance": 210
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview09": [
+      "cded5b8bab197949ff2d232a656a3a08a3999305b737df64eaeb8e903d63d688",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview09",
+          "铁匠铺",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "대장간",
+            "translation": "铁匠铺",
+            "box": [
+              110,
+              19,
+              172,
+              44
+            ],
+            "style": "gradient",
+            "textBox": [
+              112,
+              21,
+              170,
+              42
+            ],
+            "foreground": [
+              247,
+              215,
+              123
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview01": [
+      "f7a99523d0ead49e854e11e51ac45ad9e77335342b5566c9fba7d9a10dd1757c",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview01",
+          "推荐成长",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              217,
+              155,
+              286,
+              185
+            ],
+            "source": "추천 성장",
+            "translation": "推荐成长",
+            "foreground": [
+              214,
+              195,
+              140
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview06": [
+      "915b7e9a7f7a4209bfd6119de0986dd3b8c2567cf675ef9248355216cc422d42",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview06",
+          "铁匠铺",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "대장간",
+            "translation": "铁匠铺",
+            "box": [
+              110,
+              19,
+              172,
+              44
+            ],
+            "style": "gradient",
+            "textBox": [
+              112,
+              21,
+              170,
+              42
+            ],
+            "foreground": [
+              247,
+              215,
+              123
+            ]
+          }
+        ],
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview06",
+          "强化材料",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "강화 재료",
+            "translation": "强化材料",
+            "box": [
+              374,
+              20,
+              460,
+              46
+            ],
+            "style": "regional-ink",
+            "foreground": [
+              247,
+              211,
+              123
+            ],
+            "tolerance": 210
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_PreListBG1": [
+      "d6067ea57459f0fa95cb8922f5316aaf546c6cce1b38dd254bd9cf5c7722bcac",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_PreListBG1",
+          "冒险的开始",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "모험의 시작",
+            "translation": "冒险的开始",
+            "box": [
+              65,
+              43,
+              165,
+              67
+            ],
+            "style": "gradient",
+            "textBox": [
+              67,
+              45,
+              163,
+              65
+            ],
+            "foreground": [
+              115,
+              73,
+              32
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview10": [
+      "79abded2972172f9c5d73419dc62e77d1629f4b534ee6f4478ef3fcb38baaf02",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview10",
+          "铁匠铺",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "대장간",
+            "translation": "铁匠铺",
+            "box": [
+              108,
+              19,
+              172,
+              47
+            ],
+            "style": "regional-ink",
+            "foreground": [
+              247,
+              215,
+              123
+            ],
+            "tolerance": 198
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_Get": [
+      "93b9612d01ce76d10215895cbc8e3fc29f3720e61750184ea7a7c568c1026655",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_Get",
+          "领取奖励",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              78,
+              32,
+              176,
+              60
+            ],
+            "source": "보상받기",
+            "translation": "领取奖励",
+            "foreground": [
+              132,
+              97,
+              24
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_ToGo": [
+      "4bd933a6fe08f4a96804227704e6696f21e3c485d5a9d692fa8d99448d1b22c3",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_ToGo",
+          "立即前往",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "바로가기",
+            "translation": "立即前往",
+            "box": [
+              15,
+              16,
+              124,
+              53
+            ],
+            "style": "gradient",
+            "textBox": [
+              17,
+              18,
+              122,
+              51
+            ],
+            "foreground": [
+              132,
+              85,
+              24
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_TabD2": [
+      "0f93bf86c7d94e40472fe925b6257acbe7a3cd3d22671b219d0040de3f3a9ab4",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_TabD2",
+          "核心课程",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "핵심 강의",
+            "translation": "核心课程",
+            "box": [
+              53,
+              17,
+              139,
+              45
+            ],
+            "style": "side-rails",
+            "foreground": [
+              132,
+              77,
+              8
+            ],
+            "tolerance": 100
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_Complete": [
+      "20af56a785075775b6cd90306436cb5f0b0d111cb96ef755c3c77552a8653a85",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_PreviewPopupBtn_Complete",
+          "完成",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              129,
+              31,
+              177,
+              56
+            ],
+            "source": "완료",
+            "translation": "完成",
+            "foreground": [
+              90,
+              89,
+              66
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_ShopBtnSoldout": [
+      "f7da3fabb580f4c2040346402e686d7c964f27032035a48c5f7dbad28b32b295",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_ShopBtnSoldout",
+          "已购买",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "side-rails",
+            "box": [
+              12,
+              10,
+              91,
+              32
+            ],
+            "source": "구매 완료",
+            "translation": "已购买",
+            "foreground": [
+              90,
+              93,
+              57
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_AradAdvAcademyWinter_Preview08": [
+      "3513007bdf495dd30d04ea94c66bc1dc56cde51fff73b01bf62949c8e04e0a85",
+      [
+        [
+          "KMDFUI_AradAdvAcademyWinter_Preview08",
+          "铁匠铺",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "source": "대장간",
+            "translation": "铁匠铺",
+            "box": [
+              110,
+              19,
+              172,
+              44
+            ],
+            "style": "gradient",
+            "textBox": [
+              112,
+              21,
+              170,
+              42
+            ],
+            "foreground": [
+              247,
+              215,
+              123
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  "ui_atlas_common.npk": {
+    "M6_UpgradeResult_UnLockSuccess": [
+      "698c1ecb5b5e6961af60fa27fc65ef4de53a0bd378e0bdcb2eaf551f46b06b5d",
+      [
+        [
+          "M6_UpgradeResult_UnLockSuccess",
+          "解除封印",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              256,
+              68
+            ],
+            "source": "봉인 해제",
+            "translation": "解除封印",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              222,
+              142,
+              41
+            ]
+          }
+        ]
+      ]
+    ],
+    "KDMFUI_Common_TextBestClear": [
+      "b4016c81b0d4e0edb1d2f0a03d2a89b992d846d106a23137f4f0cfb901c61f26",
+      [
+        [
+          "KDMFUI_Common_TextBestClear",
+          "最佳通关时间",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              161,
+              22
+            ],
+            "foreground": [
+              85,
+              75,
+              44
+            ],
+            "translation": "最佳通关时间",
+            "source": "베스트 클리어 타임"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart09": [
+      "117170dc81b09a90c6cf43726f6d74c82ee7fc16e3f587d26f1847f90f5b0b32",
+      [
+        [
+          "KMDFUI_Common_AvatarPart09",
+          "皮肤",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              1,
+              0,
+              31,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "皮肤",
+            "source": "피부"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart07": [
+      "03dd5590445928a01fcfe2e904e4074aa210109d3b823e473d1db8d02bff0101",
+      [
+        [
+          "KMDFUI_Common_AvatarPart07",
+          "下装",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              31,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "下装",
+            "source": "하의"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_DailyMission_Complete": [
+      "4d1072dc201a0f8248a57b51785f31fb17e3fc0ee610208c6df6807854933d67",
+      [
+        [
+          "KMDFUI_DailyMission_Complete",
+          "完成",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              2,
+              2,
+              79,
+              42
+            ],
+            "foreground": [
+              148,
+              85,
+              33
+            ],
+            "translation": "完成",
+            "source": "완료"
+          }
+        ]
+      ]
+    ],
+    "M6UI_Common_SkinItem": [
+      "87a9e3df22acc069901986a5bc7e6bb26b073abfa8f5c96a3f87f2286fbe5adf",
+      [
+        [
+          "M6UI_Common_SkinItem",
+          "外观",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              2,
+              0,
+              40,
+              22
+            ],
+            "source": "외형",
+            "translation": "外观",
+            "foreground": [
+              189,
+              255,
+              132
+            ],
+            "outline": [
+              33,
+              36,
+              33
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_SharpenMaintain": [
+      "83fc3ab8f25204aeeb57a4a3a4e8c5ba910718790700a237b4129e15d8aabd61",
+      [
+        [
+          "M6_UpgradeResult_SharpenMaintain",
+          "研磨等级不变",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              3,
+              0,
+              243,
+              68
+            ],
+            "source": "연마 유지",
+            "translation": "研磨等级不变",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              200,
+              143,
+              85
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_SharpenDestroy": [
+      "73f2274644bf6c5ca2ddec78554199388b2504edcd630c6a9b7ada8f656e188e",
+      [
+        [
+          "M6_UpgradeResult_SharpenDestroy",
+          "研磨破坏",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              3,
+              0,
+              243,
+              68
+            ],
+            "source": "연마 파괴",
+            "translation": "研磨破坏",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              197,
+              52,
+              46
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_ReinforceSuccess": [
+      "04ef23d4bb54a5f64fdd0ce808f6839d15f5534898c8051c717fb8a253cff26a",
+      [
+        [
+          "M6_UpgradeResult_ReinforceSuccess",
+          "强化成功",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              256,
+              68
+            ],
+            "source": "강화 성공",
+            "translation": "强化成功",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              233,
+              170,
+              68
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart10": [
+      "b43965de1aac3fa6432dafb153d47d7cf1a0fcd755195b4a8e35a81bf149ab48",
+      [
+        [
+          "KMDFUI_Common_AvatarPart10",
+          "武器",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              31,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "武器",
+            "source": "무기"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_TransformResult_Success": [
+      "800d925eee8cf67df6ae61cf23a75a7013ddd175e8b88a0e685c61dd32ef5d4b",
+      [
+        [
+          "KMDFUI_TransformResult_Success",
+          "品阶提升",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              256,
+              68
+            ],
+            "source": "티어 성장",
+            "translation": "品阶提升",
+            "foreground": [
+              255,
+              255,
+              247
+            ]
+          }
+        ]
+      ]
+    ],
+    "M5UI_SDBattleRoyal_IconTimeout": [
+      "387a7b64f21ed442c22210eba4f98e63752f4829182df3b417f97b3c1a817ab3",
+      [
+        [
+          "M5UI_SDBattleRoyal_IconTimeout",
+          "限制时间",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              2,
+              0,
+              137,
+              39
+            ],
+            "source": "제한시간",
+            "translation": "限制时间",
+            "foreground": [
+              255,
+              255,
+              255
+            ],
+            "outline": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart11": [
+      "d9d3ee69069a2be168e324de52164ebbba261fe85bd6dcf3177337caaff7e0f2",
+      [
+        [
+          "KMDFUI_Common_AvatarPart11",
+          "光环",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              32,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "光环",
+            "source": "오라"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart04": [
+      "4ae4bb1f3fff98a8cc87cd098f127534be991db7172e3b20c9cacfc8e33298ba",
+      [
+        [
+          "KMDFUI_Common_AvatarPart04",
+          "胸部",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              31,
+              19
+            ],
+            "source": "가슴",
+            "translation": "胸部",
+            "foreground": [
+              74,
+              178,
+              8
+            ],
+            "outline": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_SharpenFailed": [
+      "c6c985f822e522a8ea044033e734d0f5c1cb1504836114c2149f462f6913d2f4",
+      [
+        [
+          "M6_UpgradeResult_SharpenFailed",
+          "研磨失败",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              3,
+              0,
+              245,
+              68
+            ],
+            "source": "연마 실패",
+            "translation": "研磨失败",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              173,
+              4,
+              8
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6UI_Common_TotalWorldTag": [
+      "f47a47b63c633f540087005c93b47c843d0396f027b0d1c834b2da6b71e3805f",
+      [
+        [
+          "M6UI_Common_TotalWorldTag",
+          "综合",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              1,
+              0,
+              35,
+              18
+            ],
+            "source": "통합",
+            "translation": "综合",
+            "foreground": [
+              255,
+              255,
+              255
+            ]
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart03": [
+      "5662f56be0b0f2f9379d1c544c2baa9525967bf4ba2372d0ee4ded67179ab11a",
+      [
+        [
+          "KMDFUI_Common_AvatarPart03",
+          "上衣",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              32,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "上衣",
+            "source": "상의"
+          }
+        ]
+      ]
+    ],
+    "KMDFUI_Common_AvatarPart01": [
+      "1ce014fc68497236e579c5f202d03b2b1ee8de146bf01193e382f57e7774369c",
+      [
+        [
+          "KMDFUI_Common_AvatarPart01",
+          "帽子",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              32,
+              19
+            ],
+            "foreground": [
+              0,
+              0,
+              0
+            ],
+            "translation": "帽子",
+            "source": "모자"
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_SharpenSuccess": [
+      "518f38af8acf375b1a99827b7d58faa089209ed1cc85c5fb4c7fe927762d638b",
+      [
+        [
+          "M6_UpgradeResult_SharpenSuccess",
+          "研磨成功",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              0,
+              0,
+              256,
+              68
+            ],
+            "source": "연마 성공",
+            "translation": "研磨成功",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              231,
+              174,
+              82
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6_UpgradeResult_SharpenEnhanceSuccess": [
+      "4d5861b119b8b1c3b4b4c3e1569a647065d7c18acf8feedc7a296764594766ab",
+      [
+        [
+          "M6_UpgradeResult_SharpenEnhanceSuccess",
+          "赋予研磨成功",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              2,
+              0,
+              355,
+              68
+            ],
+            "source": "연마 부여 성공",
+            "translation": "赋予研磨成功",
+            "foreground": [
+              255,
+              251,
+              247
+            ],
+            "outline": [
+              227,
+              174,
+              90
+            ]
+          }
+        ]
+      ]
+    ],
+    "M6UI_SelectDungeon_DifficultImg02": [
+      "2cd970e4c7c9e8dcb9ef8af7decdbe88e2b23b8ff70773067bdd82a6ea9cde32",
+      [
+        [
+          "M6UI_SelectDungeon_DifficultImg02",
+          "冒险级",
+          "ocr-label",
+          null,
+          "#000000",
+          "#ffffff",
+          {
+            "style": "transparent",
+            "box": [
+              2,
+              2,
+              48,
+              27
+            ],
+            "foreground": [
+              255,
+              252,
+              255
+            ],
+            "translation": "冒险级",
+            "source": "모험"
+          }
+        ]
+      ]
+    ]
+  }
+}

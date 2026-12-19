@@ -41,7 +41,21 @@ internal static partial class LocalizationJob
         else
             foreach (var patch in ui) SaveUi(patch);
 
-        void SaveUi(UiPatch patch) => Save(patch.Resource.Name, patch.Resource.Original, patch.Original);
+        void SaveUi(UiPatch patch)
+        {
+            string path = Path.Combine(backup, patch.Resource.Name);
+            if (File.Exists(path) && FileDigest(path) == patch.Resource.Original) return;
+            string stage = path + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                RequireRegular(patch.Payload.Path, 0);
+                File.Copy(patch.Payload.Path, stage);
+                if (FileDigest(stage) != patch.Resource.Original)
+                    throw new IOException($"原版资源在备份期间发生变化：{patch.Resource.Name}");
+                File.Move(stage, path, overwrite: true);
+            }
+            finally { TryDelete(stage); }
+        }
 
         void Save(string name, string hash, byte[] bytes)
         {
@@ -165,7 +179,14 @@ internal static partial class LocalizationJob
             if (result is RestoreResult.Restored or RestoreResult.AlreadyOriginal)
             {
                 progress?.Invoke("原版已还原，正在补齐下次登录的两份临时副本…");
-                try { RearmPreparedLaunch(game); }
+                try
+                {
+                    // Older versions still have valid restoration records. Their
+                    // prepared translations must not be reused by a new release.
+                    if (ReadLaunchPlan(game) is { } previous && previous.Release != CurrentRelease)
+                        return RestoreResult.NeedsPreparation;
+                    RearmPreparedLaunch(game);
+                }
                 catch (Exception ex)
                 {
                     DebugDiagnostics.Log($"SESSION restaging failed: {ex}");

@@ -45,7 +45,41 @@ try
             hash == Convert.ToHexString(SHA256.HashData(stream)), $"Published resource identity differs for {name}");
     }
     var applied = CreateFixture(root, "apply");
+    // A live guard used to see only script/executable updates. Check a file
+    // arrival, in-place update and retirement without touching the script.
+    string artGame = Path.Combine(root, "art-only-update");
+    string artBundles = Path.Combine(artGame, "DNFM_Data", "StreamingAssets", "bundles");
+    Directory.CreateDirectory(artBundles);
+    string artFile = Path.Combine(artBundles, "ui_atlas_brand_new_name.npk");
+    string previousArt = GameSession.ObserveResources(artGame);
+    void RequireArtChange(string description)
+    {
+        Require(SpinWait.SpinUntil(() => GameSession.ObserveResources(artGame) != previousArt, 5000), description);
+        Thread.Sleep(100);
+        previousArt = GameSession.ObserveResources(artGame);
+    }
+    File.WriteAllText(artFile, "new");
+    RequireArtChange("Adding an unfamiliar atlas did not wake the guard");
+    File.WriteAllText(artFile, "next version");
+    RequireArtChange("A replacement atlas did not wake the guard");
+    File.Delete(artFile);
+    RequireArtChange("Removing an atlas did not wake the guard");
+    GameSession.ObserveResources(root); // Release the fixture directory watcher.
     var alternate = CreateFixture(root, "alternate");
+    var movedKey = CreateFixture(root, "moved-key");
+    File.WriteAllText(movedKey.Memory, """
+        { "17095413980721061292": {
+            "Former": ["신규", "新增"],
+            "First": ["새 문구", "新文本"],
+            "Second": ["새 문구", "新文案"],
+            "Broken": ["보상 {0}", "奖励"],
+            "Known": ["이전", "旧文案"]
+        } }
+        """);
+    var movedResult = LocalizationJob.Run(movedKey.Game, movedKey.Reports, _ => { }, _ => Mask,
+        () => File.OpenRead(movedKey.Memory));
+    Require(movedResult.Summary is { ChangedRows: 1, ChangedSourceRows: 1, PreservedRows: 1 } &&
+        File.ReadAllText(movedResult.Report).Contains("새 문구"), "Renamed keys must have an exact, unique compatible translation");
     Require(LocalizationJob.Run(applied.Game, applied.Reports, _ => { },
         _ => throw new Exception("Cold launch attempted to generate scripts"),
         () => File.OpenRead(applied.Memory), afterUpdater: true, sessionMode: true) == null,
@@ -62,7 +96,80 @@ try
         "An invalid location was treated as a game directory");
     Console.WriteLine("Passed: game directory priority, deduplication, ambiguity, and missing-install fallback.");
     byte[] originalGroup = File.ReadAllBytes(applied.Group), originalIndex = File.ReadAllBytes(applied.Index);
+    // Exercise an escaped key, a UTF-8 BOM and a single token larger than
+    // the indexer's buffer, then read the tables out of their JSON order.
+    using (var split = new MemoryStream())
+    {
+        split.Write(Encoding.UTF8.GetPreamble());
+        split.Write(JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, Dictionary<string, string[]>>
+        {
+            ["3581813010790274758"] = new() { ["OtherA"] = ["퀘스트", "任务"] },
+            ["123"] = new() { ["escaped\"key"] = [new string('a', 130000), "未使用"] },
+            ["17095413980721061292"] = new() { ["Known"] = ["장비 {0}", "装备 {0}"] }
+        }));
+        split.Position = 0;
+        Require(WindowsLocalizationPack.BuildFromMemory(originalGroup, originalIndex, Mask, split, null).ChangedRows == 2,
+            "Incremental memory lookup lost a table across a buffer boundary");
+    }
     var guard = new GuardSchedule();
+    using (var reuse = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, Dictionary<string, string[]>>
+    {
+        ["17095413980721061292"] = new()
+        {
+            ["OldName"] = ["장비 {0}", "装备 {0}"],
+            ["OldA"] = ["새 문구", "新句子"],
+            ["OldB"] = ["새 문구", "新文本"],
+            ["OldFormat"] = ["보상 {0}", "奖励"]
+        }
+    })))
+    {
+        var rekeyed = WindowsLocalizationPack.BuildFromMemory(originalGroup, originalIndex, Mask, reuse, null);
+        Require(rekeyed.ChangedRows == 1 && rekeyed.PendingTranslations.Any(p => p.Key == "Changed") &&
+            rekeyed.PreservedRows == 1, "Rekeyed text must be unambiguous and keep all format arguments");
+    }
+    Require(LocalizationWorker.IsMemoryPressure(new System.ComponentModel.Win32Exception(1455)) &&
+        LocalizationWorker.IsMemoryPressure(new IOException("worker", new OutOfMemoryException())) &&
+        LocalizationWorker.IsMemoryPressure(new AggregateException(new OutOfMemoryException())) &&
+        LocalizationWorker.IsMemoryStatus(unchecked((int)0xC000012D)) &&
+        !LocalizationWorker.IsMemoryPressure(new System.ComponentModel.Win32Exception(5)) &&
+        !LocalizationWorker.IsMemoryPressure(new InvalidDataException("unknown build")) &&
+        !LocalizationWorker.IsMemoryStatus(1), "Resource pressure must retry without hiding installation errors");
+    int starts = 0;
+    LocalizationJob.RunRecoverableImageBuild(serial =>
+    {
+        starts++;
+        if (!serial) throw new OutOfMemoryException("injected allocation failure");
+    }, () => 0, _ => { }, CancellationToken.None);
+    Require(starts == 2, "Failure before the first batch must retry serially");
+    int attempts = 0, completedInputs = 0, failures = 0;
+    LocalizationJob.RunRecoverableImageBuild(serial =>
+    {
+        Require(serial == (attempts > 0), "A restarted image worker must use the serial path");
+        attempts++;
+        completedInputs = attempts switch { 1 => 48, 2 => 768, 3 => 1320, _ => 2288 };
+        if (attempts < 4) throw new IOException("Simulate child exit after checkpoint");
+    }, () => completedInputs, _ => failures++, CancellationToken.None);
+    Require(failures == 3 && attempts == 4 && completedInputs == 2288,
+        "Repeated child failures prevented a progressing batch from finishing");
+    int stalled = 0;
+    Expect<IOException>(() => LocalizationJob.RunRecoverableImageBuild(_ =>
+    {
+        stalled++;
+        throw new IOException("Simulate failure with no progress");
+    }, () => 48, _ => { }, CancellationToken.None));
+    Require(stalled == 2, "A worker that makes no progress must yield to the idle pass");
+    using (var cancelled = new CancellationTokenSource())
+    {
+        int runs = 0;
+        Expect<OperationCanceledException>(() => LocalizationJob.RunRecoverableImageBuild(_ =>
+        {
+            runs++;
+            cancelled.Cancel();
+            throw new IOException("Interrupted for launch");
+        }, () => 0, _ => { }, cancelled.Token));
+        Require(runs == 1, "Cancelling idle work must suppress all retries");
+    }
+    Console.WriteLine("Passed: repeated exits with progress, no-progress fallback and cancellation.");
     guard.Settle("applied");
     Require(guard.IsSettled("applied") && !guard.IsSettled("changed") &&
         guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
@@ -71,6 +178,11 @@ try
         guard.Observe(false, true, "original") == GuardSchedule.Action.RefreshAfterUpdater &&
         guard.Observe(false, false, "original") == GuardSchedule.Action.RefreshAfterUpdater,
         "Updater exit must refresh regardless of whether the game is already running");
+    guard.Reset();
+    Require(!guard.IsSettled("updated") &&
+        guard.Observe(false, true, "updated") == GuardSchedule.Action.WaitForGame &&
+        guard.Observe(false, false, "updated") == GuardSchedule.Action.Refresh,
+        "A rejected launch after an update must prepare automatically once idle");
     guard.Settle("applied");
     Require(guard.Observe(false, true, "unexpected") == GuardSchedule.Action.WaitForGame &&
         guard.Observe(false, false, "unexpected") == GuardSchedule.Action.Refresh,
@@ -156,6 +268,41 @@ try
         Expect<IOException>(() => LocalizationJob.Run(locked.Game, locked.Reports, _ => { }, _ => Mask, () => File.OpenRead(locked.Memory)));
     Require(Fingerprint(locked.Group) == before && Fingerprint(locked.Index) == indexBefore &&
         Directory.GetFiles(Path.GetDirectoryName(locked.Group)).Length == 2, "Second-file failure left an inconsistent pair or staging files");
+
+    if (typeof(LocalizationJob).Assembly.GetManifestResourceInfo("BundledImageBuilder") != null)
+    {
+        var deferred = CreateFixture(root, "deferred");
+        string bundleDir = Path.Combine(deferred.Game, "DNFM_Data", "StreamingAssets", "bundles");
+        Directory.CreateDirectory(bundleDir);
+        File.WriteAllText(Path.Combine(bundleDir, "ui_atlas_test.npk"), "fixture");
+        string gameKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(deferred.Game.ToUpperInvariant())));
+        string reportRoot = Path.Combine(deferred.Reports, gameKey);
+        Directory.CreateDirectory(reportRoot);
+        // Deliberately make the image cache unavailable. The ordinary text
+        // installation, its restoration and repeated launch must still work.
+        File.WriteAllText(Path.Combine(reportRoot, "images"), "unavailable");
+        var partial = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, _ => Mask,
+            () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true);
+        Require(partial.ImagesPending && partial.Summary.ChangedRows == 1 && Fingerprint(deferred.Group) == before,
+            "Image cache failure prevented independent script preparation");
+        var again = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { },
+            _ => throw new Exception("Image failure invalidated text cache"),
+            () => File.OpenRead(deferred.Memory), prepareOnly: true, sessionMode: true);
+        Require(again.ImagesPending, "Deferred work was marked complete after a restart");
+        var started = LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, afterUpdater: true, sessionMode: true);
+        Require(started?.Summary.ChangedRows == 1 && File.ReadAllBytes(deferred.Group).SequenceEqual(updatedGroup),
+            "Image failure disabled the prepared text");
+        string plan = Path.Combine(deferred.Game, "DNFM_Data", ".dnfm-prepared", "plan.json");
+        var old = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(plan)).AsObject();
+        Require(old.Remove("release"), "Missing release marker");
+        File.WriteAllText(plan, old.ToJsonString());
+        Require(LocalizationJob.RestoreSession(deferred.Game, deferred.Reports) == LocalizationJob.RestoreResult.NeedsPreparation &&
+            Fingerprint(deferred.Group) == before && Fingerprint(deferred.Index) == indexBefore &&
+            !LocalizationJob.HasSession(deferred.Game, deferred.Reports), "Legacy session failed to restore cleanly");
+        Require(LocalizationJob.Run(deferred.Game, deferred.Reports, _ => { }, afterUpdater: true,
+            sessionMode: true) == null, "A superseded release was reapplied");
+        Console.WriteLine("Passed: text works with image cache unavailable. Legacy session restored and invalidated.");
+    }
 
     var session = CreateFixture(root, "session");
     LocalizationJob.PreparedBuild sessionBuild = null;
@@ -349,6 +496,37 @@ try
     Expect<InvalidDataException>(() => LocalizationJob.Run(unsupported.Game, unsupported.Reports, _ => { }, _ => Mask, () => File.OpenRead(unsupported.Memory)));
     Require(Fingerprint(unsupported.Group) == before, "Unsupported input was modified");
     Console.WriteLine("Passed: exact-match application, pending export, repeat run, no-op, concurrent changes, write rollback, invalid index.");
+    string updatedAssets = Environment.GetEnvironmentVariable("DNFM_TEST_UPDATED_RESOURCES");
+    string expectedAssetHash = string.IsNullOrEmpty(updatedAssets) ? null : CheckUpdatedAsset(updatedAssets, assembly);
+    static string CheckUpdatedAsset(string updatedAssets, Assembly assembly)
+    {
+        using var pack = assembly.GetManifestResourceStream("BundledUiPack");
+        using var zip = new ZipArchive(pack);
+        using var payload = zip.GetEntry("resources.assets").Open();
+        using var bytes = new MemoryStream();
+        payload.CopyTo(bytes);
+        byte[] template = bytes.ToArray(), original = File.ReadAllBytes(updatedAssets);
+        var rebuiltAsset = UnityTextResources.Build(original, template);
+        Require(rebuiltAsset.AsSpan().IndexOf("998>{0}天\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("999>{0}小时\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("1061>{0}天 {1}小时 {2}分\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("6652>[{0}] 套装效果\r\n"u8) >= 0,
+            "Moved resources lost time units or equipment names");
+        Expect<InvalidDataException>(() => UnityTextResources.Build([.. original, 0], template));
+        Expect<InvalidDataException>(() => UnityTextResources.Build(original[..40], template));
+        byte[] unknown = (byte[])original.Clone();
+        int start = unknown.AsSpan().IndexOf("Pretendard-Medium\0\0\0"u8);
+        Require(start > 0, "No font in fixture");
+        unknown[start + 100] ^= 1;
+        Expect<InvalidDataException>(() => UnityTextResources.Build(unknown, template));
+        byte[] changed = (byte[])original.Clone();
+        int line = changed.AsSpan().IndexOf("998>{0}일"u8);
+        "998>{0}월"u8.CopyTo(changed.AsSpan(line));
+        Require(UnityTextResources.Build(changed, template).AsSpan().IndexOf("998>{0}월"u8) >= 0,
+            "Updated time text was replaced by a stale translation");
+        Console.WriteLine("Passed: relocated font, time units, stale source, corrupt font and invalid header.");
+        return Convert.ToHexString(SHA256.HashData(rebuiltAsset));
+    }
     if (args.Length == 1)
     {
         Require(LocalizationJob.HasBundledMemory, "Expected the tested build to embed its translation memory");
@@ -363,6 +541,26 @@ try
         }
         string reports = Path.Combine(root, "bundled-reports");
         var knownUi = new List<(string Target, string Original, string Patched)>();
+        string updatedBundles = Environment.GetEnvironmentVariable("DNFM_TEST_UPDATED_BUNDLES");
+        string testBundles = Path.Combine(copy, "DNFM_Data", "StreamingAssets", "bundles");
+        if (!string.IsNullOrEmpty(updatedBundles))
+        {
+            var scenes = CreateFixture(root, "complete-scenes");
+            const string name = "ui_scene_perioditemlistpopupui.npk";
+            string sceneDir = Path.Combine(scenes.Game, "DNFM_Data", "StreamingAssets", "bundles");
+            Directory.CreateDirectory(sceneDir);
+            string live = Path.Combine(sceneDir, name);
+            File.Copy(Path.Combine(updatedBundles, name), live);
+            string original = Fingerprint(live);
+            var complete = LocalizationJob.Run(scenes.Game, scenes.Reports, _ => { }, _ => Mask,
+                () => File.OpenRead(scenes.Memory), prepareOnly: true, sessionMode: true);
+            Require(!complete.ImagesPending && Fingerprint(live) == original, "A scene-only batch must finish in one pass");
+            LocalizationJob.Run(scenes.Game, scenes.Reports, _ => { }, afterUpdater: true, sessionMode: true);
+            Require(Fingerprint(live) != original &&
+                LocalizationJob.RestoreSession(scenes.Game, scenes.Reports) == LocalizationJob.RestoreResult.Restored &&
+                Fingerprint(live) == original, "Completed cache promotion lost a staged scene");
+            Console.WriteLine("Passed: finished scene cache promoted, applied and restored.");
+        }
         if (Environment.GetEnvironmentVariable("DNFM_TEST_EQUIPMENT_ORIGINAL") is { Length: > 0 } resourceOriginal)
         {
             using var manifest = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
@@ -378,7 +576,44 @@ try
                     entry.GetProperty("Patched").GetString().ToUpperInvariant()));
             }
         }
+        else if (!string.IsNullOrEmpty(updatedAssets))
+        {
+            string asset = Path.Combine(copy, "DNFM_Data", "resources.assets");
+            File.Copy(updatedAssets, asset);
+            knownUi.Add((asset, Fingerprint(asset), expectedAssetHash));
+            if (!string.IsNullOrEmpty(updatedBundles))
+            {
+                Directory.CreateDirectory(testBundles);
+                foreach (var file in Directory.EnumerateFiles(updatedBundles, "*.npk"))
+                    File.Copy(file, Path.Combine(testBundles, Path.GetFileName(file)));
+            }
+        }
         LocalizationJob.Run(copy, reports, Console.WriteLine, prepareOnly: true, sessionMode: true);
+        if (!string.IsNullOrEmpty(updatedBundles))
+        {
+            using var plan = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(copy, "DNFM_Data", ".dnfm-prepared", "plan.json")));
+            foreach (var file in plan.RootElement.GetProperty("files").EnumerateArray())
+            {
+                string name = file.GetProperty("name").GetString();
+                if (!name.EndsWith(".npk")) continue;
+                knownUi.Add((Path.Combine(testBundles, name), file.GetProperty("original").GetString(),
+                    file.GetProperty("patched").GetString()));
+            }
+            foreach (string name in new[] { "ui_scene_towncustomhudbuttonui.npk", "ui_scene_townhudbuttonui.npk",
+                        "ui_scene_perioditemlistpopupui.npk", "ui_scene_unionperioditemlistpopupui.npk",
+                        "ui_scene_townhudinfoui.npk", "ui_scene_characterselectui.npk",
+                        "ui_scene_invitefriendpopupui.npk", "ui_scene_invitefriendrequestpopupui.npk",
+                        "ui_scene_superpowereventvotepopupui.npk", "ui_scene_trueorfalseeventquizhistorypopup.npk",
+                        "ui_scene_trueorfalseeventselectfalsepopup.npk",
+                        "ui_atlas_contents_invitefriendevent.npk", "ui_atlas_contents_event_newcharacterreserve05.npk",
+                        "ui_atlas_contents_event_superpowerevent.npk", "ui_atlas_contents_event_trueorfalse.npk",
+                        "ui_atlas_common.npk", "ui_atlas_contents_event_aradadvacademywinter.npk",
+                        "ui_atlas_contents_event_invitefriendevent.npk", "ui_atlas_contents_event.npk",
+                        "ui_atlas_contents_event_christmastreepleases2event.npk", "ui_atlas_contents_gearbuffevent.npk",
+                        "ui_atlas_contents_event_growthsupportevent3.npk", "ui_atlas_contents_event_mileageshopevent.npk",
+                        "ui_atlas_contents_temporaryevent.npk", "ui_scene_eventwindow_uisublayer.npk" })
+                Require(knownUi.Any(item => Path.GetFileName(item.Target) == name), $"Missing scene: {name}");
+        }
         Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Original),
             "Preparation must leave all installed UI assets at their original hashes");
         var bundled = LocalizationJob.Run(copy, reports, Console.WriteLine,
@@ -393,6 +628,18 @@ try
                 labels["UI_HUD_BUTTON_TITLE_SHOP"] == "商店" &&
                 labels["UI_HUD_BUTTON_TITLE_INVENTORY"] == "背包",
                 "Town HUD still falls back to Korean with the translated font");
+            if (!string.IsNullOrEmpty(updatedAssets))
+            {
+                var npc = ReadTownHud(copy, 15704552023686038422UL);
+                Require(labels["UI_HUD_BUTTON_TITLE_FSD"] == @"勇士\n之魂" && labels["kQuickMenu_23"] == "退出游戏" &&
+                    labels["TIME_HOURS"] == "{0}小时" && labels["TIME_DAYS"] == "{0}天" &&
+                    npc["field_name_Mannequin_package"] == "瓦尔哈拉" && npc["field_name_4115"] == "邮箱",
+                    "Incorrect town, menu or logout text on the updated client");
+                using var pending = JsonDocument.Parse(File.ReadAllBytes(bundled.Report));
+                Require(!pending.RootElement.EnumerateArray().Any(item =>
+                    item.GetProperty("resourceId").GetString() is "17095413980721061292" or "15704552023686038422"),
+                    "Updated UI and town tables still have unmatched source rows");
+            }
         }
         Require(knownUi.All(entry => Fingerprint(entry.Target) == entry.Patched), "Bundled UI files did not all apply");
         Require(LocalizationJob.RestoreSession(copy, reports) == LocalizationJob.RestoreResult.Restored &&
@@ -557,9 +804,8 @@ static byte[] Pack(byte[] data)
 
 static string Fingerprint(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 
-static Dictionary<string, string> ReadTownHud(string game)
+static Dictionary<string, string> ReadTownHud(string game, ulong hudTableId = 17095413980721061292UL)
 {
-    const ulong hudTableId = 17095413980721061292;
     const int indexRowSize = 22;
     string files = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
     byte[] index = ScriptBlockReader.Read(File.ReadAllBytes(Path.Combine(files, WindowsLocalizationPack.IndexName)));
