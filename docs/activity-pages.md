@@ -1,24 +1,6 @@
 # 活动页汉化
 
-桌面版会检查更新后的界面文字和图片。处理顺序、识别范围和报告见[桌面助手的增量处理](#桌面助手的增量处理)。下表保留 Windows App 56.5.0 / Res 56.5.107 的历史验收样本。表外的新活动也会进入扫描。
-
-| 页面 | 已核对的图集（去掉 `ui_atlas_contents_` 和 `.npk`） |
-| --- | --- |
-| 阿拉德大陆签到 | `event`，秋季背景标题、补签提示、签到按钮 |
-| 热腾腾的鲫鱼饼店 | `event_bungeoppangevent`，标题、口味、锁定状态、提示、制作按钮 |
-| 扭曲联结／阻止白斯 | `event_distortedbondevent`，标题、周数、按钮、状态 |
-| 追光的哥布林 | `event_distortedbondrewardevent`，标题、按钮、背景里的三处对话 |
-| 联盟之战 | `event_unionofclashevent`，标题、提示和按钮各状态 |
-| 冒险家们无聊时玩的游戏 | `ropeminigame`，标题、开始、状态、领取及部分游戏内提示 |
-| 积分商城 | `event_mileageshopevent`，背景标题、说明、对话和入口 |
-| 左侧「新」标签 | `temporaryevent`，活动页 `New` 节点引用的共用图片 |
-| 商店·犬夜叉特别礼包 | `shopavatarpkg_pkginuyasha`，标题、底部说明、购买促销按钮 |
-| 商店·卡娜会员 | `shop_kannamembership`，标题、权益说明、购买奖励和价格 |
-| 商店·阿拉德通行证 | `shoparadpass`，标题、皇家／终极通行证、前往按钮 |
-| 商店·月卡泰拉充能 | `packageterasupply_s6`，标题、副标题、I／II 档位和最高发放 |
-| 商店·希莫娜泰拉补给 | `shoppkgterashuffle`，标题、周／月礼包和泰拉数量 |
-
-场景包 `ui_scene_eventwindow_uisublayer.npk` 额外改了四条 UTF-8 字段，包括鲫鱼饼的两个套件统计和白斯的两条任务文案。时风 2227 的 `ec36` 和 `fa56` 里相关原图仍有韩文，本版直接以 Windows 原版图集为输入。
+桌面版会检查更新后的界面文字和图片。识别范围与报告见[桌面助手的增量处理](#桌面助手的增量处理)。
 
 ## 离线构建
 
@@ -32,7 +14,7 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 - `activity-atlas-labels.json` 保存素材名、中文、绘制方式、局部区域和配色。区域坐标以 Sprite 的左上角为原点，宽高分别归一化到 1000。独立文字用透明背景重新排字。含底图的素材只绘制目标区域。
 - `activity-atlas-pixels.json` 保存已复核的原图像素 SHA-256。程序按 Sprite 名定位，校验像素后才复用规则，只替换发生变化的 BC3 块。输出会重新解析，逐项导出 PNG。
 - `activity-scene-labels.json` 保存场景包原版 SHA-256、韩中词条和命中数。构建器检查 UTF-8 字段容量和记录边界。
-- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/config/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。当前组合包共有 24 个文件。Apply 和 Check 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
+- 两份清单都记录输入和输出哈希。合并脚本 `tools/Merge-WindowsActivityPack.ps1` 按 `tools/config/windows-localization-files.json` 将两份输出和基础 ZIP 合成默认的 `output/windows-localization-ui-labels.zip`。Apply 和 Check 读取同一份清单。见[组合包构建步骤](technical-workflow.md#5-构建现版组合包)。
 
 商店场景 `ui_scene_shopmainwindow.npk` 和 `ui_scene_shopmainwindow_uisublayer.npk` 里的文本字段（购买、免费、通行证说明、会员、泰拉说明等，共 130 处）由 `tools/config/scene/shop-scene-labels.json` 与 `Build-PrefabLabels.cjs ... --shop` 修改。规则按整条字段匹配并校验出现次数，改完用 Apply 和 Check 验证整包。
 
@@ -41,8 +23,6 @@ node tools/Build-PrefabLabels.cjs D:/DNFM output/activity-scene - --activity
 1. 运行 `tools/Check-Updated-Ui.cmd` 对比本期原版资源。按页面和可见韩文查已有规则。有场景文本命中时优先修词条。对于描边大标题、带字按钮等，沿实际场景节点引用定位 Sprite、图集和图内区域。
 2. 先跑正常构建。原图像素一致时可以复用原规则。定位到缺失或变化的素材后，用 `--review` 输出预览和拟议的像素哈希，逐项核对位置、大小、原文与状态。审核通过后只更新对应规则和像素基线。
 3. 复核普通、禁用、进行中和已领取状态。检查动态日期、数量、奖励图标和点击区。在合成背景上检查中文是否遮挡角色、图标或剩下韩文边缘。单独记录共用图标、指南插图以及未覆盖页面；进游戏后的结果另记。
-
-本次已校验离线输出。九份包的实际游戏渲染尚待测试。奖励图标上共用的「冒险团」斜标及未出现在截图中的弹窗需另行定位。
 
 ## 自动识别图里的韩文
 
@@ -74,7 +54,7 @@ node ./tools/Inventory-UiResources.cjs compare D:/DNFM output/ui-before-update.j
 python ./tools/Scan-ActivityAtlasText.py D:/DNFM output/activity-after-update --inventory output/ui-after-update.json --baseline output/activity-before-update/sprite-baseline.json
 ~~~
 
-可以用 `--atlas <文件名.npk>` 追加需要检查的资源。省略 `--inventory` 和 `--atlas` 时使用本期规则覆盖的八份图集。Windows OCR 会读取 Sprite 裁片，若资源没有 Sprite 则尝试读取独立 Texture2D。像素和尺寸一致的资源会跳过识别。
+可以用 `--atlas <文件名.npk>` 追加需要检查的资源。省略 `--inventory` 和 `--atlas` 时使用规则覆盖的图集。Windows OCR 会读取 Sprite 裁片，若资源没有 Sprite 则尝试读取独立 Texture2D。像素和尺寸一致的资源会跳过识别。
 
 `activity-ocr.json` 中 `korean` 表示 OCR 发现了韩文字形候选。`box` 是相对于原图左上角的像素坐标，顺序为左、上、右、下。先复核这些命中，再看 `reviewPriority` 为 true 的疑似按钮、标题、背景等。OCR 对艺术字、极小字和复杂背景可能漏判或误判。复核结束后保留新版 `sprite-baseline.json`，用作下一轮输入。确认需要翻译的位置后，再更新图集规则和共享安装清单。
 
@@ -157,17 +137,3 @@ pwsh -File tools/Update-LocalizationPack.ps1 -ReviewOnly `
 `tools/config/atlas/image-snapshot.json` 按资源包记录已扫描的结果。它是可移除的首装加速数据。同名文件大小或 SHA-256 不匹配就重新扫描。检查自动化时可给构建器的 `--snapshot`、`--reviewed-sprites`、`--rules`、`--baseline` 传入内容为 `{}` 的文件，并指定新的 `--ocr-cache` 和有效的 `--translation-model`。报告的 `ocr.modelLabels` 统计由翻译模型生成的标签，`ocr.reviewItems` 记录不确定的候选，`ocr.pending` 为零只表示没有排队任务。
 
 报告中的 `ocr.missingTerms` 列出两次高置信度读到相同韩文、未找到译文且未生成方案的候选词。它可能含有误识别的词或片段。核对原图后可以将整句和中文加入 `localization-terms.json`，例如 `{"축제": "庆典"}`。下次构建可以组合识别 `축제 바로가기`。补词不绕过重绘检查。用户词表也供场景文字使用，建议只放跨页面含义明确的词。没有自动联网订阅。
-
-2026-12-13 离线对照。关闭专用规则，按原图像素核对 47 个图集内的 263 张已配规则素材，使用相同本地翻译记忆和字体。首次引入行识别时有 54 张产生自动重绘，本次有 95 张。另选 24 个没有专用规则的活动、商店等图集，排除和前组像素重复的图片后，467 张候选中自动重绘从 27 张增至 38 张。两组均对自动生成的图集重新解码并核对素材有变化。一次局部重绘就计为一张，候选图也包含无字图片，不能由此推算完整汉化率。
-
-### 历史方案记录（2026-12-12）
-
-这部分是早期性能观察，现有处理方式见上文。优先保证常用界面的汉化效果和新活动的自动发现。仅凭文件名、图集类型或一次 OCR 未命中，很难判断图片是否需要汉化。
-
-候选范围内的图片只有一部分会送入 OCR。首次准备或更新后重建时，多识别无文字素材会增加计算量和临时磁盘读写，可能延长等待时间，也会占用 65 秒的 OCR 调度预算，使其他图片留到下次构建。复用有效暂存包时只需核对资源状态，无需重新识别。未生成补丁的候选图不会单独增加启动覆盖和退出还原的文件数，助手也不会在游戏期间把这些图片留在内存中。
-
-当时评估的备选方案是维护单张图片的 OCR 排除名单，目前没有启用排除名单。
-
-- 只收录处理后已确认无需汉化的图片，保留已有汉化规则。识别失败、缺少译文或暂未扫描的图片不自动加入。
-- 按图集名、图片名和原图像素指纹匹配。只有三者一致时才跳过 OCR，避免整包排除。新增图片、同名换图和名单中移除的图片仍按正常规则参与识别。
-- 验证时对比从点击「开启汉化」到「汉化已就绪」的耗时和实际 OCR 图片数，复核原有汉化结果，并测试同一图集新增图片及同名换图能否被发现。

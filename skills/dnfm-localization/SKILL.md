@@ -19,12 +19,12 @@ description: Rebuild the Korean DNFM Windows Chinese text pack, translate new an
 - 等官方更新完成，确认输入是当前版本原版资源。
 - Windows 工具共用 `tools/Resolve-GameRoot.ps1` 自动识别安装目录。固定目录可填入仓库根目录的 `settings.json`，示例见 `settings.example.json`。直接调用 Node.js 构建工具时，将解析出来的目录作为游戏路径传入。
 - **文字包入口**：[Build-Updated-Localization.cmd](../../tools/Build-Updated-Localization.cmd)。双击会调用 `tools/Build-WindowsLocalization.ps1`，使用本机 `local/translation-memory.json` 重建版本化文字包，输出到 `output/windows-localization-<版本指纹>.zip`。自动执行或需要指定游戏目录、输出路径时，直接调用同一个 PowerShell 构建脚本。
-- 译文库 `local/translation-memory.json` 的结构为「资源 ID → 文本键 → [韩文原文, 中文译文]」。构建按这三项匹配并校验格式标记。缺译和原文变化逐条写入新 ZIP 的 `pending-translations.json`，由 AI 按下节补译。译文库丢失时，可在匹配的原版构建上用 `-ArchivePath ./local/2227.zip -SaveTranslationMemory` 从时风包重新导入。
+- 译文库 `local/translation-memory.json` 的结构为「资源 ID → 文本键 → [韩文原文, 中文译文]」。构建按这三项匹配并校验格式标记。缺译和原文变化逐条写入新 ZIP 的 `pending-translations.json`，由 AI 按下节补译。本地译文库缺失时，可从[当前单文件版本](../../docs/technical-workflow.md#3-从单文件助手恢复打包输入)导出。
 - **完整组合包入口**：[技术文档第 5 节](../../docs/technical-workflow.md#5-构建现版组合包)。在文字构建之后检查字体、场景和活动素材，按共享资源清单合并并验证，再更新默认 Apply 读取的 ZIP。
 - 如果构建报索引或文字解码不兼容，检查资源布局、编码和工具中的构建偏移，以未修改的资源重新验证。保持构建与游戏安装分离。
 - 新 ZIP 的 `localization.json` 记录原版和输出哈希。用 `Test-EquipmentPatch.ps1 -VersionedPack -ArchivePath <ZIP>` 配合 `-Action Status` 或 `-Action Install` 检查或安装。新版首次使用先检查选角页及任务栏。
 - 任务栏正常、图标或 NPC 名称是方框时，先查这些 UI 用到的字体图集和该文字的字符覆盖。确定受影响的文本键后优先给这些位置保留韩文。只有同一字体的对照文本也显示异常时，再查编码路径。
-- local/translation-memory.json 是本机译文数据。保留本地副本。原始时风 2227.zip 用于初次提取，以及决定导入新增译文时。
+- local/translation-memory.json 是本机译文数据。保留本地副本。历史组合包的本地输入仅供离线维护，当前单文件版可直接用于重新发布。
 
 ### AI 补译脚本文字
 
