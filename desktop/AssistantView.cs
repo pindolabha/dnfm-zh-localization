@@ -137,12 +137,13 @@ internal sealed class AssistantView : Control
         scale = dpi / 96f;
         textScale = Math.Clamp(textPercent, 100, 225) / 100f;
         animate = motion && !theme.Contrast;
-        var old = fonts.ToArray();
-        fonts.Clear();
         Font Face(float size, bool bold = false, string family = "Microsoft YaHei UI")
         {
-            var font = new Font(family, (float)Math.Round(size * scale * textScale),
-                bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+            float pixels = (float)Math.Round(size * scale * textScale);
+            var style = bold ? FontStyle.Bold : FontStyle.Regular;
+            var cached = fonts.Find(f => f.OriginalFontName == family && f.Style == style && f.Size == pixels);
+            if (cached != null) return cached;
+            var font = new Font(family, pixels, style, GraphicsUnit.Pixel);
             fonts.Add(font);
             return font;
         }
@@ -163,7 +164,15 @@ internal sealed class AssistantView : Control
         foreach (var b in new[] { Primary, Browse, Guide }) b.SetAppearance(theme, scale);
         Browse.BackColor = theme.Surface;
         ResumeLayout();
-        foreach (var font in old) font.Dispose();
+        // WinForms can keep the previous object when two fonts compare equal.
+        // After a scale change only some sizes may have rounded to new values.
+        fonts.RemoveAll(font =>
+        {
+            foreach (Control child in Controls)
+                if (ReferenceEquals(child.Font, font)) return false;
+            font.Dispose();
+            return true;
+        });
         ShowState(state);
     }
 

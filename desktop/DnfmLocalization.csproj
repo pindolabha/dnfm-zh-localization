@@ -15,6 +15,7 @@
     <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />
     <EmbeddedResource Include="../tools/config/text/resource-labels.json" LogicalName="ResourceLabels" />
     <EmbeddedResource Include="../tools/config/text/reviewed-ui.json" LogicalName="ReviewedUi" />
+    <EmbeddedResource Include="../tools/config/text/skill-titles.json" LogicalName="SkillTitles" />
     <EmbeddedResource Include="$(ExpandedHudFontFile)" LogicalName="ExpandedHudFont" Condition="'$(ExpandedHudFontFile)' != ''" />
     <EmbeddedResource Include="$(TranslationMemoryFile)" LogicalName="BundledTranslationMemory" Condition="'$(DesktopData)' == '' and Exists('$(TranslationMemoryFile)')" />
     <EmbeddedResource Include="$(DesktopData)/*.br" Condition="'$(DesktopData)' != ''">

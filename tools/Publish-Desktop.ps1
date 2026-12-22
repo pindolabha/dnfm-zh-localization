@@ -91,7 +91,8 @@ try {
     if ($FallbackFont) {
         uv run --python 3.12 --with 'fonttools==4.61.1' python (Join-Path $PSScriptRoot 'Build-DesktopFont.py') `
             $PackPath $FallbackFont $expandedFont $TranslationMemory `
-            (Join-Path $PSScriptRoot 'config/text/reviewed-ui.json') (Join-Path $PSScriptRoot 'config/text/resource-labels.json') $eventText
+            (Join-Path $PSScriptRoot 'config/text/reviewed-ui.json') (Join-Path $PSScriptRoot 'config/text/resource-labels.json') `
+            (Join-Path $PSScriptRoot 'config/text/skill-titles.json') $eventText
         if ($LASTEXITCODE -ne 0) { throw 'UI font verification failed.' }
     } else {
         Write-Warning 'Verified Noto Sans SC Medium not installed. Using the original bundled Chinese glyph set.'

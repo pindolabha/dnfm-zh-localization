@@ -98,8 +98,21 @@ internal static class UnityTextResources
         string text;
         try { text = Utf8.GetString(obj.Slice(16, size)); }
         catch (DecoderFallbackException) { return null; }
+        string resultText = TranslateLabels(text);
+        if (resultText == null) return null;
+        byte[] translated = Utf8.GetBytes(resultText);
+        byte[] result = new byte[16 + ((translated.Length + 3) & ~3)];
+        obj[..12].CopyTo(result);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), translated.Length);
+        translated.CopyTo(result, 16);
+        return result;
+    }
+
+    internal static string TranslateLabels(string text)
+    {
         using var stream = typeof(UnityTextResources).Assembly.GetManifestResourceStream("ResourceLabels");
         var labels = JsonSerializer.Deserialize<Dictionary<string, string[]>>(stream);
+        var bySource = WindowsLocalizationPack.UniqueSources(labels);
         string[] lines = text.Split('\n');
         var seen = new Dictionary<string, int>();
         for (int i = 0; i < lines.Length; ++i)
@@ -107,7 +120,7 @@ internal static class UnityTextResources
             int split = lines[i].IndexOf('>');
             if (split <= 0) continue;
             string key = lines[i][..split].TrimStart('\uFEFF');
-            if (labels.ContainsKey(key) && !seen.TryAdd(key, i)) seen[key] = -1;
+            if (key.Length > 0 && key.All(char.IsAsciiDigit) && !seen.TryAdd(key, i)) seen[key] = -1;
         }
         int changed = 0;
         foreach ((string key, int index) in seen)
@@ -116,19 +129,21 @@ internal static class UnityTextResources
             string line = lines[index];
             string prefix = line[..(line.IndexOf('>') + 1)];
             string cr = line.EndsWith('\r') ? "\r" : "";
-            var pair = labels[key];
-            if (line != prefix + pair[0] + cr) continue;
-            lines[index] = prefix + pair[1] + cr;
+            string source = line[prefix.Length..^cr.Length];
+            string target;
+            // A new numeric ID can reuse a complete unambiguous label. Existing
+            // IDs still require their own original, and duplicate IDs stay untouched.
+            if (labels.TryGetValue(key, out var pair))
+            {
+                if (source != pair[0]) continue;
+                target = pair[1];
+            }
+            else if (!bySource.TryGetValue(source, out target) || target == null) continue;
+            lines[index] = prefix + target + cr;
             changed++;
         }
-        if (changed == 0) return null;
-        byte[] translated = Utf8.GetBytes(string.Join('\n', lines));
-        byte[] result = new byte[16 + ((translated.Length + 3) & ~3)];
-        obj[..12].CopyTo(result);
-        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), translated.Length);
-        translated.CopyTo(result, 16);
         DebugDiagnostics.Log($"UI dnf.str: {changed} verified rows");
-        return result;
+        return changed == 0 ? null : string.Join('\n', lines);
     }
 
     internal static byte[] Build(byte[] original, byte[] template)

@@ -97,7 +97,7 @@ internal static partial class LocalizationJob
             }
             else memoryHash = Guid.NewGuid().ToString("N");
             string generatorId = Digest(Encoding.UTF8.GetBytes(ScriptFormatRevision + memoryHash + ResourceHash("FontFallback") +
-                (reviewed == null ? "-" : ResourceHash("ReviewedUi"))));
+                (reviewed == null ? "-" : ResourceHash("ReviewedUi") + ResourceHash("SkillTitles"))));
             string fontPath = UiPath(game, EquipmentName);
             string fontStamp = sessionMode && File.Exists(fontPath) ? BuildStamp(fontPath) : "-";
             string preparedKey = Digest(Encoding.UTF8.GetBytes(generatorId + (imageInputs?.Key ?? "-") +

@@ -37,6 +37,7 @@ GameSession.FindProcesses = name =>
 try
 {
     var assembly = typeof(LocalizationJob).Assembly;
+    CheckAppearanceRefresh(assembly);
     var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToDictionary(a => a.Key, a => a.Value);
     foreach (var name in assembly.GetManifestResourceNames())
     {
@@ -44,6 +45,26 @@ try
         Require(metadata.TryGetValue("LocalizationHash." + name, out var hash) &&
             hash == Convert.ToHexString(SHA256.HashData(stream)), $"Published resource identity differs for {name}");
     }
+    const string elementRows = "\uFEFF557>수속성 강화\r\n664>명속성 강화\n1158>화속성 강화 {0}\r\n" +
+        "329001>수속성 강화 {0}\n329002>암속성 강화";
+    Require(UnityTextResources.TranslateLabels(elementRows) ==
+        "\uFEFF557>冰属性强化\r\n664>光属性强化\n1158>火属性强化 {0}\r\n329001>冰属性强化 {0}\n329002>暗属性强化",
+        "Repeated and rekeyed element labels must retain the BOM, line breaks and value placeholders");
+    Require(UnityTextResources.TranslateLabels("557>명속성 강화\n329001>수속성 강화\n329001>화속성 강화\n" +
+        "329002>수속성 강화 {1}\nlabel>화속성 강화\n329003>화속성 강화 추가") == null,
+        "Changed, duplicate, nonnumeric or partial rows must not reuse an enchantment label");
+
+    const string titleSample = "<special=`추가 조작`><skilllink=905>疾风打</skilllink></special>" +
+        @"\n<special=`1초 충전`><color=#e99920><float1>%%</color></special>";
+    Require(WindowsLocalizationPack.TranslateSkillTitles(titleSample) ==
+        "<special=`追加操作`><skilllink=905>疾风打</skilllink></special>" +
+        @"\n<special=`蓄力1秒`><color=#e99920><float1>%%</color></special>",
+        "Skill subtitles lost a link, color, number or line break");
+    const string unknownTitle = "<special=`추가 조작 99`>추가 조작<link=`추가 조작`>原文</link></special>";
+    Require(WindowsLocalizationPack.TranslateSkillTitles(unknownTitle) == unknownTitle,
+        "Only approved complete special titles may change");
+    Console.WriteLine("Passed: elemental enchantments, changed and duplicate IDs, linked and numbered skill titles.");
+
     var applied = CreateFixture(root, "apply");
     // A live guard used to see only script/executable updates. Check a file
     // arrival, in-place update and retirement without touching the script.
@@ -627,6 +648,13 @@ try
             rebuiltAsset.AsSpan().IndexOf("1061>{0}天 {1}小时 {2}分\r\n"u8) >= 0 &&
             rebuiltAsset.AsSpan().IndexOf("6652>[{0}] 套装效果\r\n"u8) >= 0,
             "Moved resources lost time units or equipment names");
+        Require(rebuiltAsset.AsSpan().IndexOf("557>冰属性强化\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("660>火属性强化\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("664>光属性强化\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("1159>冰属性强化 {0}\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("1160>暗属性强化 {0}\r\n"u8) >= 0 &&
+            rebuiltAsset.AsSpan().IndexOf("1161>光属性强化 {0}\r\n"u8) >= 0,
+            "Enchantment card and equipped stat labels must both be localized");
         Expect<InvalidDataException>(() => UnityTextResources.Build([.. original, 0], template));
         Expect<InvalidDataException>(() => UnityTextResources.Build(original[..40], template));
         byte[] unknown = (byte[])original.Clone();
@@ -745,6 +773,18 @@ try
                 "Town HUD still falls back to Korean with the translated font");
             if (!string.IsNullOrEmpty(updatedAssets))
             {
+                var skillText = ReadTownHud(copy, 3581813010790274758UL);
+                var mastery = skillText["mp3_BigWeaponMastery_explain"];
+                Require(mastery.Contains("[通用]") && mastery.Contains("[装备念珠时]") &&
+                    mastery.Contains("[装备战斧时]") && mastery.Contains("物理、魔法攻击力增加率") &&
+                    mastery.Split("<float1>").Length == 6 && mastery.Split("%%").Length == 6 &&
+                    skillText["mp3_BigWeaponMastery_flavorTxt"].Contains("念珠和战斧") &&
+                    skillText["mp3_ChargeWeapon_explain"].Contains("<skilllink=905>疾风打</skilllink>") &&
+                    skillText["mp3_TheBest7Hit_Ex_name"] == skillText["mp3_TheBest7Hit_name"] + "强化",
+                    "The Exorcist skill descriptions or dynamic stats were not installed correctly");
+                foreach (var (key, value) in skillText)
+                    Require(!value.Any(c => c is >= '가' and <= '힣'), $"Korean remains in skill entry {key}");
+                Console.WriteLine($"Verified {skillText.Count} localized skill rows, including section titles.");
                 var npc = ReadTownHud(copy, 15704552023686038422UL);
                 Require(labels["UI_HUD_BUTTON_TITLE_FSD"] == @"勇士\n之魂" && labels["kQuickMenu_23"] == "退出游戏" &&
                     labels["TIME_HOURS"] == "{0}小时" && labels["TIME_DAYS"] == "{0}天" &&
@@ -946,6 +986,50 @@ static byte[] Pack(byte[] data)
 }
 
 static string Fingerprint(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+
+static void CheckAppearanceRefresh(Assembly assembly)
+{
+    // Isolate WinForms' synchronization context from the async guard tests.
+    Exception error = null;
+    var thread = new Thread(() =>
+    {
+        try
+        {
+            using var stream = assembly.GetManifestResourceStream("AssistantIcon");
+            using var icon = new System.Drawing.Icon(stream);
+            using var view = new AssistantView(icon);
+            view.ShowState(new(true, false, @"D:\DNFM", false, false, true, true,
+                "汉化完成。现在可以正常启动游戏。", StatusTone.Success));
+
+            int Refresh(int dpi, int percent, bool dark = false, bool contrast = false)
+            {
+                view.SetAppearance(AssistantTheme.For(dark, contrast), dpi, percent, motion: false);
+                int width = view.IdealWidth;
+                int height = view.Measure(width, arrange: true);
+                view.Size = new System.Drawing.Size(width, height);
+                foreach (System.Windows.Forms.Control child in view.Controls)
+                    Require(child.Font.Height > 0, "A control kept a disposed font");
+                using var image = new System.Drawing.Bitmap(width, height);
+                view.DrawToBitmap(image, view.ClientRectangle);
+                return height;
+            }
+
+            int baseline = Refresh(96, 100);
+            Require(Refresh(96, 100) == baseline && Refresh(96, 100, dark: true) == baseline,
+                "Settings and theme notifications changed the layout at the same scale");
+            // Rounding changes the title but leaves some button fonts unchanged.
+            Refresh(96, 103, contrast: true);
+            Require(Refresh(144, 125) > baseline && Refresh(96, 100) == baseline,
+                "A DPI and text scale round trip invalidated the view");
+        }
+        catch (Exception ex) { error = ex; }
+    });
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+    if (error != null) throw new InvalidOperationException("Appearance refresh failed", error);
+    Console.WriteLine("Passed: idle settings refresh, theme, DPI and partial font changes.");
+}
 
 static Dictionary<string, string> ReadTownHud(string game, ulong hudTableId = 17095413980721061292UL)
 {

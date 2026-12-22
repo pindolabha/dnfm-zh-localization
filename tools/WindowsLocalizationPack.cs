@@ -15,6 +15,7 @@ public static class WindowsLocalizationPack
     private const int RowSize = 22;
     private const int PackSize = 3161088;
     private const ulong CommonTableId = 17095413980721061292UL;
+    private const ulong SkillTableId = 3581813010790274758UL;
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     private static readonly Regex Hangul = new Regex(@"[\uAC00-\uD7A3]");
     private static readonly Regex Han = new Regex(@"[\u3400-\u9FFF]");
@@ -94,6 +95,32 @@ public static class WindowsLocalizationPack
         BitConverter.TryWriteBytes(block.AsSpan(block.Length - 4), bytes.Length);
         return block;
     }
+
+    // A translated skill description can still contain Korean section headings.
+    // Only replace whole, reviewed captions after the original token check passes.
+    private static readonly Lazy<Dictionary<string, string>> SkillTitles = new(() =>
+    {
+        using var input = typeof(WindowsLocalizationPack).Assembly.GetManifestResourceStream("SkillTitles");
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (input == null) return titles;
+        var caption = new Regex(@"\A(?:[\p{L}0-9 .:：·!~-]|\\n)+\z");
+        var layout = new Regex(@"[0-9]+(?:\.[0-9]+)?|\\n");
+        foreach (var pair in JsonSerializer.Deserialize<string[][]>(input))
+        {
+            if (pair is not [string source, string target] ||
+                !caption.IsMatch(source) || !caption.IsMatch(target) ||
+                !Hangul.IsMatch(source) || !Han.IsMatch(target) || Hangul.IsMatch(target) ||
+                !layout.Matches(source).Select(m => m.Value).SequenceEqual(layout.Matches(target).Select(m => m.Value)) ||
+                !titles.TryAdd($"<special=`{source}`>", $"<special=`{target}`>"))
+                throw new InvalidDataException("Invalid skill title translation.");
+        }
+        return titles;
+    });
+
+    internal static string TranslateSkillTitles(string text) =>
+        text.Contains("<special=`", StringComparison.Ordinal) && Hangul.IsMatch(text)
+            ? Tokens.Replace(text, m => SkillTitles.Value.GetValueOrDefault(m.Value, m.Value))
+            : text;
 
     private static string[] GetTokens(string value) => Tokens.Matches(value)
         .Select(match => GetTokenShape(match.Value)).ToArray();
@@ -214,7 +241,7 @@ public static class WindowsLocalizationPack
 
     // New keys often carry text already reviewed elsewhere in the same table.
     // Never choose between conflicting translations or infer a match from a partial string.
-    private static Dictionary<string, string> UniqueSources(Dictionary<string, string[]> saved)
+    internal static Dictionary<string, string> UniqueSources(Dictionary<string, string[]> saved)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in saved.Values)
@@ -440,6 +467,7 @@ public static class WindowsLocalizationPack
                     retained++;
                     return match.Value;
                 }
+                if (id == SkillTableId && reviewed != null) after = TranslateSkillTitles(after);
                 approved?.TryAdd(key, new[] { before, after });
                 if (originalTextKeys != null && originalTextKeys.Contains(key))
                 {
