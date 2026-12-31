@@ -10,8 +10,8 @@ from image_checks import render_checked
 from image_patterns import compound
 from image_reuse import evidence
 from korean_lines import compact, expanded
-from ocr_consensus import resolve
-from offline_translation import HANGUL, eligible, lookup_label
+from ocr_consensus import read_dialogue_row, resolve
+from offline_translation import HANGUL, complete_line, conversational_line, eligible, lookup_label
 from ui_translation import compositional_label, translate_ui
 
 
@@ -233,6 +233,67 @@ def _logo_prefix(hits, box, text):
     return None
 
 
+def _dialogue(image, hits, glossary, reader):
+    """Handle two rows of plain transparent lettering as speech, not a panel."""
+    w, h = image.size
+    if not (30 <= h <= 142 and 1.5*h <= w <= 7*h and len(hits) >= 2):
+        return None
+    mid = h//2
+    alpha = image.getchannel("A")
+    if alpha.crop((0, mid-1, w, mid+1)).getextrema()[1] > 96:
+        return None
+    if sum(alpha.histogram()[:64]) < w*h*.56:
+        return None
+    if any(not re.fullmatch(r"[가-힣 ,.!?~]+", s) for s, _, _ in hits):
+        return None
+    if not any(HANGUL.search(s) and score >= .8 for s, score, _ in hits):
+        return None
+    # A reliable reading may replace the whole layer only if every visible
+    # component is accounted for and the ink is a single foreground colour.
+    import numpy as np
+    pixels = np.asarray(image)
+    solid = pixels[pixels[:, :, 3] >= 160, :3]
+    if len(solid) < 24 or np.ptp(np.percentile(solid, [2,98], axis=0), axis=0).max() > 65:
+        return None
+    rows = []
+    for y, b in ((0, mid), (mid, h)):
+        pieces = [(s, c, box) for s, c, box in hits if y <= (box[1]+box[3])/2 < b]
+        if not any(HANGUL.search(s) and c >= .8 for s, c, _ in pieces):
+            return None
+        if any(t < y-2 or v > b+2 for _, _, (_, t, _, v) in pieces):
+            return None
+        left = min(box[0] for _,_,box in pieces)
+        right = max(box[2] for _,_,box in pieces)
+        band = image.crop((0,y,w,b))
+        visible = band.getchannel("A").point(lambda a: 255 if a >= 100 else 0).getbbox()
+        # Permit one narrow glyph missed at the start/end, only on a row
+        # confirmed in full by several independent recognition passes below.
+        margin = max(7, round((b-y)*.70))
+        if not visible or visible[0] < left-margin or visible[2] > right+margin:
+            return None
+        if abs(visible[0]+visible[2]-w) > w*.19 or visible[3]-visible[1] < (b-y)*.52:
+            return None
+        line = read_dialogue_row(band, reader, pieces)
+        if not line or _known(line, glossary):
+            return None
+        rows.append(line)
+    first, second = rows
+    whole = first + " " + second
+    if not (conversational_line(whole) or conversational_line(first) or conversational_line(second)):
+        return None
+    if complete_line(first) and complete_line(second):
+        return [dict(source=text, translation=None, style="detected", erase="alpha",
+                     engine="detector-model", box=box)
+                for text, box in zip(rows, ([0,0,w,mid], [0,mid,w,h]))]
+    # An unfinished first row needs the predicate on the second. Never join
+    # distinct sentences or two independent controls into a single command.
+    if (not re.search(r"(?:[을를은는이가도]|랑|하고|에서|으로|한테|처럼|보다)$", first)
+            or not complete_line(whole)):
+        return None
+    return [dict(source=whole, translation=None, style="detected", erase="alpha",
+                 engine="detector-model", wrap=True, box=[0,0,w,h])]
+
+
 def proposals(image, glossary, detector, reader, previous=(), hits=None, sprite=""):
     if hits is None:
         hits = find_lines(image, detector, reader)
@@ -250,7 +311,11 @@ def proposals(image, glossary, detector, reader, previous=(), hits=None, sprite=
         models = getattr(glossary, "models", None)
         banner = heading(image, hits, detector, reader, ui_phrases(), models[2] if models else None, glossary)
         if banner:
-            return [banner], []
+            subtitles = banner.pop("subtitleLabels", [])
+            unresolved = banner.pop("unresolvedSubtitle", [])
+            return [banner, *subtitles], unresolved
+    if not previous and (dialogue := _dialogue(image, hits, glossary, reader)):
+        return dialogue, []
     # Decorations beside text and stylized numerals can merge into the
     # first pass. Re-detect at a different scale, keeping the better label.
     small_print = any(b[3]-b[1] <= 17 and HANGUL.search(t) and score >= .6 for t, score, b in hits)

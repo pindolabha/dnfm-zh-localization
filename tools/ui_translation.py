@@ -113,6 +113,8 @@ def _preserves_actions(source, result, glossary):
 def _valid(source, result, words, glossary=None):
     if not result or not safe_translation(source, result):
         return False
+    if _formal_possessive(source) and not ("他们" in result and "我" in result):
+        return False
     if re.search(r"([㐀-鿿]{2,10})\1", result):
         return False
     counts = Counter(target for _, _, target in words)
@@ -154,8 +156,23 @@ def _probes(source, words):
     return [(source[:left] + src + tail, dst) for src, dst in examples]
 
 
+def _formal_possessive(source):
+    """Expand an informal comparison without dropping either possessor.
+
+    OCR often loses the short stroke distinguishing ㅒ and ㅐ. Only
+    normalize in a parallel construction with an explicit second owner.
+    """
+    match = re.fullmatch(r"(걔들|얘들|쟤들|재들) ([가-힣]{1,10}?)(?:이랑|랑) "
+                         r"((?:내|제|우리) \2[을를] .+)", source)
+    if not match:
+        return None
+    _, noun, other = match.groups()
+    particle = "과" if (ord(noun[-1])-0xac00) % 28 else "와"
+    return f"그들의 {noun}{particle} {other}"
+
+
 def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
-    """Retry only sentences for which the model mistranslated a known term.
+    """Protect known terms, then validate any alternative against the source.
 
     Never replace a guessed word in the Chinese result. Translate the surrounding
     Korean with protected slots, require every marker exactly once and in order,
@@ -190,7 +207,33 @@ def translate_ui(sources, translator, glossary, phrases, *, modifiers=()):
             if (len(copies) == 2 and copies[0] == copies[1] and _valid(source, copies[0], words, glossary)
                     and consistent_terms(source, copies[0], phrases)):
                 result[source] = copies[0]
-    return translator.confirm(result) if isinstance(translator, OfflineTranslator) else result
+    if not isinstance(translator, OfflineTranslator):
+        return result
+    confirmed = translator.confirm(result)
+    # Additional candidates must pass all the same checks against the original
+    # text, including reverse scoring, regardless of how they were generated.
+    for index in range(2):
+        retry = {}
+        for source in unique:
+            options = translator.alternatives.get(source, ())
+            if source in confirmed or index >= len(options):
+                continue
+            candidate = options[index]
+            if (_valid(source, candidate, anchors(source, glossary, phrases), glossary)
+                    and consistent_terms(source, candidate, phrases)):
+                retry[source] = candidate
+        confirmed.update(translator.confirm(retry))
+    expanded = {s: text for s in unique if s not in confirmed and (text := _formal_possessive(s))}
+    if expanded:
+        indirect = translator.translate(list(expanded.values()))
+        retry = {}
+        for source, text in expanded.items():
+            candidate = indirect.get(text)
+            if (_valid(source, candidate, anchors(source, glossary, phrases), glossary)
+                    and consistent_terms(source, candidate, phrases)):
+                retry[source] = candidate
+        confirmed.update(translator.confirm(retry))
+    return confirmed
 
 
 def _action_label(source, glossary):

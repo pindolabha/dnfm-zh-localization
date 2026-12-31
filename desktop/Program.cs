@@ -48,6 +48,14 @@ internal sealed class MainForm : Form
     private StatusTone statusTone;
     private int lastDpi, lastPercent;
     private bool restoring;
+    private bool watchingGame;
+    private string handoffSnapshot;
+    private bool watchForDelayedGame;
+    private PauseReason pause;
+    private long waitUntilIdle;
+    private string pauseDetail;
+    private const int HandoffGraceMilliseconds = 1200;
+    private CancellationTokenSource preparation;
     private readonly System.Windows.Forms.Timer guardTimer = new() { Interval = LaunchPollMilliseconds };
     private readonly GuardSchedule guard = new();
     private readonly Icon appIcon = new(typeof(MainForm).Assembly.GetManifestResourceStream("AssistantIcon"));
@@ -65,7 +73,7 @@ internal sealed class MainForm : Form
     private DateTime sessionLaunchDeadline;
     private bool sessionSawGame;
     private LocalizationJob.PreparedBuild preparedBuild;
-    private const string ReadyMessage = "汉化完成。现在可以正常启动游戏。";
+    private const string ReadyMessage = "汉化已应用，游戏退出后会自动还原。";
     private readonly string Reports;
 
     internal MainForm(string reports = null)
@@ -126,7 +134,7 @@ internal sealed class MainForm : Form
         tray.BalloonTipClicked += (_, _) => ShowWindow();
         FormClosing += (_, e) =>
         {
-            if (e.CloseReason == CloseReason.UserClosing && !quitting && (enabled || applying))
+            if (e.CloseReason == CloseReason.UserClosing && !quitting && (enabled || applying || pause != PauseReason.None))
             {
                 e.Cancel = true;
                 hiddenInTray = true;
@@ -139,6 +147,7 @@ internal sealed class MainForm : Form
 
     private void ShowGuide(bool notices)
     {
+        if (pause != PauseReason.None) return;
         var work = Screen.FromControl(this).WorkingArea;
         using var dialog = new Form
         {
@@ -274,6 +283,12 @@ internal sealed class MainForm : Form
 
     private async Task EnableAsync()
     {
+        if (pause != PauseReason.None || applying) return;
+        if (GameSession.IsRunning("NGM64") || (watchForDelayedGame && GameSession.IsRunning("DNFM")))
+        {
+            PauseGuard(PauseReason.Updated);
+            return;
+        }
         if (GameDirectory.Verify(gamePath) is not { } game)
         {
             gamePath = null;
@@ -346,6 +361,11 @@ internal sealed class MainForm : Form
 
     private void StartGuard()
     {
+        pause = PauseReason.None;
+        watchForDelayedGame = false;
+        handoffSnapshot = null;
+        sessionSawGame = false;
+        sessionLaunchDeadline = DateTime.MinValue;
         preparedBuild = null;
         enabled = true;
         prepared = false;
@@ -357,45 +377,91 @@ internal sealed class MainForm : Form
         guardTimer.Start();
     }
 
+    private bool HandoffUnchanged(string game)
+    {
+        try { return GameSession.ObserveResources(game) == handoffSnapshot; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private async Task CheckGuardAsync()
     {
-        if (!enabled) return;
+        if (IsDisposed) return;
+        if (!enabled && pause == PauseReason.None)
+        {
+            // A slow client may appear after the launcher has already exited.
+            // Keep this check read-only. Only a manual click can arm the guard.
+            if (watchForDelayedGame && !applying && (GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM")))
+                PauseGuard(PauseReason.Updated);
+            return;
+        }
         string game = gamePath;
         DebugDiagnostics.Observe(game);
-        if (applying) return;
-        if (LocalizationJob.HasSession(game, Reports))
+        if (applying)
         {
-            using var running = GameSession.FindRunningProcess("DNFM");
-            if (running != null)
-            {
-                sessionSawGame = true;
-                guardTimer.Stop();
-                try { await running.WaitForExitAsync(); }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-                {
-                    // A higher-integrity client may deny a wait handle. Keep the polling fallback.
-                    if (!IsDisposed && enabled)
-                    {
-                        guardTimer.Interval = InGamePollMilliseconds;
-                        guardTimer.Start();
-                    }
-                    return;
-                }
-                if (IsDisposed || !enabled) return;
-                guardTimer.Interval = LaunchPollMilliseconds;
-                guardTimer.Start();
-                await CheckGuardAsync();
-                return;
-            }
-            guardTimer.Interval = LaunchPollMilliseconds;
-            if ((sessionSawGame || DateTime.UtcNow >= sessionLaunchDeadline) && !GameSession.IsRunning("NGM64"))
-                await RestoreAfterSessionAsync(game);
+            if (enabled && preparation != null &&
+                (GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM")))
+                PauseGuard(PauseReason.Updated);
             return;
         }
         var updater = GameSession.ObserveUpdater();
         bool updating = updater.Running;
+        bool active = LocalizationJob.HasSession(game, Reports);
+        if (pause != PauseReason.None)
+        {
+            bool gameOpen = GameSession.IsRunning("DNFM");
+            if (updating || gameOpen || !active || Environment.TickCount64 < waitUntilIdle)
+                ShowPause(updating, gameOpen);
+            else await RestoreAfterSessionAsync(game);
+            return;
+        }
+        if (active)
+        {
+            // A hidden updater can resume downloading after a normal handoff.
+            // Continue checking until it exits, including the final poll.
+            if ((updating && (handoffSnapshot == null || updater.HasWindow)) ||
+                (handoffSnapshot != null && !HandoffUnchanged(game)))
+            {
+                PauseGuard(PauseReason.Updated);
+                return;
+            }
+            if (!updating) handoffSnapshot = null;
+            if (watchingGame)
+            {
+                guardTimer.Interval = updating ? UpdaterPollMilliseconds : InGamePollMilliseconds;
+                return;
+            }
+            using var running = GameSession.FindRunningProcess("DNFM");
+            if (running != null)
+            {
+                sessionSawGame = true;
+                watchingGame = true;
+                // Retain a slow updater check while waiting for the precise exit event.
+                guardTimer.Interval = updating ? UpdaterPollMilliseconds : InGamePollMilliseconds;
+                try { await running.WaitForExitAsync(); }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // A higher-integrity client can deny a wait handle. Keep polling.
+                    return;
+                }
+                finally { watchingGame = false; }
+                if (IsDisposed || (!enabled && pause == PauseReason.None)) return;
+                guardTimer.Interval = LaunchPollMilliseconds;
+                await CheckGuardAsync();
+                return;
+            }
+            guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
+            if ((sessionSawGame || DateTime.UtcNow >= sessionLaunchDeadline) && !updating)
+                await RestoreAfterSessionAsync(game);
+            return;
+        }
         guardTimer.Interval = updating ? UpdaterPollMilliseconds : LaunchPollMilliseconds;
-        var observed = updating ? null : GameSession.ObserveResources(game);
+        string observed;
+        try { observed = GameSession.ObserveResources(game); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            PauseGuard(PauseReason.Rejected);
+            return;
+        }
         if (!updating && guard.IsSettled(observed)) return;
         bool playing = GameSession.IsRunning("DNFM");
         var decision = guard.Observe(updating, playing, observed, updater.HasWindow);
@@ -403,18 +469,26 @@ internal sealed class MainForm : Form
         switch (decision)
         {
             case GuardSchedule.Action.None: return;
+            case GuardSchedule.Action.RequireRestart:
+                PauseGuard(PauseReason.Updated);
+                return;
             case GuardSchedule.Action.WaitForUpdater:
+                if (!guard.Armed)
+                {
+                    PauseGuard(PauseReason.Updated);
+                    return;
+                }
                 prepared = false;
                 retryAfter = DateTime.MinValue;
-                UpdateButtons();
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
+                const string checking = "正在等待官方启动器检查更新…";
+                if (statusMessage != checking)
+                {
+                    UpdateButtons();
+                    SetStatus(checking);
+                }
                 return;
             case GuardSchedule.Action.WaitForGame:
-                prepared = false;
-                preparedBuild = null;
-                retryAfter = DateTime.MinValue;
-                UpdateButtons();
-                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", StatusTone.Warning);
+                PauseGuard(PauseReason.Rejected);
                 return;
         }
         bool afterUpdater = decision == GuardSchedule.Action.RefreshAfterUpdater;
@@ -426,6 +500,8 @@ internal sealed class MainForm : Form
             preparedBuild = null;
         }
         if (DateTime.UtcNow < retryAfter) return;
+        using var cancel = preparing ? new CancellationTokenSource() : null;
+        preparation = cancel;
         applying = true;
         DebugDiagnostics.Log($"REFRESH start afterUpdater={afterUpdater} beforeGame={beforeGame} game={playing}");
         UpdateButtons();
@@ -436,34 +512,23 @@ internal sealed class MainForm : Form
             {
                 if (applying && !IsDisposed && enabled && game == gamePath) SetStatus(message);
             });
+            long launchRevision = GameSession.ResourceRevision;
             var result = await LocalizationWorker.RunAsync(new(game, Reports, AfterUpdater: afterUpdater,
-                BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: preparing), progress.Report);
+                BeforeGame: beforeGame, Prepared: preparedBuild, PrepareOnly: preparing), progress.Report,
+                cancel?.Token ?? default, launchSnapshot: preparing ? null : observed);
+            if (!enabled || pause != PauseReason.None) return;
             var outcome = result.Outcome;
             string snapshot = GameSession.ObserveResources(game);
-            if (preparing && (snapshot != observed || GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM")))
+            if (launchRevision != GameSession.ResourceRevision ||
+                (preparing && (snapshot != observed || GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM"))))
             {
-                guard.Reset();
-                SetStatus("环境已变化，请关闭游戏和更新器，助手会重新检查汉化资源。", StatusTone.Warning);
+                PauseGuard(PauseReason.Updated);
                 return;
             }
+            // A rejected launch never enters the automatic preparation/retry path.
             if (outcome == null)
             {
-                if (afterUpdater)
-                {
-                    // The updater can legitimately replace a stamped file.
-                    // Never apply an obsolete batch. Stay armed and rebuild
-                    // after both the client and the updater are idle.
-                    guard.Reset();
-                    prepared = false;
-                    preparedBuild = null;
-                    retryAfter = DateTime.UtcNow.AddSeconds(1);
-                    SetStatus("预备资源已失效。游戏和更新器退出后会自动重新准备。", StatusTone.Warning);
-                }
-                else
-                {
-                    retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                    SetStatus("等待可应用的预备资源。");
-                }
+                PauseGuard(PauseReason.Rejected);
                 return;
             }
             prepared = outcome.Summary is { ChangedRows: > 0, FallbackRows: 0 };
@@ -476,19 +541,18 @@ internal sealed class MainForm : Form
             {
                 sessionLaunchDeadline = DateTime.UtcNow.AddSeconds(20);
                 sessionSawGame = gameSeen;
+                handoffSnapshot = beforeGame && GameSession.IsRunning("NGM64") ? snapshot : null;
                 retryAfter = DateTime.MinValue;
                 DebugDiagnostics.Log($"SESSION applied gameSeen={sessionSawGame}");
             }
             else if (!beforeGame && GameSession.IsRunning("NGM64"))
             {
-                guard.UpdaterStarted();
-                prepared = false;
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
+                PauseGuard(PauseReason.Updated);
                 return;
             }
             string readyMessage = preparing
                 ? "请从官方启动器进入游戏，助手会在后台运行。"
-                : gameSeen ? "已写回汉化。本局已加载的文字不会立即切换。" : ReadyMessage;
+                : playing ? "汉化已应用。若仍显示韩文，请退出游戏后重新启动。" : ReadyMessage;
             SetStatus(prepared ? readyMessage : "当前版本没有可应用的汉化。", prepared ? StatusTone.Success : StatusTone.Warning);
             if (prepared && !Visible)
                 tray.ShowBalloonTip(3000, "DNFM 汉化助手", readyMessage, ToolTipIcon.Info);
@@ -498,24 +562,20 @@ internal sealed class MainForm : Form
             DebugDiagnostics.Log($"REFRESH failed: {ex}");
             Trace.TraceError("Guard refresh failed: {0}", ex);
             prepared = false;
-            if (beforeGame)
+            if (pause != PauseReason.None) return;
+            if (!preparing)
             {
-                retryAfter = DateTime.UtcNow.AddMilliseconds(750);
-                SetStatus("游戏资源暂不可替换，等待下一次检查。", StatusTone.Warning);
+                PauseGuard(PauseReason.Rejected);
+                return;
             }
-            else if (GameSession.IsRunning("NGM64"))
+            if (GameSession.IsRunning("NGM64") || GameSession.IsRunning("DNFM"))
             {
-                guard.UpdaterStarted();
-                retryAfter = DateTime.MinValue;
-                SetStatus("正在等待官方更新完成，不会修改游戏文件。");
+                PauseGuard(PauseReason.Updated);
+                return;
             }
-            else if (!afterUpdater && GameSession.IsRunning("DNFM"))
+            if (LocalizationWorker.IsMemoryPressure(ex))
             {
-                SetStatus("本次启动已进入游戏，退出后会自动准备汉化。", StatusTone.Warning);
-            }
-            else if (LocalizationWorker.IsMemoryPressure(ex))
-            {
-                retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
+                retryAfter = DateTime.UtcNow.AddSeconds(10);
                 SetStatus("系统暂时无法分配内存，将自动重试并复用已保存的进度。", StatusTone.Warning);
             }
             else if (ex is LocalizationJob.ImagePreparationException)
@@ -526,23 +586,24 @@ internal sealed class MainForm : Form
             }
             else if (ex is InvalidDataException)
             {
-                guard.Settle(GameSession.ObserveResources(game), prepared: false);
-                SetStatus(ex.Message.Split(['\r', '\n'], 2)[0], StatusTone.Warning);
+                PauseGuard(PauseReason.Rejected, ex.Message.Split(['\r', '\n'], 2)[0]);
             }
             else if (ex is IOException)
             {
-                retryAfter = DateTime.UtcNow.AddSeconds(afterUpdater ? 1 : 10);
+                retryAfter = DateTime.UtcNow.AddSeconds(10);
                 SetStatus("暂时无法写入汉化文件，将自动重试。", StatusTone.Warning);
             }
             else
             {
-                guard.Settle(GameSession.ObserveResources(game), prepared: false);
-                SetStatus("当前版本无法应用汉化，等待游戏更新。", StatusTone.Warning);
+                PauseGuard(PauseReason.Rejected);
             }
         }
         finally
         {
+            preparation = null;
             applying = false;
+            if (pause != PauseReason.None)
+                ShowPause(GameSession.IsRunning("NGM64"), GameSession.IsRunning("DNFM"));
             UpdateButtons();
         }
         if (prepared) ReleaseIdleMemory();
@@ -558,39 +619,41 @@ internal sealed class MainForm : Form
         SetStatus("正在还原游戏原版资源…");
         try
         {
-            IProgress<string> progress = new Progress<string>(message => SetStatus(message));
-            var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true), progress.Report);
+            IProgress<string> progress = new Progress<string>(message =>
+            {
+                if (!IsDisposed && restoring && pause == PauseReason.None) SetStatus(message);
+            });
+            var worker = await LocalizationWorker.RunAsync(new(game, Reports, Restore: true,
+                Rearm: pause == PauseReason.None), progress.Report);
             var result = worker.Restored;
             sessionSawGame = false;
-            sessionLaunchDeadline = DateTime.MinValue;
-            if (result == LocalizationJob.RestoreResult.Changed)
+            handoffSnapshot = null;
+            sessionLaunchDeadline = retryAfter = DateTime.MinValue;
+            if (result == LocalizationJob.RestoreResult.Changed) pause = PauseReason.Updated;
+            if (pause != PauseReason.None || result == LocalizationJob.RestoreResult.NeedsPreparation)
             {
-                enabled = prepared = false;
-                preparedBuild = null;
-                guardTimer.Stop();
-                ShowWindow();
-                SetStatus("游戏文件已变化，未覆盖；请重新开启汉化。", StatusTone.Warning);
+                PauseGuard(pause == PauseReason.None ? PauseReason.Rejected : pause);
+                return;
             }
-            else
-            {
-                prepared = preparedBuild != null && result is LocalizationJob.RestoreResult.Restored or LocalizationJob.RestoreResult.AlreadyOriginal;
-                retryAfter = DateTime.MinValue;
-                SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
-                    "原版已还原，正在重新准备下次启动的汉化资源。", prepared ? StatusTone.Success : StatusTone.Normal);
-                if (prepared) guard.Settle(GameSession.ObserveResources(game), prepared: true);
-                else guard.Reset();
-            }
+            prepared = preparedBuild != null && result is LocalizationJob.RestoreResult.Restored or LocalizationJob.RestoreResult.AlreadyOriginal;
+            SetStatus(prepared ? "原版已还原。助手继续待命，下次启动游戏时自动应用。" :
+                "原版已还原，正在重新准备下次启动的汉化资源。", prepared ? StatusTone.Success : StatusTone.Normal);
+            if (prepared) guard.Settle(GameSession.ObserveResources(game), prepared: true);
+            else guard.Reset();
         }
         catch (Exception ex)
         {
             DebugDiagnostics.Log($"SESSION restore failed: {ex}");
+            if (pause == PauseReason.None) PauseGuard(PauseReason.Rejected);
             retryAfter = DateTime.UtcNow.AddSeconds(3);
-            SetStatus("暂未还原原版脚本，将自动重试。", StatusTone.Warning);
+            SetStatus("守护已停止。请关闭游戏和更新器，助手会重试还原上次写入的文件。", StatusTone.Warning);
         }
         finally
         {
             restoring = false;
             applying = false;
+            if (pause != PauseReason.None && !LocalizationJob.HasSession(game, Reports))
+                ShowPause(GameSession.IsRunning("NGM64"), GameSession.IsRunning("DNFM"));
             UpdateButtons();
         }
         if (prepared) ReleaseIdleMemory();
@@ -610,19 +673,80 @@ internal sealed class MainForm : Form
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EmptyWorkingSet(IntPtr process);
 
-    private void StopGuard()
+    private enum PauseReason { None, Manual, Updated, Rejected }
+
+    private void StopGuard() => PauseGuard(PauseReason.Manual);
+
+    private void PauseGuard(PauseReason reason, string detail = null)
     {
-        if (LocalizationJob.HasSession(gamePath, Reports))
-        {
-            SetStatus("请等游戏退出并恢复原版后再停止守护。", StatusTone.Warning);
-            return;
-        }
+        // Drop launch permission immediately. A previous write, if any, still
+        // belongs to this assistant and must be cleaned up when both apps exit.
         enabled = prepared = false;
         preparedBuild = null;
-        guardTimer.Stop();
-        DebugDiagnostics.Log("GUARD stopped");
-        SetStatus("已停止后台守护。");
+        guard.Reset();
+        pause = reason;
+        pauseDetail = detail;
+        // There can be a gap between the patcher exiting and the client
+        // appearing. Keep the button blocked through that handoff.
+        waitUntilIdle = !restoring && reason != PauseReason.Manual
+            ? Environment.TickCount64 + HandoffGraceMilliseconds : 0;
+        preparation?.Cancel();
+        retryAfter = sessionLaunchDeadline = DateTime.MinValue;
+        sessionSawGame = false;
+        handoffSnapshot = null;
+        guardTimer.Interval = LaunchPollMilliseconds;
+        guardTimer.Start();
+        DebugDiagnostics.Log($"GUARD paused: {reason}");
         UpdateButtons();
+        ShowPause(GameSession.IsRunning("NGM64"), GameSession.IsRunning("DNFM"));
+    }
+
+    private void ShowPause(bool updating, bool playing)
+    {
+        if (playing) watchForDelayedGame = false;
+        else if (updating && pause != PauseReason.Manual) watchForDelayedGame = true;
+        if (updating || playing) waitUntilIdle = Environment.TickCount64 + HandoffGraceMilliseconds;
+        string message;
+        if (updating)
+            message = "请等待更新完成，然后退出游戏和更新器。";
+        else if (playing)
+            message = "请退出游戏，等「开启汉化」按钮亮起后再点击。";
+        else if (applying)
+            message = "正在停止本次任务，请稍候。";
+        else if (Environment.TickCount64 < waitUntilIdle)
+            message = "正在确认游戏和更新器都已退出…";
+        else if (LocalizationJob.HasSession(gamePath, Reports))
+            message = "已暂停汉化，正在等待检查上次写入的文件。";
+        else
+        {
+            FinishPause();
+            return;
+        }
+        if (statusMessage != message) SetStatus(message, StatusTone.Warning);
+    }
+
+    private void FinishPause()
+    {
+        var reason = pause;
+        pause = PauseReason.None;
+        if (!watchForDelayedGame) guardTimer.Stop();
+        enabled = prepared = false;
+        preparedBuild = null;
+        guard.Reset();
+        sessionSawGame = false;
+        handoffSnapshot = null;
+        retryAfter = sessionLaunchDeadline = DateTime.MinValue;
+        var message = pauseDetail ?? (reason switch
+        {
+            PauseReason.Manual => "已停止守护。需要时请点击「开启汉化」。",
+            PauseReason.Updated => "游戏和更新器已退出，请重新点击「开启汉化」。",
+            _ => "本次汉化已停止。请确认更新完成，重新点击「开启汉化」。"
+        });
+        pauseDetail = null;
+        waitUntilIdle = 0;
+        SetStatus(message, reason == PauseReason.Manual ? StatusTone.Normal : StatusTone.Warning);
+        UpdateButtons();
+        if (hiddenInTray) tray.ShowBalloonTip(3000, "DNFM 汉化助手", message, ToolTipIcon.Info);
     }
 
     private void ShowWindow()
@@ -663,7 +787,8 @@ internal sealed class MainForm : Form
     private void RefreshView()
     {
         if (IsDisposed || Disposing) return;
-        view.ShowState(new(ready, finding, gamePath, applying, restoring, enabled, prepared, statusMessage, statusTone));
+        view.ShowState(new(ready, finding, gamePath, applying, restoring, enabled, prepared, statusMessage, statusTone,
+            WaitingForExit: pause != PauseReason.None, CanCancel: preparation != null));
         ArrangeView();
     }
 

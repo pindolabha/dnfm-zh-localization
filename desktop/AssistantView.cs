@@ -6,16 +6,18 @@ internal enum StatusTone { Normal, Success, Warning }
 
 internal readonly record struct AssistantState(
     bool Ready, bool Finding, string Directory, bool Applying, bool Restoring, bool Guarding,
-    bool Prepared, string Message, StatusTone Tone)
+    bool Prepared, string Message, StatusTone Tone, bool WaitingForExit = false, bool CanCancel = false)
 {
-    public bool CanBrowse => Ready && !Finding && !Applying && !Guarding;
+    public bool CanBrowse => Ready && !Finding && !Applying && !Guarding && !WaitingForExit;
     public bool ChooseFirst => Directory == null && CanBrowse;
-    public bool CanAct => ChooseFirst || (Ready && !Finding && !Applying && Directory != null);
+    public bool CanAct => ChooseFirst || (Ready && !Finding && !WaitingForExit && Directory != null &&
+        (!Applying || (Guarding && CanCancel && !Restoring)));
     public bool Busy => Finding || Applying;
     public string Command => ChooseFirst ? "选择游戏目录…" : Guarding ? "停止守护" : "开启汉化";
     public string Heading => !Ready ? "汉化资源不可用" :
         Finding ? "正在查找游戏" :
         Restoring ? "正在还原原版" :
+        WaitingForExit ? "汉化已暂停" :
         Applying ? "正在准备汉化" :
         Directory == null ? "尚未选择游戏" :
         Guarding && Prepared ? "汉化已就绪" :
@@ -189,6 +191,7 @@ internal sealed class AssistantView : Control
         tip.SetToolTip(directory, next.Directory);
         Browse.Visible = next.Directory != null;
         Browse.Enabled = next.CanBrowse;
+        Guide.Enabled = !next.WaitingForExit;
         Primary.Text = next.Command;
         Primary.Enabled = next.CanAct;
         Primary.Glyph = next.ChooseFirst ? ButtonGlyph.None : next.Guarding ? ButtonGlyph.Stop : ButtonGlyph.Power;

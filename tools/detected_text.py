@@ -256,6 +256,21 @@ def render_line(image, proposal, font_path):
     if not (0 <= x < r <= image.width and 0 <= y < b <= image.height):
         return None
     w, h = r-x, b-y
+    if proposal.get("wrap"):
+        text = proposal["translation"]
+        if len(text) < 4 or proposal.get("erase") != "alpha":
+            return None
+        cuts = [i for i in range(2, len(text)-1)
+                if text[i] not in "，。？！,.!?…、”）" and text[i-1] not in "“（"]
+        if not cuts:
+            return None
+        split = min(cuts, key=lambda i: abs(i-len(text)/2) - (2 if text[i-1] in "，。？！,.!?" else 0))
+        mid = y+h//2
+        for row, box in ((text[:split], [x,y,r,mid]), (text[split:], [x,mid,r,b])):
+            image = render_line(image, dict(proposal, wrap=False, box=box, translation=row), font_path)
+            if image is None:
+                return None
+        return image
     region = np.array(image.crop(box))
     mode = proposal.get("erase")
     plain = False

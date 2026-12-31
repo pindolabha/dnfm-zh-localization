@@ -24,6 +24,7 @@ MODEL_MANIFEST = Path(__file__).with_name("config") / "text/image-model.json"
 # decoder, conditioned on the Chinese candidate. This is a rejection test,
 # not a confidence percentage or an alternative source of translations.
 REVERSE_MIN = -3.9
+FORMAL_ENDING = re.compile(r"(?:세요|해요|아요|어요|나요|와요|예요|에요|하기|받기|보기|하자|보자|가자|니다|하라)$")
 
 
 def simplified(text):
@@ -37,8 +38,13 @@ def simplified(text):
 
 def eligible(source):
     # Never send rich text, identifiers, paths, or format strings to the decoder.
-    return (3 <= len(source) <= 80 and len(HANGUL.findall(source)) >= 3 and
-            bool(re.fullmatch(r"[가-힣0-9 ,.!?~:·%+()\-]+", source)) and
+    if not 3 <= len(source) <= 80 or len(HANGUL.findall(source)) < 3:
+        return False
+    # A quoted word is common in event copy. Allow only balanced, nonempty
+    # pairs surrounding plain Korean, never an arbitrary punctuation sequence.
+    plain = re.sub(r"""'[가-힣][가-힣 ]*'|"[가-힣][가-힣 ]*"|“[가-힣][가-힣 ]*”|‘[가-힣][가-힣 ]*’""",
+                   lambda m: m[0][1:-1], source)
+    return (bool(re.fullmatch(r"[가-힣0-9 ,.!?~:·%+()\-]+", plain)) and
             not re.search(r"(.)\1{3}|(?:\d[.:/-]){2}|[.,%]\d", source))
 
 
@@ -50,6 +56,14 @@ def safe_translation(source, result):
             return False
     # Reversing an instruction is worse than leaving the original visible.
     value = compact(source).rstrip(".!?~")
+    if (re.search(r"(?:지마|지마세요|지말자|아니야|아니지|아니에요|진?않아)$", value)
+            and (not re.search("不|别|勿|禁止|没", result) or "不得不" in result)):
+        return False
+    if (re.search(r"(?:지못하게|저지해야)", value)
+            and not re.search("阻止|制止|防止|避免|不让|不要|不能|别让|防范", result)):
+        return False
+    if value.endswith("바로가기") and not re.search("前往|跳转|前去|进入|直达|快捷", result):
+        return False
     if (re.search(r"(?:불가|불가능|금지|하지마세요|할수없습니다|지않습니다|없습니다|없어요|없음)$", value)
             and not re.search(r"不|无|没有|禁止|请勿|别|未|缺少|不足", result)):
         return False
@@ -66,6 +80,37 @@ def safe_translation(source, result):
                 and len(result) <= min(100, len(compact(source))*2+3)
                 and len(result) >= max(1, len(compact(source))//4)
                 and not re.search(r"(.{1,8})\1\1", result))
+
+
+def conversational_line(source):
+    """Additional complete predicates for speech and short action controls.
+
+    Kept separate so a cache upgrade can select just the missed candidates.
+    """
+    if not eligible(source) or NUMERIC.search(source):
+        return False
+    value = source.rstrip(" !?.~")
+    if not value or value.startswith((".", ",")) or len(HANGUL.findall(value)) < 4:
+        return False
+    if any(c in value for c in "'\"‘’“”"):
+        return bool(re.search(r"(?:세요|해요|주세요|니다|하자|보자|하기|가기)$", value))
+    if FORMAL_ENDING.search(value):
+        return False
+    if not re.fullmatch(r"[가-힣][가-힣 .,!?~]* +[가-힣]+", value):
+        return False
+    if re.search(r"(?:러 *가기|바로 *가기| 가기|찾기)$", value):
+        return True
+    if len(value.split()) > 8 or len(HANGUL.findall(value)) > 24:
+        return False
+    if re.search(r"(?:야지|잖아|구나|군요|네요|겠어|겠지|진? *않아|거야|이야|아니야|긴 한데)$", value):
+        return True
+    if re.search(r"지 *마$", value):
+        return " " in re.sub(r"지 *마$", "", value)
+    # A casual ending alone can also be part of a noun. Require punctuation
+    # and a grammatical cue on another word, or a longer spoken phrase.
+    return (source.rstrip()[-1] in ".!?~" and
+            bool(re.search(r"(?:야|지|네|어|해|자|걸|게|까|나|래)$", value)) and
+            (len(value.split()) >= 3 or bool(re.search(r"[가-힣](?:은|는|을|를|이|가|도|긴) ", value))))
 
 
 def complete_line(source):
@@ -86,7 +131,9 @@ def complete_line(source):
         return False
     if re.search(r"(?:의|에서|으로|하게|하고|하면|까지|부터|마다|위한|되는|하는|있는|할수록|하여|라면|필요한|려면|지만|거나|얻은|찾는|되면|되며|통해|대한|상세한|없는|있으며|\s(?:경우|될|매우|수록|시|및))$", value):
         return False
-    if re.search(r"(?:세요|해요|아요|어요|나요|와요|예요|에요|하기|받기|보기|하자|보자|가자|니다|하라)$", value):
+    if FORMAL_ENDING.search(value):
+        return True
+    if conversational_line(source):
         return True
     if len(HANGUL.findall(value)) < 4 or len(value.split()) < 2:
         return False
@@ -133,6 +180,7 @@ class OfflineTranslator:
         self.path = Path(path) if path else None
         self.model = self.vocab = None
         self.cache = {}
+        self.alternatives = {}
         self.confirmed = {}
         self.titles = set()
         self.failure = ""
@@ -158,18 +206,33 @@ class OfflineTranslator:
                 try:
                     if self.model is None:
                         self._start()
-                    for pos in range(0, len(missing), 8):
-                        batch = missing[pos:pos+8]
+                    # Keep the original decoder settings for regular labels.
+                    # A few short replies have several plausible translations.
+                    # Retain alternatives only for the reverse check below.
+                    speech, ordinary = [], []
+                    for source in missing:
+                        (speech if conversational_line(source) else ordinary).append(source)
+                    batches = ((rows[pos:pos+8], count) for rows, count in ((ordinary, 1), (speech, 3))
+                               for pos in range(0, len(rows), 8))
+                    for batch, count in batches:
                         tokens = [["__ko__", *self.vocab.encode(s, out_type=str), "</s>"] for s in batch]
                         outputs = self.model.translate_batch(
-                            tokens, target_prefix=[["__zh__"] for _ in batch], beam_size=2,
+                            tokens, target_prefix=[["__zh__"] for _ in batch],
+                            beam_size=2 if count == 1 else 4, num_hypotheses=count,
                             max_decoding_length=min(96, max(len(s) for s in batch)*2+8),
                             no_repeat_ngram_size=3, return_scores=True)
                         for source, result in zip(batch, outputs):
-                            translated = simplified(self.vocab.decode(result.hypotheses[0][1:]).strip())
-                            translated = re.sub(r"(?<=[㐀-鿿]) +(?=[㐀-鿿])", "", translated)
-                            self.cache[source] = (translated if result.scores[0] > -1.05 and
-                                                  safe_translation(source, translated) else None)
+                            valid = []
+                            for hypothesis, score in zip(result.hypotheses, result.scores):
+                                if score <= -1.05:
+                                    continue
+                                translated = simplified(self.vocab.decode(hypothesis[1:]).strip())
+                                translated = re.sub(r"(?<=[㐀-鿿]) +(?=[㐀-鿿])", "", translated)
+                                if safe_translation(source, translated) and translated not in valid:
+                                    valid.append(translated)
+                            self.cache[source] = valid[0] if valid else None
+                            if len(valid) > 1:
+                                self.alternatives[source] = valid[1:]
                 except Exception as exc:
                     # A missing dependency or commit pressure should only delay
                     # previously unknown strings. Verified labels still render.

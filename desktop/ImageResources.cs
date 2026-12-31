@@ -92,8 +92,7 @@ internal static partial class LocalizationJob
         }
         string scanVersion = Digest(Encoding.UTF8.GetBytes(workerHash + fontHash + revision +
             ResourceHash("BundledTranslationMemory") + ResourceHash("BundledUiPack") + ResourceHash("InstallCatalog")));
-        string key = Digest(Encoding.UTF8.GetBytes(scanVersion +
-            string.Concat(inputs.Select(entry => entry.Key + "=" + entry.Value + "\n"))));
+        string key = ImageCacheKey(scanVersion, inputs);
         return new(key, scanVersion, font, extra, terms, explicitNames, inputs, model);
     }
 
@@ -170,9 +169,15 @@ internal static partial class LocalizationJob
         var ready = ReadImageCache(cache, game, inputs);
         if (ready == null)
         {
-            DebugDiagnostics.Log("IMAGE cache miss; building from installed atlases");
+            DebugDiagnostics.Log("IMAGE cache miss; checking previous render results");
             Directory.CreateDirectory(cacheRoot);
             RequireRegular(cacheRoot, FileAttributes.Directory);
+            string output = Path.Combine(cacheRoot, ".partial-" + image.Key);
+            Directory.CreateDirectory(output);
+            RequireRegular(output, FileAttributes.Directory);
+            int reused = SeedRenderProgress(cacheRoot, image.Revision, inputs, cancellation);
+            if (reused > 0)
+                progress($"已匹配 {reused}/{inputs.Count} 个旧包，正在核对识别结果并处理变化…");
             string staging = Path.Combine(cacheRoot, ".build-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(staging);
             try
@@ -190,9 +195,6 @@ internal static partial class LocalizationJob
                 }
                 // The executable and inputs are ephemeral. Verified output batches
                 // must survive a child crash or the next launch of the assistant.
-                string output = Path.Combine(cacheRoot, ".partial-" + image.Key);
-                Directory.CreateDirectory(output);
-                RequireRegular(output, FileAttributes.Directory);
                 string ocrCache = Path.Combine(cacheRoot, "ocr-" + image.Revision + ".json");
                 if (File.Exists(ocrCache)) RequireRegular(ocrCache, 0);
                 var checkpoint = Path.ChangeExtension(ocrCache, ".progress.jsonl");
@@ -217,6 +219,11 @@ internal static partial class LocalizationJob
                     throw new InvalidDataException("图片批次尚未完成或校验未通过。");
                 if (!inputs.SequenceEqual(ImageInputStamps(game, image.ExplicitNames)))
                     throw new IOException("原版图集在生成期间发生变化。");
+                // A new recipe may turn a seeded patch into a no-op.
+                var produced = ready.Select(patch => patch.Resource.Name).ToHashSet(StringComparer.Ordinal);
+                foreach (string file in Directory.EnumerateFiles(output, "*.npk"))
+                    if (inputs.ContainsKey(Path.GetFileName(file)) && !produced.Contains(Path.GetFileName(file)))
+                        TryDelete(file);
                 if (Directory.Exists(cache))
                 {
                     RequireRegular(cache, FileAttributes.Directory);
@@ -236,6 +243,7 @@ internal static partial class LocalizationJob
             }
         }
         else DebugDiagnostics.Log("IMAGE cache hit");
+        RememberRenderInputs(cacheRoot, image.Revision, inputs);
         return ready;
     }
 

@@ -17,6 +17,7 @@ import time
 
 import UnityPy
 
+from activity_titles import captions, title_key
 from atlas_geometry import bind_local, local_packing, LocalAtlas as _ParsedAtlas, sprite_objects, standalone_textures
 from atlas_discovery import PAGE_TYPES, is_search_image
 from desktop_batches import atomic_bytes, memory_error, raise_on_memory_error
@@ -27,6 +28,7 @@ from image_detector import local_detector
 from image_patterns import phrase_patterns, productive_actions, productive_parts, templates
 from image_reuse import RecipeIndex, evidence
 from korean_lines import index_terms, local_reader, plan_lines
+from offline_translation import conversational_line
 from smart_image_ocr import recognize_batch
 from title_variants import recover_titles
 
@@ -35,6 +37,7 @@ RECENT_SECONDS = 14 * 86400
 BATCH_SIZE = 160
 RETRY_JOBS = 48
 OCR_WORKERS = min(4, os.cpu_count() or 1)
+REVIEW_VERSION = 1
 
 
 def sprite_pixels(sprite, atlases):
@@ -175,7 +178,8 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
             saved = deepcopy(partials.get(name, {}))
             outcome = outcomes[name] = saved.get("data", {"sprites": {}, "review": [], "errors": 0})
             retry_only = outcome.get("retryOnly")
-            if retry_only and not getattr(glossary, "models", None):
+            recheck = {entry["sprite"] for entry in saved.get("recheck", [])}
+            if (retry_only or recheck) and not getattr(glossary, "models", None):
                 continue
             atlases = {}
             try:
@@ -191,6 +195,8 @@ def scan_batch(root, names, assigned, glossary, font, timeout, workers_limit=OCR
                 continue
             for index, (sprite, obj) in enumerate(objects.items()):
                 if index < saved.get("next", 0):
+                    continue
+                if recheck and sprite not in recheck:
                     continue
                 if retry_only and sprite not in outcome.get("waiting", {}):
                     continue
@@ -357,6 +363,13 @@ def _valid_record(record):
         value = resume.get("data")
     if not isinstance(value, dict):
         return False
+    for state in (record.get("resume") or {}, value):
+        if not isinstance(state, dict):
+            return False
+        if "recheck" in state and (not isinstance(state["recheck"], list) or not state["recheck"]
+                or not all(isinstance(row, dict) and isinstance(row.get("sprite"), str)
+                           for row in state["recheck"])):
+            return False
     if not all(isinstance(value.get(k, {}), dict) for k in ("sprites", "proofs", "waiting")):
         return False
     for pending in value.get("waiting", {}).values():
@@ -390,6 +403,40 @@ def _valid_record(record):
 
 def _needs_retry(data):
     return bool(data and (data.get("modelRetry") or data.get("scanRetry")))
+
+
+def _review_resume(data, titles):
+    """Reopen only old misses that the new phrase recognizer can handle.
+
+    Review text is a scheduling hint. Re-read the original pixels through
+    normal detection and translation checks, never paint from those hints.
+    """
+    if data.get("reviewVersion") == REVIEW_VERSION or not data.get("review"):
+        return None
+    sprites = data.get("sprites", {})
+    by_sprite = {}
+    for row in data["review"]:
+        name = row.get("sprite")
+        if (not isinstance(name, str) or name in sprites or
+                row.get("reason") not in ("unresolved-korean", "ambiguous-model-output") or
+                not isinstance(row.get("regions"), list)):
+            continue
+        by_sprite.setdefault(name, []).extend(
+            region["text"] for region in row["regions"]
+            if isinstance(region, dict) and isinstance(region.get("text"), str))
+    wanted = set()
+    for name, lines in by_sprite.items():
+        if any(map(conversational_line, lines)):
+            wanted.add(name)
+        elif 2 <= len(lines) <= 4 and (conversational_line(" ".join(lines)) or
+                                       any(title_key(line) in titles for line in lines)):
+            wanted.add(name)
+    if not wanted:
+        return None
+    recheck, keep = [], []
+    for row in data["review"]:
+        (recheck if row.get("sprite") in wanted else keep).append(row)
+    return {"next": 0, "recheck": recheck, "data": {**data, "sprites": sprites, "errors": 0, "review": keep}}
 
 
 def _finish_scan(data, previous):
@@ -444,23 +491,44 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
     pending = []
     priority = set()
     changed_inputs = set()
+    titles = {title_key(text) for text in captions()} if translator else set()
+    titles.update(title_key(text) for text in getattr(translator, "titles", ()) if len(title_key(text)) >= 4)
     for name, stamp in stamps.items():
         previous = old.get(name, {})
         recent = latest - stamp[1] <= RECENT_SECONDS * 10**9
         same = previous.get("stamp", [None])[-1:] == stamp[-1:]
-        if same and previous.get("outcome") is not None and not _needs_retry(previous["outcome"]):
-            records[name] = {**previous, "stamp": stamp}
+        cached = None
+        if same:
+            # A local checkpoint or model retry supersedes the shipped seed.
+            if not _needs_retry(previous.get("outcome")):
+                cached = previous.get("outcome")
+            elif previous["outcome"].get("recheck"):
+                # A read or heading-model failure needs fresh pixels, but
+                # must never turn a selective retry into a full atlas scan.
+                data = dict(previous["outcome"])
+                retry = data.pop("recheck")
+                selected = {row["sprite"] for row in retry}
+                data["review"] = [row for row in data.get("review", []) if row.get("sprite") not in selected]
+                for key in ("modelRetry", "retryDetection", "scanRetry", "waiting", "reviewVersion"):
+                    data.pop(key, None)
+                partials[name] = {"next": 0, "recheck": retry, "data": dict(data, errors=0)}
         elif snapshot and (prebuilt := snapshot.get(name)) and prebuilt["size"] == stamp[0] and (
                 stamp[-1] == prebuilt["sha256"]):
-            records[name] = {"stamp": stamp, "outcome": prebuilt["outcome"]}
-        elif translator or old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
+            cached = prebuilt["outcome"]
+        if cached is not None:
+            resume = _review_resume(cached, titles) if translator else None
+            if not resume:
+                records[name] = {"stamp": stamp, "outcome": cached}
+                continue
+            partials[name] = resume
+        if translator or old or known_atlases.get(name) or PAGE_TYPES.search(name) or recent:
             pending.append(name)
             if same and previous.get("outcome") is None and previous.get("resume"):
                 partials[name] = previous["resume"]
-            changed = bool(old or snapshot) and not same
+            changed = bool(old or snapshot) and not same and cached is None
             if changed:
                 changed_inputs.add(name)
-            if rendering is None or changed or previous.get("priority") or (not old and (known_atlases.get(name) or recent)):
+            if rendering is None or changed or name in partials or previous.get("priority") or (not old and (known_atlases.get(name) or recent)):
                 priority.add(name)
         else:
             records[name] = {"stamp": stamp, "outcome": {}}
@@ -513,7 +581,7 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
                 print(f"Local detector unavailable, using Windows OCR: {exc}", file=sys.stderr)
 
         def save_partial(name, index, outcome):
-            saved = {"next": index, "data": deepcopy(outcome)}
+            saved = {**partials.get(name, {}), "next": index, "data": deepcopy(outcome)}
             record = {name: {"stamp": stamps[name], "outcome": None, "priority": True, "resume": saved}}
             with progress_lock, progress.open("ab") as output:
                 output.write(b"\n" + json.dumps(record, ensure_ascii=False).encode("utf-8"))
@@ -562,9 +630,19 @@ def scan_new_images(root, names, known_atlases, assigned, font, cache_path, glos
                     break
                 blocked = 0
                 for name, data in scanned.items():
+                    if retry := partials.get(name, {}).get("recheck"):
+                        # If detection failed or returned nothing, retain the
+                        # original review entry for a future recognizer.
+                        updated = set(data.get("sprites", {})) | set(data.get("waiting", {}))
+                        updated.update(row["sprite"] for row in data.get("review", []) if "sprite" in row)
+                        data.setdefault("review", []).extend(row for row in retry if row["sprite"] not in updated)
+                    if data.get("review") and getattr(glossary, "models", None):
+                        data["reviewVersion"] = REVIEW_VERSION
                     previous = old.get(name, {})
                     prior = previous.get("outcome") if previous.get("stamp", [])[-1:] == stamps[name][-1:] else None
                     _finish_scan(data, prior or {})
+                    if retry and (data.get("scanRetry") or data.get("retryDetection")):
+                        data["recheck"] = retry
                 checkpoint = {name: {"stamp": stamps[name], "outcome": data} for name, data in scanned.items()}
                 with progress_lock, progress.open("ab") as output:
                     output.write(b"\n" + json.dumps(checkpoint, ensure_ascii=False).encode("utf-8"))

@@ -7,8 +7,8 @@ from pathlib import Path
 import re
 
 from atlas_lettering import lettering
-from image_localization import HAN
-from korean_lines import compact
+from image_localization import HAN, same_region
+from korean_lines import compact, expanded
 from offline_translation import lookup_label
 from ui_translation import compositional_label, translate_ui
 
@@ -132,7 +132,7 @@ def _footer(image):
     return image.height
 
 
-def translate_caption(label, glossary, terms, translator):
+def translate_caption(label, glossary, terms, translator, *, title=False):
     """A title from a new script supplies the spelling, not a trusted translation."""
     label = " ".join(label.replace(r"\n", " ").split())
     if pair := terms.get(compact(label)):
@@ -142,7 +142,117 @@ def translate_caption(label, glossary, terms, translator):
     known = lookup_label(label, glossary, terms) or compositional_label(label, glossary)
     if known:
         return known, False
-    return translate_ui([label], translator, glossary, terms).get(label), True
+    if translator is None:
+        return None, False
+    # Confirmed titles can be noun phrases without a sentence ending. Keep
+    # all translation checks, including the decoder's reverse score.
+    plain = label.rstrip("~!?. ")
+    noun = (title and re.fullmatch(r"[가-힣]{2,10}(?: [가-힣]{1,10}){1,4}", plain)
+            and len(plain.split()[-1]) >= 2 and not plain.endswith(("의", "에서", "위한", "하는", "있는")))
+    return translate_ui([label], translator, glossary, terms, modifiers=(label,) if noun else ()).get(label), True
+
+
+def _isolated_title(image, groups, terms, glossary, translator):
+    """Only a single, large, self-contained line may stand in for a missing caption."""
+    reads = []
+    for group in groups:
+        lines = [hit for hit in group if hit[0] and hit[1] >= .8]
+        if len(lines) > 1:
+            return None
+        reads.extend(lines)
+    if len(reads) < 3:
+        return None
+    text, score, rect = max(reads, key=lambda hit: hit[1])
+    if (score < .97 or not re.fullmatch("[가-힣 ]{4,24}", text)
+            or any(compact(s) != compact(text) or not same_region(b, rect) for s, _, b in reads)
+            or len({tuple(b) for _, p, b in reads if p >= .93}) < 2):
+        return None
+    x, y, r, b = rect
+    w, h = image.size
+    if (b-y < max(36, .5*h) or r-x < .62*w or abs(x+r-w) > .2*w
+            or not .45 <= (r-x)/((b-y)*len(compact(text))) <= 1.5):
+        return None
+    box = expanded(rect, image.size, max(3, round((b-y)*.08)))
+    alpha = image.getchannel("A").crop(box)
+    iw, ih = alpha.size
+    if not .12 <= sum(alpha.histogram()[128:])/(iw*ih) <= .72:
+        return None
+    for edge in ((0,0,iw,2), (0,ih-2,iw,ih), (0,0,2,ih), (iw-2,0,iw,ih)):
+        if alpha.crop(edge).getextrema()[1] > 96:
+            return None
+    target, inferred = translate_caption(text, glossary, terms, translator, title=True)
+    if target:
+        return dict(source=text, translation=target, style="detected", box=list(box), erase="alpha",
+                    engine="detector-model" if inferred else "detector-terms")
+
+
+def _banner_reading(image, major):
+    """Compare a joined line to independent word boxes above a subtitle."""
+    w, h = image.size
+    reads = []
+    for group in major:
+        words = sorted((hit for hit in group if hit[1] >= .90), key=lambda hit: hit[2][0])
+        # Dropping a weak word creates a truncated line. Discard that
+        # entire view instead of voting with the remaining fragment.
+        if not words or len(words) != len(group):
+            continue
+        if len(words) > 4 or any(not re.fullmatch(r"[가-힣 ]+[~!?.]*", s) for s, _, _ in words):
+            return None
+        x, y, r, b = zip(*(box for _, _, box in words))
+        if (min(b)-max(y) < h*.32 or max(b) > h*.82 or max(r)-min(x) < w*.60
+                or abs(min(x)+max(r)-w) > w*.22
+                or any(not -.04*w <= left-right <= .10*w for left, right in zip(x[1:], r))):
+            return None
+        reads.append((" ".join(s for s, _, _ in words), min(p for _, p, _ in words), len(words)))
+    # A second zoom showing the same split is not independent evidence.
+    if (not any(n == 1 for _, _, n in reads) or not any(n > 1 for _, _, n in reads)
+            or len({title_key(s) for s, _, _ in reads}) != 1):
+        return None
+    text, score, _ = max(reads, key=lambda item: item[1])
+    if score >= .97 and 4 <= len(title_key(text)) <= 20:
+        return text
+
+
+def _separate_caption(image, major, secondary, terms, glossary, translator):
+    """Keep a lower panel intact and translate its text as a separate label."""
+    import numpy as np
+    titles = [b for group in major for text, score, b in group if score >= .4 and KOREAN.search(text)]
+    small = [(text, score, b) for group in secondary for text, score, b in group
+             if score > .8 and len(title_key(text)) >= 2]
+    # OCR boxes may include some of the halo. Find the nearly transparent
+    # gap between the two rows instead of assuming a fixed layout.
+    end = max(b[3] for b in titles)
+    start = min(b[1] for _, _, b in small)
+    if start <= end:
+        return None
+    top = max(27, end - round(max(b[3]-b[1] for b in titles)*.14))
+    if top >= start-1:
+        return None
+    alpha = np.asarray(image.getchannel("A"))[top:start-1]
+    coverage = (alpha > 112).mean(axis=1)
+    cut = top + int(coverage.argmin())
+    if coverage.min() > .08:
+        return None
+    # Each independent crop gets one vote. Preserve natural spaces in the
+    # selected phrase, and never combine unrelated lines or different numbers.
+    text, score, box = max(small, key=lambda hit: hit[1])
+    regions = []
+    for other, _, rect in small:
+        if not any(same_region(rect, row["box"]) for row in regions):
+            regions.append(dict(text=other, box=list(rect)))
+    votes = {tuple(rect) for other, prob, rect in small
+             if prob >= .90 and compact(other) == compact(text) and same_region(rect, box)}
+    if (len(regions) != 1 or len(votes) < 2 or score < .94 or
+            any(prob >= .94 and compact(other) != compact(text) for other, prob, _ in small)):
+        return cut, {"unresolvedSubtitle": regions}
+    translated, inferred = translate_caption(text, glossary, terms, translator)
+    if not translated:
+        return cut, {"unresolvedSubtitle": regions}
+    area = list(expanded(box, image.size, max(2, round((box[3]-box[1])*.12))))
+    area[1] = max(cut, area[1])
+    label = dict(source=text, translation=translated, box=area, style="detected",
+                 engine="detector-model" if inferred else "detector-terms")
+    return cut, {"subtitleLabels": [label]}
 
 
 def heading(image, hits, detector, reader, terms, translator=None, glossary=None):
@@ -184,23 +294,38 @@ def heading(image, hits, detector, reader, terms, translator=None, glossary=None
             if len(key) >= 4 and key not in known:
                 candidates[source] = source
     primary = match_caption(readings, candidates)
+    separate = None
+    if not primary and translator and any(t[1] > .8 and len(title_key(t[0])) >= 2
+                                          for line in secondary for t in line):
+        # No script hint: only reconstruct a banner with independently
+        # confirmed lettering, a clear boundary and a readable subtitle.
+        if label := _banner_reading(image, major):
+            separate = _separate_caption(image, major, secondary, terms, glossary, translator)
+            if separate and separate[1].get("subtitleLabels"):
+                primary = (label, catalog.get(label))
+    if not primary:
+        return _isolated_title(image, groups, terms, glossary, translator)
     inferred = False
-    if primary and primary[0] not in catalog:
+    if primary[0] not in catalog:
         label = primary[0]
-        result, inferred = translate_caption(label, glossary, terms, translator)
+        result, inferred = translate_caption(label, glossary, terms, translator,
+                                             title=any(title_key(s) == title_key(label) for s in readings))
         primary = (label, result) if result else None
     if not primary:
         return None
     source, target = primary
     subtitle = None
-    if any(t[1] > .8 and len(title_key(t[0])) >= 2 for line in secondary for t in line):
+    if not separate and any(t[1] > .8 and len(title_key(t[0])) >= 2 for line in secondary for t in line):
         for observation in sorted(_readings(secondary), key=len, reverse=True):
             if pair := terms.get(re.sub(r"[\s:·：]+", "", observation)):
                 subtitle = pair[1]
                 break
         if not subtitle:
-            return None  # Don't erase a secondary caption just to replace the first line.
-    bottom = _footer(image)
+            separate = _separate_caption(image, major, secondary, terms, glossary, translator)
+            if not separate:
+                return None  # No safe boundary for preserving the original caption.
+    bottom = separate[0] if separate else _footer(image)
+    keep = [[0, bottom, w, h]] if bottom < h else []
     if bottom == h:
         visible = image.getchannel("A").point(lambda a: 255 if a > 64 else 0).getbbox()
         if visible:
@@ -225,7 +350,7 @@ def heading(image, hits, detector, reader, terms, translator=None, glossary=None
         sections.append(dict(text=subtitle, box=[w//8, end, 7*w//8, bottom], fit=True, colors=_palette(art)))
     return dict(source=source, translation=target, box=[0,0,w,bottom], style="heading",
                 engine="detector-model" if inferred else "detector-caption", sections=sections,
-                keep=[[0,bottom,w,h]] if bottom < h and _footer(image) < h else [])
+                keep=keep, **(separate[1] if separate else {}))
 
 
 def paint_heading(image, proposal, font_path):

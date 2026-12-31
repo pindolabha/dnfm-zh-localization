@@ -32,6 +32,35 @@ def _views(image, box):
     yield crop.resize((round(crop.width * 1.30), crop.height), Image.Resampling.BICUBIC), "#444444"
 
 
+def read_dialogue_row(image, reader, fragments):
+    """Re-read an entire line, including syllables between detector boxes."""
+    readings = defaultdict(list)
+    for crop, background in _views(image, (0, 0, *image.size)):
+        text, score = reader.read_text(crop, background)
+        if score < .78 or not re.fullmatch("[가-힣 ,.!?~]+", text):
+            continue
+        key = "".join(HANGUL.findall(text))
+        if len(key) >= 3:
+            readings[key].append((score, text))
+    if not readings:
+        return None
+    key, votes = max(readings.items(), key=lambda pair: len(pair[1]))
+    if len(votes) < 4 or max(votes)[0] < .90:
+        return None
+    # Recover a missing syllable, but never discard or change known letters
+    # from a confident detached word. Enforce their original reading order.
+    offset = 0
+    for part, confidence, _ in sorted(fragments, key=lambda h: h[2][0]):
+        word = "".join(HANGUL.findall(part))
+        if confidence >= .80 and word:
+            at = key.find(word, offset)
+            if at < 0:
+                return None
+            offset = at + len(word)
+    # Prefer a spaced version within the high-confidence readings.
+    return max(votes, key=lambda pair: (pair[0] >= .89, pair[1].count(" "), pair[0]))[1]
+
+
 def _close(a, b):
     # A Hangul syllable is an initial, a vowel and a final. Permit one
     # changed component per glyph, never a change to a number or symbol.

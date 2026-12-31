@@ -39,7 +39,8 @@ internal static partial class LocalizationJob
     internal static Outcome Run(string game, string reports, Action<string> progress,
         Func<string, string> readMask = null, Func<Stream> openMemory = null, bool verifyOnly = false,
         bool afterUpdater = false, bool beforeGame = false, PreparedBuild preparedBuild = null,
-        Action<PreparedBuild> onBuildVerified = null, bool prepareOnly = false, bool sessionMode = false)
+        Action<PreparedBuild> onBuildVerified = null, bool prepareOnly = false, bool sessionMode = false,
+        CancellationToken cancellation = default, string launchSnapshot = null)
     {
         game = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game));
         string gameId = Digest(Encoding.UTF8.GetBytes(game.ToUpperInvariant()));
@@ -50,9 +51,10 @@ internal static partial class LocalizationJob
         if (!locked) throw new IOException("当前目录已有汉化任务在运行。");
         try
         {
+            cancellation.ThrowIfCancellationRequested();
             if (!verifyOnly) CheckCanWrite();
             if (sessionMode && (beforeGame || afterUpdater))
-                return ApplyPreparedLaunch(game, reports, beforeGame, progress);
+                return ApplyPreparedLaunch(game, reports, beforeGame, progress, launchSnapshot);
             using var memory = openMemory?.Invoke();
             if (openMemory == null && !HasBundledMemory)
                 throw new InvalidDataException("此程序没有内置译文库，请使用完整的桌面发布版。");
@@ -140,6 +142,7 @@ internal static partial class LocalizationJob
                 DebugDiagnostics.Log("PREP verified current game build");
                 onBuildVerified?.Invoke(new(game, buildStamps, buildHashes));
             }
+            cancellation.ThrowIfCancellationRequested();
             byte[] sourceGroup = ReadRegularFile(group), sourceIndex = ReadRegularFile(index);
             string groupHash = Digest(sourceGroup), indexHash = Digest(sourceIndex);
             DebugDiagnostics.Log($"INPUT group={groupHash} index={indexHash} verifyOnly={verifyOnly}");
@@ -227,7 +230,7 @@ internal static partial class LocalizationJob
                 {
                     progress("文字已保存，正在分批处理界面和图片…");
                     var context = imageInputs with { PendingText = Path.Combine(cache, "pending-translations.json") };
-                    images = GetImagePatches(game, Path.Combine(reports, gameId), context, progress);
+                    images = GetImagePatches(game, Path.Combine(reports, gameId), context, progress, cancellation);
                 }
                 CheckCanWrite();
                 ui = ReadUiPatches(game, images, fontPatch);
@@ -260,8 +263,12 @@ internal static partial class LocalizationJob
                 string receiptReport = Path.Combine(receiptDir, "pending-translations.json");
                 if (!string.Equals(report, receiptReport, StringComparison.OrdinalIgnoreCase))
                     File.Copy(report, receiptReport, overwrite: true);
-                progress("正在准备汉化和原版临时副本…");
-                PrepareLaunch(game, new(game, buildStamps, buildHashes), record, files, info.Summary, receiptReport, preparedKey);
+                progress("正在准备汉化临时副本…");
+                CheckCanWrite();
+                PrepareLaunch(game, new(game, buildStamps, buildHashes), record, files, info.Summary, receiptReport, preparedKey,
+                    cancellation);
+                if (imageInputs != null)
+                    RetireImageCaches(Path.Combine(reports, gameId, "images"), imageInputs.Key);
             }
 
             void Install(byte[] patchedGroup, byte[] patchedIndex, CachedPack info)
@@ -314,11 +321,12 @@ internal static partial class LocalizationJob
 
             void CheckCanWrite()
             {
-                // The caller observed the update window close; this cache-only path can run with DNFM open.
+                cancellation.ThrowIfCancellationRequested();
+                // Only the guard's verified window-to-client handoff can use this early path.
                 if (beforeGame)
                 {
-                    if (GameSession.ObserveUpdater().HasWindow)
-                        throw new IOException("更新窗口仍在显示，暂不写入。");
+                    if (GameSession.UpdaterBlocksLaunch(beforeGame))
+                        throw new IOException("官方更新器仍在工作，暂不写入。");
                     return;
                 }
                 if (GameSession.IsRunning("NGM64") || (!afterUpdater && GameSession.IsRunning("DNFM")))

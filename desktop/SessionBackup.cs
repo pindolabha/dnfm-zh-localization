@@ -79,7 +79,8 @@ internal static partial class LocalizationJob
         }
     }
 
-    internal static RestoreResult RestoreSession(string game, string reports, Action<string> progress = null)
+    internal static RestoreResult RestoreSession(string game, string reports, Action<string> progress = null,
+        bool rearm = true)
     {
         game = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game));
         string session = SessionDirectory(game, reports);
@@ -121,11 +122,11 @@ internal static partial class LocalizationJob
             foreach (var resource in record.Ui ?? [])
                 files.Add((UiPath(game, resource.Name), resource.Original, resource.Patched));
 
-            if (TryRestorePrepared(game, record, files, CheckIdleBuild))
-                return Finish(RestoreResult.Restored);
-
-            // Old sessions, missing temporary copies and external changes use the independent backup.
             string backup = BackupDirectory(session, record);
+            if (TryRestorePrepared(game, record, files, backup, CheckIdleBuild) is { } swapped)
+                return Finish(RestoreResult.Restored, swapped);
+
+            // Old sessions and mixed or externally modified files need selective recovery.
             var restore = new List<Payload>();
             var originals = new List<(string Path, string Hash)>();
             bool changed = false;
@@ -134,7 +135,7 @@ internal static partial class LocalizationJob
             {
                 var (path, original, patched) = files[i];
                 RequireRegular(Path.GetDirectoryName(path), FileAttributes.Directory);
-                string hash = File.Exists(path) ? Digest(ReadRegularFile(path)) : null;
+                string hash = File.Exists(path) ? FileDigest(path) : null;
                 if (hash == original)
                 {
                     originals.Add((path, original));
@@ -146,11 +147,15 @@ internal static partial class LocalizationJob
                     scriptsChanged |= i < 2;
                     continue;
                 }
-                byte[] bytes = ReadRegularFile(Path.Combine(backup, Path.GetFileName(path)));
-                ResourceTimes times = null;
-                record.OriginalTimes?.TryGetValue(Path.GetFileName(path), out times);
-                restore.Add(new(path, patched, bytes, original, times));
+                // ApplyPair stages and hashes each file before writing. Keep
+                // only its path in memory, even when a whole old batch needs recovery.
+                string name = Path.GetFileName(path);
+                restore.Add(new(path, patched, null, original, record.OriginalTimes?.GetValueOrDefault(name),
+                    CachedFile: Path.Combine(backup, name)));
             }
+            // Mixed original and translated files also signal an interrupted
+            // session. Recover what we still own, but never rearm that batch.
+            if (originals.Count > 0 && restore.Count > 0) changed = true;
             if (scriptsChanged) restore.RemoveAll(file => file.Path == group || file.Path == index);
             if (restore.Count == 0) return Finish(changed ? RestoreResult.Changed : RestoreResult.AlreadyOriginal);
             ApplyPair(restore.ToArray(), () =>
@@ -172,27 +177,34 @@ internal static partial class LocalizationJob
         }
         finally { mutex.ReleaseMutex(); }
 
-        RestoreResult Finish(RestoreResult result)
+        RestoreResult Finish(RestoreResult result, LaunchPlan swapped = null)
         {
             EnsureIdle();
-            File.Delete(active);
-            if (result is RestoreResult.Restored or RestoreResult.AlreadyOriginal)
+            if (!rearm && swapped != null)
             {
-                progress?.Invoke("原版已还原，正在补齐下次登录的两份临时副本…");
+                // Explicit stop / update: never leave a launchable stale batch.
+                foreach (var file in swapped.Files)
+                    TryDelete(ReadyPath(LaunchDestination(game, file.Name), swapped.Id));
+            }
+            else if (rearm && result is (RestoreResult.Restored or RestoreResult.AlreadyOriginal))
+            {
                 try
                 {
-                    // Older versions still have valid restoration records. Their
-                    // prepared translations must not be reused by a new release.
-                    if (ReadLaunchPlan(game) is { } previous && !IsCompleteLaunchPlan(previous))
-                        return RestoreResult.NeedsPreparation;
-                    RearmPreparedLaunch(game);
+                    // Only the manifest changes after a successful exchange.
+                    // Missing stages or older releases require new preparation.
+                    if (IsCompleteLaunchPlan(swapped)) SaveLaunchPlan(game, swapped);
+                    else if (ReadLaunchPlan(game) != null) result = RestoreResult.NeedsPreparation;
                 }
                 catch (Exception ex)
                 {
-                    DebugDiagnostics.Log($"SESSION restaging failed: {ex}");
-                    return RestoreResult.NeedsPreparation;
+                    DebugDiagnostics.Log($"SESSION manifest refresh failed: {ex}");
+                    result = RestoreResult.NeedsPreparation;
                 }
             }
+            EnsureIdle();
+            File.Delete(active);
+            if (result is RestoreResult.Restored or RestoreResult.AlreadyOriginal)
+                progress?.Invoke("原版已还原。");
             DebugDiagnostics.Log($"SESSION restore {result}");
             return result;
         }

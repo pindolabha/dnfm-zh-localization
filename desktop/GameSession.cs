@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -7,62 +8,104 @@ using Microsoft.Win32.SafeHandles;
 internal static class GameSession
 {
     internal static Func<string, Process[]> FindProcesses = Process.GetProcessesByName;
-    private static readonly object ImageWatchLock = new();
-    private static FileSystemWatcher imageWatch;
-    private static long imageRevision;
+    private static readonly object ResourceWatchLock = new();
+    private static FileSystemWatcher resourceWatch;
+    private static long resourceRevision;
+    internal static long ResourceRevision => Interlocked.Read(ref resourceRevision);
+    private static readonly ConcurrentDictionary<string, string> ownMoves = new(StringComparer.OrdinalIgnoreCase);
 
-    // UI-only hotfixes can leave the scripts, executable and resources.assets
-    // untouched. An event only invalidates the observation. The normal guard
-    // still waits for the updater and checks the complete file list and stamps.
-    private static long ObserveImages(string directory)
+    // Notifications can coalesce. Do not keep stale name pairs from an
+    // earlier launch once the guard is preparing or restoring a batch.
+    internal static void ClearExpectedMoves() => ownMoves.Clear();
+
+    // Windows ReplaceFile renames the current live file to parked, then moves
+    // incoming into the live name. Match both paths on both notifications so an
+    // unrelated update to the same resource is never ignored.
+    internal static void ExchangePrepared(string incoming, string live, string parked)
     {
-        lock (ImageWatchLock)
+        if (Path.Exists(parked)) throw new IOException($"暂存位置已被占用：{Path.GetFileName(parked)}");
+        var watch = resourceWatch;
+        bool tracked = watch != null && live.StartsWith(watch.Path + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+        if (tracked)
         {
-            if (imageWatch != null && (!Directory.Exists(directory) ||
-                !string.Equals(imageWatch.Path, directory, StringComparison.OrdinalIgnoreCase)))
+            ownMoves[parked] = live;
+            ownMoves[live] = incoming;
+        }
+        try { File.Replace(incoming, live, parked); }
+        catch
+        {
+            if (tracked)
             {
-                imageWatch.Dispose();
-                imageWatch = null;
-                Interlocked.Increment(ref imageRevision);
+                ownMoves.TryRemove(parked, out _);
+                ownMoves.TryRemove(live, out _);
+            }
+            // ReplaceFile can fail after parking the outgoing file. Only
+            // fill an empty name and never replace a newer live resource.
+            if (!Path.Exists(live) && File.Exists(parked) && File.Exists(incoming) &&
+                !IsRunning("NGM64") && !IsRunning("DNFM"))
+                File.Move(parked, live);
+            throw;
+        }
+    }
+
+    // A patch can start with an unrelated bundle or a new script. Track changes
+    // without walking the entire game tree on every tick. Temp files, logs and
+    // launcher bookkeeping must not be mistaken for an installed resource.
+    private static long ObserveStreamingAssets(string directory)
+    {
+        lock (ResourceWatchLock)
+        {
+            if (resourceWatch != null && (!Directory.Exists(directory) ||
+                !string.Equals(resourceWatch.Path, directory, StringComparison.OrdinalIgnoreCase)))
+            {
+                resourceWatch.Dispose();
+                resourceWatch = null;
+                ownMoves.Clear();
+                Interlocked.Increment(ref resourceRevision);
             }
             if (!Directory.Exists(directory)) return -1;
-            if (imageWatch == null)
+            if (resourceWatch == null)
             {
                 try
                 {
-                    var watcher = new FileSystemWatcher(directory, "*.npk")
+                    resourceWatch = new FileSystemWatcher(directory)
                     {
-                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+                        IncludeSubdirectories = true,
+                        InternalBufferSize = 64 * 1024,
+                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                        Filters = { "*.npk", "*.bytes", "*.bin", "*.mp4", "*.data" }
                     };
-                    watcher.Changed += ImageChanged;
-                    watcher.Created += ImageChanged;
-                    watcher.Deleted += ImageChanged;
-                    watcher.Renamed += ImageChanged;
-                    watcher.Error += (_, _) => Interlocked.Increment(ref imageRevision);
-                    imageWatch = watcher;
-                    watcher.EnableRaisingEvents = true;
+                    resourceWatch.Changed += ResourceChanged;
+                    resourceWatch.Created += ResourceChanged;
+                    resourceWatch.Deleted += ResourceChanged;
+                    resourceWatch.Renamed += ResourceChanged;
+                    resourceWatch.Error += (_, _) =>
+                    {
+                        ownMoves.Clear();
+                        Interlocked.Increment(ref resourceRevision);
+                    };
+                    resourceWatch.EnableRaisingEvents = true;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
                 {
-                    imageWatch?.Dispose();
-                    imageWatch = null;
+                    resourceWatch?.Dispose();
+                    resourceWatch = null;
                     return Directory.GetLastWriteTimeUtc(directory).Ticks;
                 }
             }
-            return Interlocked.Read(ref imageRevision);
+            return ResourceRevision;
         }
 
-        static void ImageChanged(object sender, FileSystemEventArgs change)
+        static void ResourceChanged(object sender, FileSystemEventArgs change)
         {
-            static bool IsUi(string name)
+            if (change is RenamedEventArgs rename && ownMoves.TryGetValue(change.FullPath, out var source) &&
+                string.Equals(source, rename.OldFullPath, StringComparison.OrdinalIgnoreCase))
             {
-                if (string.IsNullOrEmpty(name)) return false;
-                name = name.ToLowerInvariant();
-                return LocalizationJob.IsUiScene(name) || LocalizationJob.IsImageCandidate(name) ||
-                    name.StartsWith("sprite_item_", StringComparison.Ordinal);
+                ownMoves.TryRemove(new KeyValuePair<string, string>(change.FullPath, source));
+                return;
             }
-            if (IsUi(change.Name) || change is RenamedEventArgs rename && IsUi(rename.OldName))
-                Interlocked.Increment(ref imageRevision);
+            Interlocked.Increment(ref resourceRevision);
         }
     }
 
@@ -82,6 +125,12 @@ internal static class GameSession
             foreach (var process in processes)
                 if (process != found) process.Dispose();
         }
+    }
+
+    internal static bool UpdaterBlocksLaunch(bool beforeGame)
+    {
+        var updater = ObserveUpdater();
+        return updater.Running && (!beforeGame || updater.HasWindow);
     }
 
     internal static (bool Running, bool HasWindow) ObserveUpdater()
@@ -172,16 +221,18 @@ internal static class GameSession
 
     internal static string ObserveResources(string game)
     {
-        string scripts = Path.Combine(game, "DNFM_Data", "StreamingAssets", "script");
+        string streaming = Path.Combine(game, "DNFM_Data", "StreamingAssets");
+        string scripts = Path.Combine(streaming, "script");
         return string.Join("|", new[] {
             Path.Combine(game, "DNFM.exe"), Path.Combine(game, "GameAssembly.dll"),
             Path.Combine(game, "DNFM_Data", "il2cpp_data", "Metadata", "global-metadata.dat"),
             Path.Combine(scripts, WindowsLocalizationPack.GroupName), Path.Combine(scripts, WindowsLocalizationPack.IndexName),
-            Path.Combine(game, "DNFM_Data", "resources.assets")
+            Path.Combine(game, "DNFM_Data", "resources.assets"), Path.Combine(streaming, "patch_list.bytes"),
+            Path.Combine(streaming, "script_list.bytes"), Path.Combine(streaming, "ifix_list.bytes")
         }.Select(path =>
         {
             var info = new FileInfo(path);
             return info.Exists ? $"{info.Length}:{info.LastWriteTimeUtc.Ticks}:{info.CreationTimeUtc.Ticks}" : "missing";
-        })) + "|" + ObserveImages(Path.Combine(game, "DNFM_Data", "StreamingAssets", "bundles"));
+        })) + "|" + ObserveStreamingAssets(streaming);
     }
 }

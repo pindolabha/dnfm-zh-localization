@@ -12,6 +12,58 @@ if (args is ["--mock-game"])
     return;
 }
 
+static void CheckIncrementalImages(string root)
+{
+    const string a = "ui_atlas_a.npk", b = "ui_atlas_b.npk", scene = "ui_scene_empty.npk", removed = "ui_atlas_old.npk";
+    var previous = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        { [a] = "A", [b] = "B", [scene] = "C", [removed] = "D" };
+    string key = LocalizationJob.ImageCacheKey("v1", previous);
+    string source = Directory.CreateDirectory(Path.Combine(root, key)).FullName;
+    File.WriteAllText(Path.Combine(source, a), "translated");
+    var patch = new { originalSha256 = "a", patchedSha256 = Fingerprint(Path.Combine(source, a)) };
+    var journal = Path.Combine(source, "render-progress.jsonl");
+    object[] items = [
+        new object[] { a, "recipe", false, new object[] { patch, Array.Empty<string>() } },
+        new object[] { b, null, false, new object[] { null, Array.Empty<string>() } },
+        new object[] { scene, null, true, new object[] { scene, null, 0, new { }, null } },
+        new object[] { removed, null, false, new object[] { null, Array.Empty<string>() } }
+    ];
+    File.WriteAllText(journal, JsonSerializer.Serialize(new { key, items }));
+    const string manifest = "activity-atlases.json";
+    File.WriteAllText(Path.Combine(source, manifest), JsonSerializer.Serialize(new {
+        patches = new Dictionary<string, object> { [a] = patch }, skipped = Array.Empty<string>(),
+        ocr = new { pending = 0 }, batches = new { completed = previous.Count }
+    }));
+    LocalizationJob.RememberRenderInputs(root, "v1", previous);
+    var current = new SortedDictionary<string, string>(previous, StringComparer.Ordinal) {
+        [b] = "changed", ["ui_atlas_new.npk"] = "N"
+    };
+    current.Remove(removed);
+    string next = LocalizationJob.ImageCacheKey("v1", current);
+    string output = Directory.CreateDirectory(Path.Combine(root, ".partial-" + next)).FullName;
+    Require(LocalizationJob.SeedRenderProgress(root, "v2", current, default) == 0, "Revision mismatch");
+    File.AppendAllText(journal, " ");
+    Require(LocalizationJob.SeedRenderProgress(root, "v1", current, default) == 0, "Corrupt journal reused");
+    LocalizationJob.RememberRenderInputs(root, "v1", previous);
+    Require(LocalizationJob.SeedRenderProgress(root, "v1", current, default) == 2, "Expected patch and empty scene");
+    string seeded = File.ReadAllText(Path.Combine(output, "render-progress.jsonl"));
+    Require(seeded.Contains(next) && seeded.Contains("recipe") && seeded.Contains(scene) &&
+        !seeded.Contains(b) && !seeded.Contains(removed), "Wrong seed membership");
+    Require(LocalizationJob.SeedRenderProgress(root, "v1", current, default) == 0, "Resume journal overwritten");
+    LocalizationJob.RetireImageCaches(root, next);
+    Require(Directory.Exists(source), "Last good cache removed before promotion");
+    string final = Path.Combine(root, next);
+    Directory.Move(output, final);
+    File.Copy(Path.Combine(source, manifest), Path.Combine(final, manifest));
+    string foreign = Directory.CreateDirectory(Path.Combine(root, new string('A', 64))).FullName;
+    File.Copy(Path.Combine(source, manifest), Path.Combine(foreign, manifest));
+    File.WriteAllText(Path.Combine(foreign, "user.txt"), "keep");
+    LocalizationJob.RetireImageCaches(root, next);
+    Require(!Directory.Exists(source) && File.Exists(Path.Combine(foreign, "user.txt")) &&
+        File.ReadAllText(Path.Combine(final, a)) == "translated", "Wrong cache retired");
+    Console.WriteLine("Passed: incremental patches, empty scenes, changes, additions, removal, resume and retirement.");
+}
+
 const string Mask = "test-key";
 var root = Path.Combine(Path.GetTempPath(), "dnfm-desktop-test-" + Guid.NewGuid().ToString("N"));
 GameSession.FindProcesses = name =>
@@ -38,6 +90,7 @@ try
 {
     var assembly = typeof(LocalizationJob).Assembly;
     CheckAppearanceRefresh(assembly);
+    CheckIncrementalImages(Path.Combine(root, "incremental-images"));
     var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToDictionary(a => a.Key, a => a.Value);
     foreach (var name in assembly.GetManifestResourceNames())
     {
@@ -85,6 +138,26 @@ try
     RequireArtChange("A replacement atlas did not wake the guard");
     File.Delete(artFile);
     RequireArtChange("Removing an atlas did not wake the guard");
+    var unrelatedBundle = Path.Combine(artBundles, "event_character_2027.npk");
+    File.WriteAllText(unrelatedBundle, "new non-UI bundle");
+    RequireArtChange("A new bundle outside the translated set did not wake the guard");
+    var artScripts = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(artBundles)!, "script"));
+    File.WriteAllText(Path.Combine(artScripts.FullName, "new_script.bytes"), "new script");
+    RequireArtChange("An unrelated script change did not wake the guard");
+    var stagedArt = Path.Combine(artBundles, ".dnfm-batch-scene.npk.tmp");
+    File.WriteAllText(stagedArt, "staging");
+    File.Delete(stagedArt);
+    File.WriteAllText(Path.Combine(artBundles, "launcher.log"), "log");
+    Require(!SpinWait.SpinUntil(() => GameSession.ObserveResources(artGame) != previousArt, 250),
+        "An assistant Temp or launcher log caused a false update");
+    File.WriteAllText(stagedArt, "localized");
+    string parkedArt = Path.ChangeExtension(stagedArt, ".original.tmp");
+    GameSession.ExchangePrepared(stagedArt, unrelatedBundle, parkedArt);
+    Require(File.ReadAllText(parkedArt) == "new non-UI bundle", "An exchange failed to retain the original");
+    Require(!SpinWait.SpinUntil(() => GameSession.ObserveResources(artGame) != previousArt, 250),
+        "The assistant's own Temp rename was counted as an official update");
+    File.WriteAllText(unrelatedBundle, "official replacement");
+    RequireArtChange("A real update was ignored after the assistant's own rename");
     GameSession.ObserveResources(root); // Release the fixture directory watcher.
     var alternate = CreateFixture(root, "alternate");
     var movedKey = CreateFixture(root, "moved-key");
@@ -289,33 +362,56 @@ try
         Require(runs == 1, "Cancelling idle work must suppress all retries");
     }
     Console.WriteLine("Passed: repeated exits with progress, no-progress fallback and cancellation.");
-    guard.Settle("applied", prepared: true);
-    Require(guard.IsSettled("applied") && !guard.IsSettled("changed") &&
-        guard.Observe(false, true, "applied") == GuardSchedule.Action.None &&
-        guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
-        !guard.IsSettled("applied") &&
+    guard.Settle("original", prepared: true);
+    Require(guard.IsSettled("original") && !guard.IsSettled("changed") &&
+        guard.Observe(false, true, "original") == GuardSchedule.Action.None &&
+        guard.Observe(true, false, "original") == GuardSchedule.Action.WaitForUpdater &&
+        !guard.IsSettled("original") &&
         guard.Observe(false, true, "original") == GuardSchedule.Action.RefreshAfterUpdater &&
         guard.Observe(false, false, "original") == GuardSchedule.Action.RefreshAfterUpdater,
-        "Updater exit must refresh regardless of whether the game is already running");
-    guard.Reset();
-    Require(!guard.IsSettled("updated") &&
-        guard.Observe(false, true, "updated") == GuardSchedule.Action.WaitForGame &&
-        guard.Observe(false, false, "updated") == GuardSchedule.Action.Refresh,
-        "A rejected launch after an update must prepare automatically once idle");
-    guard.Settle("applied", prepared: true);
-    Require(guard.Observe(false, true, "unexpected") == GuardSchedule.Action.WaitForGame &&
-        guard.Observe(false, false, "unexpected") == GuardSchedule.Action.Refresh,
-        "Without a completed updater session, refresh must wait for the game to exit");
+        "An unchanged updater check must keep the prepared launch available");
+    foreach (bool playing in new[] { false, true })
+    {
+        guard.Settle("v1", prepared: true);
+        Require(guard.Observe(true, false, "v1", updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
+            guard.Observe(true, playing, "v2") == GuardSchedule.Action.RequireRestart &&
+            guard.Observe(false, playing, "v2") == GuardSchedule.Action.RequireRestart,
+            "An updater changing the prepared snapshot must not launch an old batch");
+        guard.Settle("v1", prepared: true);
+        Require(guard.Observe(false, playing, "v2") == (playing
+                ? GuardSchedule.Action.RequireRestart : GuardSchedule.Action.None),
+            "Only a running client should lock the controls before a launcher is seen");
+        if (!playing)
+            Require(!guard.IsSettled("v1") && guard.Observe(true, false, "v1") == GuardSchedule.Action.RequireRestart,
+                "A patch before the launcher must stay invalidated even when restored between polls");
+    }
+    foreach (bool writes in new[] { false, true })
+    {
+        guard.Settle("verified", prepared: true);
+        Require(guard.Observe(false, false, "external") == GuardSchedule.Action.None &&
+            guard.Observe(false, false, "external2") == GuardSchedule.Action.None && guard.Armed &&
+            guard.Observe(true, false, "external2", updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
+            guard.Observe(true, false, "external2", updaterWindow: true) == GuardSchedule.Action.WaitForUpdater,
+            "A change before the launcher must leave the ready state alone and not be reported as an update");
+        Require(guard.Observe(true, false, writes ? "repaired" : "external2", updaterWindow: writes) ==
+                GuardSchedule.Action.RequireRestart,
+            "A subsequent patch or an unrepaired change at handoff must block a stale launch");
+    }
     guard.Settle("prepared", prepared: true);
-    Require(guard.Observe(true, false, null) == GuardSchedule.Action.WaitForUpdater &&
-        guard.Observe(true, false, null, updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
-        guard.Observe(true, false, null) == GuardSchedule.Action.RefreshBeforeGame &&
-        guard.Observe(true, true, null) == GuardSchedule.Action.RefreshBeforeGame,
-        "Window closure must trigger refresh even when the game has started");
+    Require(guard.Observe(true, false, "prepared") == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(true, false, "prepared", updaterWindow: true) == GuardSchedule.Action.WaitForUpdater &&
+        guard.Observe(true, false, "prepared") == GuardSchedule.Action.RefreshBeforeGame,
+        "An unchanged check must allow handoff as soon as the window closes, before the client starts");
     guard.AppliedBeforeGame();
-    Require(guard.Observe(true, true, null) == GuardSchedule.Action.None &&
-        guard.Observe(false, true, "applied") == GuardSchedule.Action.RefreshAfterUpdater,
-        "After early application, wait for updater exit before verifying again");
+    Require(guard.Observe(true, false, "prepared") == GuardSchedule.Action.None &&
+        guard.Observe(true, true, "prepared") == GuardSchedule.Action.None,
+        "The same launch must not be applied twice");
+    var waitingView = idleView with { WaitingForExit = true, Tone = StatusTone.Warning };
+    Require(!waitingView.CanAct && !waitingView.CanBrowse && waitingView.Command == "开启汉化" &&
+        waitingView.Heading == "汉化已暂停" && idleView.CanAct &&
+        (activeView with { Applying = true, CanCancel = true }).CanAct &&
+        !(restoreView with { CanCancel = true }).CanAct, "Paused / cancellable / restoring controls are inconsistent");
+    Console.WriteLine("Passed: normal launcher checks, hidden updater, mid-update invalidation and paused controls.");
     LocalizationJob.PreparedBuild preparedBuild = null;
     var result = LocalizationJob.Run(applied.Game, applied.Reports, _ => { }, _ => Mask, () => File.OpenRead(applied.Memory),
         onBuildVerified: build => preparedBuild = build);
@@ -440,6 +536,66 @@ try
         sessionMode: true) == null, "A superseded release was reapplied");
     Console.WriteLine("Passed: partial launch plans rejected. Legacy session restored and invalidated.");
 
+    var latePatch = CreateFixture(root, "new-file-during-preflight");
+    LocalizationJob.Run(latePatch.Game, latePatch.Reports, _ => { }, _ => Mask,
+        () => File.OpenRead(latePatch.Memory), prepareOnly: true, sessionMode: true);
+    string beforePatch = GameSession.ObserveResources(latePatch.Game);
+    bool patchedDuringCheck = false;
+    var lateResult = LocalizationJob.Run(latePatch.Game, latePatch.Reports, _ =>
+    {
+        File.WriteAllText(Path.Combine(latePatch.Game, "DNFM_Data", "StreamingAssets", "patch_list.bytes"), "official update");
+        patchedDuringCheck = true;
+    }, beforeGame: true, sessionMode: true, launchSnapshot: beforePatch);
+    Require(patchedDuringCheck && lateResult == null && !LocalizationJob.HasSession(latePatch.Game, latePatch.Reports) &&
+        Fingerprint(latePatch.Group) == before && Fingerprint(latePatch.Index) == indexBefore,
+        "A patch starting during validation must stop the launch before writing the first file");
+    GameSession.ObserveResources(root);
+
+    var hotfix = CreateFixture(root, "updater-modified-during-launch");
+    void PrepareHotfix() => LocalizationJob.Run(hotfix.Game, hotfix.Reports, _ => { }, _ => Mask,
+        () => File.OpenRead(hotfix.Memory), prepareOnly: true, sessionMode: true);
+    PrepareHotfix();
+    string newIndex = null;
+    Expect<IOException>(() => LocalizationJob.Run(hotfix.Game, hotfix.Reports, _ =>
+    {
+        File.AppendAllText(hotfix.Index, "official hotfix between validation and replacement");
+        newIndex = Fingerprint(hotfix.Index);
+    }, afterUpdater: true, sessionMode: true));
+    Require(newIndex != null && Fingerprint(hotfix.Index) == newIndex && Fingerprint(hotfix.Group) == before &&
+        !LocalizationJob.HasSession(hotfix.Game, hotfix.Reports),
+        "A late official write was overwritten or rollback did not preserve new files");
+
+    var stopped = CreateFixture(root, "stop-during-session");
+    LocalizationJob.Run(stopped.Game, stopped.Reports, _ => { }, _ => Mask, () => File.OpenRead(stopped.Memory),
+        prepareOnly: true, sessionMode: true);
+    LocalizationJob.Run(stopped.Game, stopped.Reports, _ => { }, afterUpdater: true, sessionMode: true);
+    Require(LocalizationJob.RestoreSession(stopped.Game, stopped.Reports, rearm: false) == LocalizationJob.RestoreResult.Restored &&
+        Fingerprint(stopped.Group) == before && Fingerprint(stopped.Index) == indexBefore &&
+        !LocalizationJob.HasSession(stopped.Game, stopped.Reports) &&
+        !Directory.EnumerateFiles(Path.GetDirectoryName(stopped.Group)!, ".dnfm-*.tmp").Any() &&
+        LocalizationJob.Run(stopped.Game, stopped.Reports, _ => { }, afterUpdater: true, sessionMode: true) == null,
+        "Stopping must restore but not rearm the old session");
+    var mixedSession = CreateFixture(root, "mixed-updater-repair");
+    LocalizationJob.Run(mixedSession.Game, mixedSession.Reports, _ => { }, _ => Mask, () => File.OpenRead(mixedSession.Memory),
+        prepareOnly: true, sessionMode: true);
+    LocalizationJob.Run(mixedSession.Game, mixedSession.Reports, _ => { }, afterUpdater: true, sessionMode: true);
+    File.WriteAllBytes(mixedSession.Index, originalIndex);
+    Require(LocalizationJob.RestoreSession(mixedSession.Game, mixedSession.Reports) == LocalizationJob.RestoreResult.Changed &&
+        Fingerprint(mixedSession.Group) == before && Fingerprint(mixedSession.Index) == indexBefore &&
+        !LocalizationJob.HasSession(mixedSession.Game, mixedSession.Reports), "A partially restored session was rearmed");
+    using (var cancel = new CancellationTokenSource())
+    {
+        var cancelled = CreateFixture(root, "cancel-preparation");
+        Expect<OperationCanceledException>(() => LocalizationJob.Run(cancelled.Game, cancelled.Reports,
+            progress => { if (progress.Contains("临时副本")) cancel.Cancel(); }, _ => Mask,
+            () => File.OpenRead(cancelled.Memory), prepareOnly: true, sessionMode: true, cancellation: cancel.Token));
+        Require(!LocalizationJob.HasSession(cancelled.Game, cancelled.Reports) &&
+            !File.Exists(Path.Combine(cancelled.Game, "DNFM_Data", ".dnfm-prepared", "plan.json")) &&
+            Fingerprint(cancelled.Group) == before && Fingerprint(cancelled.Index) == indexBefore,
+            "Cancelled preparation published a plan or modified live files");
+    }
+    Console.WriteLine("Passed: late updater writes, manual stop, partial restore, cancelled preparation.");
+
     var session = CreateFixture(root, "session");
     LocalizationJob.PreparedBuild sessionBuild = null;
     var ready = LocalizationJob.Run(session.Game, session.Reports, _ => { }, _ => Mask, () => File.OpenRead(session.Memory),
@@ -464,8 +620,8 @@ try
     var staged = StagedScripts();
     var originals = RestoreScripts();
     var groupTime = File.GetLastWriteTimeUtc(session.Group);
-    Require(originals.Length == 2 && originals.Select(Fingerprint).Order().SequenceEqual(new[] { before, indexBefore }.Order()),
-        "Original temps do not match the installed scripts");
+    Require(originals.Length == 0 && !Directory.EnumerateDirectories(Path.GetDirectoryName(planPath)!).Any(),
+        "Preparation must not duplicate the installed originals or stage a second translation");
     Require(staged.Length == 2 && staged.Any(p => File.ReadAllBytes(p).SequenceEqual(updatedGroup)),
         "The launch files must be staged next to their destinations");
     string unrelated = Path.Combine(scriptDir, ".dnfm-unrelated.tmp");
@@ -478,10 +634,13 @@ try
     Require(!File.Exists(staged[0]) && originals.All(p => !File.Exists(p)) && File.ReadAllText(unrelated) == "unrelated",
         "Only the superseded generation's staged files should be removed");
     File.Delete(unrelated);
-    File.Delete(RestoreScripts().First());
+    string occupied = Path.ChangeExtension(StagedScripts().First(), ".original.tmp");
+    File.WriteAllText(occupied, "unexpected file");
     ApplySession();
     Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
-        Fingerprint(session.Index) == indexBefore, "Missing Original Temp must reject the entire batch");
+        Fingerprint(session.Index) == indexBefore && File.ReadAllText(occupied) == "unexpected file",
+        "An occupied backup destination must reject the whole batch without replacing it");
+    File.Delete(occupied);
     PrepareAgain();
     string tampered = StagedScripts().First();
     var oldTime = File.GetLastWriteTimeUtc(tampered);
@@ -497,25 +656,47 @@ try
         Expect<IOException>(ApplySession);
     Require(!LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
         Fingerprint(session.Index) == indexBefore && StagedScripts().Length == 2, "Failed install must roll back and rearm");
+    string[] livePair = [session.Group, session.Index];
+    var liveIds = livePair.Select(FileIdentity).ToArray();
+    string[] translated = livePair.Select(live => StagedScripts().Single(path =>
+        path.EndsWith("-" + Path.GetFileName(live) + ".tmp", StringComparison.Ordinal))).ToArray();
+    var translatedIds = translated.Select(FileIdentity).ToArray();
+    var translatedDigests = translated.Select(Fingerprint).ToArray();
+    var parked = translated.Select(path => Path.ChangeExtension(path, ".original.tmp")).ToArray();
     var launch = await LocalizationWorker.RunAsync(new(session.Game, session.Reports, AfterUpdater: true, Prepared: sessionBuild));
     Require(launch.Outcome?.Summary.ChangedRows == 1 && launch.Prepared == sessionBuild && StagedScripts().Length == 0 &&
         RestoreScripts().Length == 2,
         "A successful launch should consume its staged files and keep the prepared build");
     Require(LocalizationJob.HasSession(session.Game, session.Reports) && File.ReadAllBytes(session.Group).SequenceEqual(updatedGroup),
         "Session start did not apply the patch and retain a backup record");
-    bool consumed = false;
-    Require(LocalizationJob.RestoreSession(session.Game, session.Reports, _ =>
-        consumed = RestoreScripts().Length == 0 && StagedScripts().Length == 0) == LocalizationJob.RestoreResult.Restored &&
-        !LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
-        Fingerprint(session.Index) == indexBefore, "Session end must restore both originals");
-    Require(consumed && StagedScripts().Length == 2 && RestoreScripts().Length == 2 &&
-        File.GetLastWriteTimeUtc(session.Group) == groupTime, "Restore did not consume and refill both sets of temps");
-    ApplySession();
-    File.AppendAllText(RestoreScripts().First(), "corrupt");
-    Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
-        Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore &&
-        RestoreScripts().Select(Fingerprint).Order().SequenceEqual(new[] { before, indexBefore }.Order()),
-        "Damaged original temp was used instead of recovering from the independent backup");
+    for (int round = 0; round < 5; round++)
+    {
+        if (round > 0) ApplySession();
+        Require(LocalizationJob.HasSession(session.Game, session.Reports) && StagedScripts().Length == 0 &&
+            livePair.Select(FileIdentity).SequenceEqual(translatedIds) && parked.Select(FileIdentity).SequenceEqual(liveIds) &&
+            livePair.Select(Fingerprint).SequenceEqual(translatedDigests), "Launch copied or lost a resource");
+        Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+            !LocalizationJob.HasSession(session.Game, session.Reports) && Fingerprint(session.Group) == before &&
+            Fingerprint(session.Index) == indexBefore && livePair.Select(FileIdentity).SequenceEqual(liveIds) &&
+            translated.Select(FileIdentity).SequenceEqual(translatedIds) && translated.Select(Fingerprint).SequenceEqual(translatedDigests) &&
+            StagedScripts().Length == 2 && RestoreScripts().Length == 0 && File.GetLastWriteTimeUtc(session.Group) == groupTime,
+            "The same two files must trade names on each launch and exit, without growing the Temp set");
+    }
+    reused = false;
+    LocalizationJob.Run(session.Game, session.Reports, status => reused |= status.Contains("复用"),
+        _ => throw new Exception("Reversible session discarded the cache"), () => File.OpenRead(session.Memory),
+        prepareOnly: true, sessionMode: true);
+    Require(reused, "A completed exchange left stale manifest stamps");
+    foreach (bool missing in new[] { false, true })
+    {
+        ApplySession();
+        if (missing) File.Delete(parked[0]);
+        else File.AppendAllText(parked[0], "corrupt");
+        Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
+            Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore &&
+            FileIdentity(session.Index) == liveIds[1] && translated.Select(FileIdentity).SequenceEqual(translatedIds) &&
+            RestoreScripts().Length == 0, "Backup repair must replace only the damaged or missing original");
+    }
     ApplySession();
     using (File.Open(session.Index, FileMode.Open, FileAccess.Read, FileShare.Read))
         Expect<IOException>(() => LocalizationJob.RestoreSession(session.Game, session.Reports));
@@ -523,7 +704,7 @@ try
         "Failed restore did not roll back or retain its recovery record");
     Require(LocalizationJob.RestoreSession(session.Game, session.Reports) == LocalizationJob.RestoreResult.Restored &&
         Fingerprint(session.Group) == before && Fingerprint(session.Index) == indexBefore, "Restore retry failed");
-    Console.WriteLine("Passed: dual temps, restore by rename, backup fallback, locked restore and retry.");
+    Console.WriteLine("Passed: reusable file identities across five exchanges, missing or corrupt original, locked restore and retry.");
     ApplySession();
     File.AppendAllText(session.Index, "external update");
     string changedIndex = Fingerprint(session.Index);
@@ -1029,6 +1210,20 @@ static void CheckAppearanceRefresh(Assembly assembly)
     thread.Join();
     if (error != null) throw new InvalidOperationException("Appearance refresh failed", error);
     Console.WriteLine("Passed: idle settings refresh, theme, DPI and partial font changes.");
+}
+
+static string FileIdentity(string file)
+{
+    // FILE_ID_INFO includes the volume serial and NTFS file ID. A same-content
+    // copy would have a different ID even if all timestamps were preserved.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        int infoClass, [System.Runtime.InteropServices.Out] byte[] data, uint length);
+    using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    byte[] info = new byte[24];
+    if (!GetFileInformationByHandleEx(handle, 18, info, (uint)info.Length))
+        throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+    return Convert.ToHexString(info);
 }
 
 static Dictionary<string, string> ReadTownHud(string game, ulong hudTableId = 17095413980721061292UL)
