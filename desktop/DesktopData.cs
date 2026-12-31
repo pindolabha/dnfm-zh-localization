@@ -43,14 +43,15 @@ internal static partial class LocalizationJob
         catch { file.Dispose(); throw; }
     }
 
-    private static string ExpandFiles(string folder, string[] names, CancellationToken cancellation)
+    private static string ExpandFiles(string folder, string[] names, CancellationToken cancellation, Action<string> progress = null)
     {
         Directory.CreateDirectory(folder);
         RequireRegular(folder, FileAttributes.Directory);
         foreach (string name in names)
         {
             cancellation.ThrowIfCancellationRequested();
-            using var input = OpenData(name);
+            using var input = IsLight && !Embedded(name)
+                ? OpenModel(name, progress, cancellation) : OpenData(name);
             using var output = new FileStream(Path.Combine(folder, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
             input.CopyToAsync(output, 131072, cancellation).GetAwaiter().GetResult();
         }

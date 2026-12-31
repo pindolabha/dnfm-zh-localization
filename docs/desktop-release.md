@@ -1,6 +1,18 @@
 # 桌面助手发布
 
-正式发布只分发 `DnfmLocalization.exe`。程序内含脚本译文库、界面和字体资源、图片构建程序、图片规则、文字检测和韩语识别模型、离线翻译模型及 Windows x64 .NET 运行库。在主窗口点击右上角的问号或按 F1 查看使用说明，托盘菜单可查看模型和组件许可。运行时不下载模型。
+完整版与精简版各自只分发一个 `DnfmLocalization.exe`。两者都保留脚本译文库、界面包、中文字体、图片与场景词库、图片处理代码和规则。完整版还包含 Python 环境、检测、识别和翻译模型以及 Windows x64 .NET 运行库，可直接离线运行。主窗口按 F1 查看使用说明，托盘菜单可查看组件许可。
+
+助手启动时即注册托盘图标，主窗口开着也可以右键选择「退出程序」。游戏使用汉化文件期间，仍需等游戏退出并还原。Windows 可能把图标收在任务栏右侧的折叠菜单中。
+
+## 精简版
+
+精简版启动器使用 Windows 自带的 .NET Framework 4.x，优先使用已安装的 x64 .NET 10 桌面运行库（10.0.16 或更新的 10.0 补丁）。缺少时从微软下载并校验两个运行库压缩包，合计约 76 MB，解压到当前用户目录，不修改系统运行库或 PATH。
+
+首次需要生成图片时，助手按 `tools/config/desktop-components.json` 从 Python 官网、PyPI、ModelScope 和 Hugging Face 下载固定版本，共约 627 MB。下载缓存位于 `%LOCALAPPDATA%\DNFM-Localization\components`。本地校验通过后可以离线复用，缺失或损坏的组件单独补下。游戏更新不会触发组件升级。图片识别和翻译都在本机进行。准备图片时会临时解压 Python 和依赖，退出处理进程后清理临时目录。请为下载缓存和临时目录预留空间。
+
+构建使用 Windows x64、PowerShell 7.2+、.NET 10 SDK 和 uv。运行 `./tools/Publish-Light.ps1 -SeedExecutable '<完整版 EXE 路径>'`，输出到 `output/release-light/`。默认校验完整版 8510A903，其他可信完整版需指定 `-SeedSha256`。必须使用包含原始图片索引的完整版作为构建输入。构建时检查 SQLite 完整性和译文库身份，用户端不会重建词库。精简版的 `--export-build-inputs` 在本地缺少模型时也会联网补齐。
+
+## 游戏启动和还原
 
 先完成官方游戏更新并退出游戏和更新器，再确认游戏目录，点击「开启汉化」。助手检查暂存包是否与当前助手版本、游戏和规则相符。需要重建时，先校验字体、生成并保存脚本文字，再分批处理界面和图片。所有批次处理完成并通过校验后才会显示「汉化已就绪」。此时可从官方启动器进入游戏。正常启动时，助手核对原版并写入已准备的版本。游戏退出后自动还原，助手继续常驻。检测到更新或预备包失效时，助手停止自动汉化。等待更新完成，退出游戏和更新器，再点击「开启汉化」。
 
@@ -77,7 +89,7 @@
 
 维护者可用 -TranslationMemory、-PackPath 和 -OutputDirectory 指定本地输入与发布目录。构建需要 PowerShell 7、支持 net8.0-windows 的 .NET SDK 和 uv。发布脚本用固定版本的 Python 依赖打包图片构建程序。构建机可用 -FallbackFont 指定已校验的 Noto Sans SC Medium 字体，或使用同版本系统字体。若未找到补字字体，脚本会警告并使用旧字库，发布前请检查缺字。补字在发布时完成，玩家无需安装字体。可通过 DNFM_TEST_UPDATED_RESOURCES 和 DNFM_TEST_UPDATED_BUNDLES 指向更新后原版 resources.assets 和 bundles 副本，验证应用与还原。
 
-首次发布从 [RapidOCR 模型清单](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml)对应的地址获取 PP-OCRv5 检测和行识别模型，按 `tools/config/text/image-model.json` 的固定版本获取 [M2M-100 离线翻译模型](https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8)，逐项校验 SHA-256。离线构建可提前放好 `output/models/ch_PP-OCRv5_det_mobile.onnx`、`output/models/korean_PP-OCRv5_rec_mobile.onnx` 和 `output/models/translation-model/`。玩家运行时不下载模型，不上传图片。更换图片构建程序后首次准备会刷新图片缓存。
+完整版发布时从 [RapidOCR 模型清单](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml)对应的地址获取 PP-OCRv5 检测和行识别模型，按 `tools/config/text/image-model.json` 的固定版本获取 [M2M-100 离线翻译模型](https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8)，逐项校验 SHA-256。离线构建可提前放好 `output/models/ch_PP-OCRv5_det_mobile.onnx`、`output/models/korean_PP-OCRv5_rec_mobile.onnx` 和 `output/models/translation-model/`。更换图片构建程序后首次准备会刷新图片缓存。
 
 ## 维护快照和验证未来更新
 

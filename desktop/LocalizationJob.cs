@@ -79,7 +79,7 @@ internal static partial class LocalizationJob
                     imageInputs = GetImageInputs(game);
                     // The distributed desktop client always has UI bundles.
                     // A missing or unreadable folder must not look like an empty queue.
-                    if (imageInputs == null && openMemory == null && Embedded("model.bin"))
+                    if (imageInputs == null && openMemory == null && (Embedded("model.bin") || IsLight))
                         throw new IOException("未找到游戏界面资源，请检查游戏是否已更新完成。");
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException ||

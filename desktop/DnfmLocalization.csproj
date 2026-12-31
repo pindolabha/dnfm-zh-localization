@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>DnfmLocalization.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(LightDesktop)' == 'true'">net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="DnfmLocalization.ico" LogicalName="AssistantIcon" />
+    <EmbeddedResource Include="../tools/config/desktop-components.json" LogicalName="ComponentLock" Condition="'$(LightDesktop)' == 'true'" />
     <Compile Include="../tools/ScriptBlockReader.cs;../tools/StrTable.cs;../tools/WindowsLocalizationPack.cs" Link="Core/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../tools/config/windows-localization-files.json" LogicalName="InstallCatalog" />
     <EmbeddedResource Include="../tools/config/text/town-hud-original-text.json" LogicalName="FontFallback" />
@@ -25,6 +27,12 @@
     <EmbeddedResource Include="$(UiPackFile)" LogicalName="BundledUiPack" Condition="'$(UiPackFile)' != ''" />
     <EmbeddedResource Include="$(ImageBuilderFile)" LogicalName="BundledImageBuilder" Condition="'$(ImageBuilderFile)' != ''" />
     <InternalsVisibleTo Include="DnfmLocalization.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LightDesktop)' == 'true' and '$(EquivalentWorker)' != ''">
+    <AssemblyMetadata Include="LocalizationHash.EquivalentWorker" Value="$(EquivalentWorker)" />
+    <AssemblyMetadata Include="LocalizationHash.Equivalent.model.bin" Value="$(EquivalentModel)" />
+    <AssemblyMetadata Include="LocalizationHash.Equivalent.ch_PP-OCRv5_det_mobile.onnx" Value="$(EquivalentDetector)" />
+    <AssemblyMetadata Include="LocalizationHash.Equivalent.korean_PP-OCRv5_rec_mobile.onnx" Value="$(EquivalentReader)" />
   </ItemGroup>
   <Target Name="RecordLocalizationResourceHashes" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>

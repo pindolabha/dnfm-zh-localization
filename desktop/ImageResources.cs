@@ -21,7 +21,7 @@ internal static partial class LocalizationJob
         new(StringComparer.OrdinalIgnoreCase);
     private sealed record ImageInputs(string Key, string Revision, string Font, ExtraImageRules Extra,
         byte[] Terms, HashSet<string> ExplicitNames, SortedDictionary<string, string> Files, string TranslationModel,
-        string PendingText = null);
+        string PendingText = null, string Python = null);
     internal sealed class ImagePreparationException(string message, Exception inner) : IOException(message, inner);
     private static string UiFamily(string name)
     {
@@ -51,7 +51,7 @@ internal static partial class LocalizationJob
         using var catalogStream = typeof(LocalizationJob).Assembly.GetManifestResourceStream("InstallCatalog");
         using var catalog = JsonDocument.Parse(catalogStream);
         var extra = ReadExtraImageRules();
-        var termsPath = Path.Combine(AppContext.BaseDirectory, "localization-terms.json");
+        var termsPath = Path.Combine(DistributionDirectory, "localization-terms.json");
         byte[] terms = File.Exists(termsPath) ? ReadRegularFile(termsPath) : null;
         var explicitNames = catalog.RootElement.EnumerateArray()
             .Select(entry => entry.GetProperty("Name").GetString())
@@ -67,11 +67,16 @@ internal static partial class LocalizationJob
         if (terms != null) revision += Digest(terms);
         string model = Path.Combine(AppContext.BaseDirectory, "translation-model");
         string[] components = ["model.bin", "sentencepiece.bpe.model", "shared_vocabulary.json", "config.json"];
-        if (Embedded("model.bin"))
+        if (Embedded("model.bin") || IsLight)
         {
+            // The publisher can attest to an identical full-release worker. Preserve
+            // the old recipe only for that exact worker and pinned dependency set.
+            bool equivalent = IsLight && ResourceHash("EquivalentWorker") != "-";
+            if (equivalent) workerHash = ResourceHash("EquivalentWorker");
+            else if (IsLight) revision += ResourceHash("ComponentLock");
             model = null; // Expanded only for an actual image build, never for a cache hit.
             foreach (var file in ModelFiles.Concat(OcrFiles))
-                revision += file + ResourceHash("Desktop." + file);
+                revision += file + ResourceHash((equivalent && !Embedded(file) ? "Equivalent." : "Desktop.") + file);
         }
         else if (components.All(name => File.Exists(Path.Combine(model, name))))
         {
@@ -183,14 +188,23 @@ internal static partial class LocalizationJob
             try
             {
                 string worker = Path.Combine(staging, "DnfmImageBuilder.exe");
-                using (var source = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder"))
-                using (var target = File.Create(worker)) source.CopyTo(target);
-                if (Embedded("model.bin"))
+                if (IsLight)
                 {
-                    ExpandFiles(Path.Combine(staging, "ocr-models"), OcrFiles, cancellation);
+                    image = image with { Python = PrepareLightWorker(staging, progress, cancellation) };
+                    worker = Path.Combine(staging, "tools", "Build-ActivityAtlases.py");
+                }
+                else
+                {
+                    using var source = typeof(LocalizationJob).Assembly.GetManifestResourceStream("BundledImageBuilder");
+                    using var target = File.Create(worker);
+                    source.CopyTo(target);
+                }
+                if (Embedded("model.bin") || IsLight)
+                {
+                    ExpandFiles(Path.Combine(staging, IsLight ? "output/models" : "ocr-models"), OcrFiles, cancellation, progress);
                     image = image with
                     {
-                        TranslationModel = ExpandFiles(Path.Combine(staging, "translation-model"), ModelFiles, cancellation)
+                        TranslationModel = ExpandFiles(Path.Combine(staging, "translation-model"), ModelFiles, cancellation, progress)
                     };
                 }
                 // The executable and inputs are ephemeral. Verified output batches
@@ -249,7 +263,7 @@ internal static partial class LocalizationJob
 
     private static ExtraImageRules ReadExtraImageRules()
     {
-        string directory = Path.Combine(AppContext.BaseDirectory, "image-rules");
+        string directory = Path.Combine(DistributionDirectory, "image-rules");
         if (!Directory.Exists(directory)) return null;
         try
         {
@@ -370,7 +384,7 @@ internal static partial class LocalizationJob
         var inputs = image.Files.Keys;
         var extra = image.Extra;
         var terms = image.Terms;
-        var start = new ProcessStartInfo(worker)
+        var start = new ProcessStartInfo(image.Python ?? worker)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -378,6 +392,12 @@ internal static partial class LocalizationJob
             RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(worker)
         };
+        if (image.Python != null)
+        {
+            start.WorkingDirectory = Path.GetDirectoryName(start.WorkingDirectory);
+            foreach (string arg in new[] { "-B", "-X", "utf8", worker }) start.ArgumentList.Add(arg);
+            start.StandardOutputEncoding = start.StandardErrorEncoding = Encoding.UTF8;
+        }
         string font = image.Font;
         if (font == null)
         {

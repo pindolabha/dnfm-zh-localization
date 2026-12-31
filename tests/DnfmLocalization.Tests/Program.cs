@@ -90,6 +90,7 @@ try
 {
     var assembly = typeof(LocalizationJob).Assembly;
     CheckAppearanceRefresh(assembly);
+    await ComponentTests.Check(Path.Combine(root, "components"));
     CheckIncrementalImages(Path.Combine(root, "incremental-images"));
     var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToDictionary(a => a.Key, a => a.Value);
     foreach (var name in assembly.GetManifestResourceNames())
@@ -1176,6 +1177,16 @@ static void CheckAppearanceRefresh(Assembly assembly)
     {
         try
         {
+            using (var window = new MainForm())
+            {
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                var tray = (System.Windows.Forms.NotifyIcon)typeof(MainForm).GetField("tray", flags).GetValue(window);
+                if (!tray.Visible) throw new Exception("Tray missing at startup");
+                typeof(MainForm).GetMethod("UpdateButtons", flags).Invoke(window, null);
+                if (!tray.Visible) throw new Exception("Idle refresh hid tray");
+                tray.ContextMenuStrip.Items.Cast<System.Windows.Forms.ToolStripItem>().Single(i => i.Text == "退出程序").PerformClick();
+                if (!window.IsDisposed) throw new Exception("Tray exit did not close idle window");
+            }
             using var stream = assembly.GetManifestResourceStream("AssistantIcon");
             using var icon = new System.Drawing.Icon(stream);
             using var view = new AssistantView(icon);

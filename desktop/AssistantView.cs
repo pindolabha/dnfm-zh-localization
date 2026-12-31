@@ -370,7 +370,9 @@ internal sealed class AssistantButton : Button
     private AssistantTheme theme = AssistantTheme.For(false, false);
     private float scale = 1;
     private bool hover, keyPressed;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal ButtonGlyph Glyph { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool Prominent { get; set; }
 
     internal AssistantButton()

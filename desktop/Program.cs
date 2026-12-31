@@ -132,13 +132,14 @@ internal sealed class MainForm : Form
         tray.ContextMenuStrip = trayMenu;
         tray.DoubleClick += (_, _) => ShowWindow();
         tray.BalloonTipClicked += (_, _) => ShowWindow();
+        // Keep the exit menu available even with the main window open and guard off.
+        tray.Visible = true;
         FormClosing += (_, e) =>
         {
             if (e.CloseReason == CloseReason.UserClosing && !quitting && (enabled || applying || pause != PauseReason.None))
             {
                 e.Cancel = true;
                 hiddenInTray = true;
-                tray.Visible = true;
                 Hide();
             }
             else if (e.CloseReason == CloseReason.UserClosing && applying) e.Cancel = true;
@@ -582,7 +583,9 @@ internal sealed class MainForm : Form
             {
                 guard.Reset();
                 retryAfter = DateTime.UtcNow.AddSeconds(10);
-                SetStatus("图片处理尚未完成，助手会自动重试。请先不要启动游戏。", StatusTone.Warning);
+                SetStatus(ex.Message.Contains("组件下载或校验失败")
+                    ? "图片组件下载或校验失败，请检查网络和磁盘空间，助手会自动重试。"
+                    : "图片处理尚未完成，助手会自动重试。请先不要启动游戏。", StatusTone.Warning);
             }
             else if (ex is InvalidDataException)
             {
@@ -773,7 +776,6 @@ internal sealed class MainForm : Form
     private void UpdateButtons()
     {
         RefreshView();
-        tray.Visible = enabled || hiddenInTray;
         tray.Text = prepared ? "DNFM 汉化助手 · 已开启" : "DNFM 汉化助手";
     }
 
